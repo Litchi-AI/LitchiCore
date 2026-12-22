@@ -1,0 +1,74 @@
+<h1 align="center">
+  <img src=".github/assets/litchicore.jpg" width="56" align="absmiddle" alt=""> LitchiCore
+</h1>
+
+<p align="center"><strong>A task-oriented simulator for physical AI.</strong></p>
+
+<p align="center"><a href="https://www.litchibot.com/">Litchi AI Team</a></p>
+
+<p align="center">
+  <a href=".github/assets/LitchiCore.mp4"><img src=".github/assets/LitchiCore.gif" width="720" alt="A robot peels a lychee. The camera pulls back to reveal nine simulations running side by side."></a>
+</p>
+
+**How do you teach a robot to peel a lychee without crushing it?**
+
+In LitchiCore, the task determines which interactions to model and what to measure. For a lychee, that means tracking where the rind splits, how the tear spreads, and how the force on each fingertip changes as the rind gives way.
+
+Our goal is to simulate **more tasks** with **greater physical fidelity**. We combine existing physics solvers across tasks, build new ones for interactions they can’t capture, and refine the models through continuous development.
+
+## TODO
+
+- [ ] **LitchiSim** — Coming soon
+- [ ] **LitchiMimic** — Coming soon
+- [ ] **LitchiHarness** — Coming soon
+
+## Inside the gallery
+
+<p align="center">
+  <a href=".github/assets/gallery-84.mp4"><img src=".github/assets/gallery-84.webp" width="100%" alt="84 simulations playing together in a grid of 12 columns and 7 rows."></a>
+</p>
+
+## Solver Scaling
+
+Different tasks can share the same physics. The curve rises when a task introduces a new solver and stays flat when existing solvers are enough.
+
+<p align="center">
+  <img src=".github/assets/solver-scaling.svg" width="100%" alt="The number of tasks introducing a new solver grows more slowly than the total number of tasks.">
+</p>
+
+## 📣 Call for Tasks
+
+**If you could bring any real world task to simulation, what would it be?**
+
+Untangling headphones without yanking the plug? Picking a ripe strawberry without bruising it? Tell us about a problem you’re stuck on or an idea you’ve always wanted to try. **We’d love to build a demo with you.**
+
+One sentence is enough. No code needed. A photo or a short first-person video is welcome, too. We’ll respond to every request as soon as we can.
+
+[![Share your task on GitHub](.github/assets/share-task.svg)](https://github.com/Litchi-AI/LitchiCore/issues/new?body=%3C!--%20What%20would%20you%20like%20to%20see%20a%20robot%20do%3F%20A%20sentence%20is%20enough.%0A%0AIf%20you%20like%2C%20tell%20us%20what%20makes%20the%20task%20tricky%20or%20what%20success%20looks%20like.%20You%20can%20also%20add%20a%20photo%20or%20short%20first-person%20video%20you%20have%20permission%20to%20share.%20--%3E)
+
+> **One idea to get you started**
+>
+> Here’s how I roll out dough. Could you simulate how it spreads under the rolling pin and stays thinner when I lift it?
+
+<p align="center">
+  <a href=".github/assets/dough-rolling-ego.mp4"><img src=".github/assets/dough-rolling-ego.webp" width="448" alt="Watch a first-person video of someone rolling out dough with both hands."></a>
+</p>
+
+## Citation
+
+⭐ If you like Litchi or have used it, please [**give us a star**](https://github.com/Litchi-AI/LitchiCore). It means a lot to our team!
+
+Building on our work in your own project? You can cite our [white paper](https://www.litchibot.com/assets/Litchi_WhitePaper.pdf) using the BibTeX below.
+
+```bibtex
+@techreport{litchi2026physicalai,
+  author      = {{Litchi AI Team}},
+  title       = {{Litchi: A Multiscale Agentic Simulator for Physical AI}},
+  institution = {Litchi AI},
+  type        = {White Paper},
+  year        = {2026},
+  month       = dec,
+  note        = {Version 1},
+  url         = {https://www.litchibot.com/assets/Litchi_WhitePaper.pdf}
+}
+```
