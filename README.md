@@ -1,5 +1,8 @@
 <h1 align="center">
-  <img src=".github/assets/litchicore.jpg" width="56" align="absmiddle" alt=""> LitchiCore
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/litchicore-dark.svg">
+    <img src=".github/assets/litchicore.png" width="30" align="absmiddle" alt="">
+  </picture> LitchiCore
 </h1>
 
 <p align="center"><strong>A task-oriented simulator for physical AI.</strong></p>
