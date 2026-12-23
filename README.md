@@ -10,7 +10,7 @@
 <p align="center"><a href="https://www.litchibot.com/">Litchi AI Team</a></p>
 
 <p align="center">
-  <a href=".github/assets/LitchiCore.mp4"><img src=".github/assets/LitchiCore.gif" width="720" alt="A robot peels a lychee. The camera pulls back to reveal nine simulations running side by side."></a>
+  <a href="https://litchi-ai.github.io/LitchiCore/#overview"><img src=".github/assets/LitchiCore.gif" width="720" alt="A robot peels a lychee. The camera pulls back to reveal nine simulations running side by side."></a>
 </p>
 
 **How do you teach a robot to peel a lychee without crushing it?**
@@ -28,7 +28,7 @@ Our goal is to simulate **more tasks** with **greater physical fidelity**. We co
 ## Inside the gallery
 
 <p align="center">
-  <a href=".github/assets/gallery-84.mp4"><img src=".github/assets/gallery-84.webp" width="100%" alt="84 simulations playing together in a grid of 12 columns and 7 rows."></a>
+  <a href="https://litchi-ai.github.io/LitchiCore/#gallery"><img src=".github/assets/gallery-84.webp" width="100%" alt="84 simulations playing together in a grid of 12 columns and 7 rows."></a>
 </p>
 
 ## Solver Scaling
@@ -43,7 +43,7 @@ Different tasks can share the same physics. The curve rises when a task introduc
 
 **If you could bring any real world task to simulation, what would it be?**
 
-Untangling headphones without yanking the plug? Picking a ripe strawberry without bruising it? Tell us about a problem you’re stuck on or an idea you’ve always wanted to try. **We’d love to build a demo with you.**
+Untangling headphones without yanking the plug? Picking a ripe strawberry without bruising it? Tell us about a problem you’re stuck on or an idea you’ve always wanted to try. **We’d love to build a demo with you.** Once it’s ready, we’ll open-source the code right here in this repository.
 
 One sentence is enough. No code needed. A photo or a short first-person video is welcome, too. We’ll respond to every request as soon as we can.
 
@@ -54,7 +54,7 @@ One sentence is enough. No code needed. A photo or a short first-person video is
 > Here’s how I roll out dough. Could you simulate how it spreads under the rolling pin and stays thinner when I lift it?
 
 <p align="center">
-  <a href=".github/assets/dough-rolling-ego.mp4"><img src=".github/assets/dough-rolling-ego.webp" width="448" alt="Watch a first-person video of someone rolling out dough with both hands."></a>
+  <a href="https://litchi-ai.github.io/LitchiCore/#dough"><img src=".github/assets/dough-rolling-ego.webp" width="448" alt="Watch a first-person video of someone rolling out dough with both hands."></a>
 </p>
 
 ## Citation
