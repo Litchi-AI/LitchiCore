@@ -61,17 +61,21 @@ One sentence is enough. No code needed. A photo or a short first-person video is
 
 ⭐ If you like Litchi or have used it, please [**give us a star**](https://github.com/Litchi-AI/LitchiCore). It means a lot to our team!
 
-Building on our work in your own project? You can cite our [white paper](https://www.litchibot.com/assets/Litchi_WhitePaper.pdf) using the BibTeX below.
+Building on our work in your own project? You can cite our [paper on arXiv](https://arxiv.org/abs/2612.38163) using the BibTeX below.
 
 ```bibtex
-@techreport{litchi2026physicalai,
-  author      = {{Litchi AI Team}},
-  title       = {{Litchi: A Multiscale Agentic Simulator for Physical AI}},
-  institution = {Litchi AI},
-  type        = {White Paper},
-  year        = {2026},
-  month       = dec,
-  note        = {Version 1},
-  url         = {https://www.litchibot.com/assets/Litchi_WhitePaper.pdf}
+@misc{zhong2026litchimultiscaleagenticsimulator,
+  title         = {{Litchi: A Multiscale Agentic Simulator for Physical AI}},
+  author        = {Wanqi Zhong and Tianyu Xin and Jiankun Zhong and Haoran Liao and
+                   Heyang Yu and Haomin Li and Mingkang Zhang and Xiaobiao Du and Jie Tan and
+                   Yiming Wang and Haotian Shen and Bo Peng and Zizhuo Wang and
+                   Weitao Xiong and Kexu Li and Zhenyi Yang and Zhenyu Yang and
+                   Jiakang Jin and Chi Wan and Liyi Luo and Yongliang Shi and Haoxi Ran and
+                   Xiaoyu Tian and Haozhe Lou and Yiming Li},
+  year          = {2026},
+  eprint        = {2612.38163},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.38163}
 }
 ```
