@@ -1,0 +1,8 @@
+# MuJoCo and film steps per second
+hz: 3000
+rate: 1000
+n: 144
+ml: 92.0
+viscosity: 0.49
+plate_c: 168.0
+diffusivity: 0.000012

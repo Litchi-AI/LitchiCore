@@ -1,0 +1,11 @@
+sim: {dt: 0.001, duration: 6.68}
+roller: {clearance_m: 0.0, lint_shift_m: 0.0}
+render:
+  every: 40
+  fps: 25
+  view_up: z
+  ovrtx: {default: true}
+  camera:
+    position: [-0.15, -0.255, 0.455]
+    look_target: [0.014, -0.017, 0.190]
+    vertical_fov_deg: 33

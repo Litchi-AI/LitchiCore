@@ -1,0 +1,130 @@
+# Shared pedestal, fixed cup and scoop adapter. Metres, seconds, pascals and Z up.
+sim:
+  dt: 0.008333333333333333
+  substeps: 6
+  duration: 5.8
+
+solver:
+  voxel_size: 0.00315
+  particles_per_cell: 1.43
+  max_iterations: 82
+  tolerance: 0.000013
+  use_capture: false
+  gravity: [0.0, 0.0, -9.81]
+  solver_options:
+    collider_velocity_mode: backward
+    collider_basis: S2
+    integration_scheme: gimp
+    max_active_cell_count: 262144
+
+ice_cream:
+  hardness: 1.0
+  density: 645.0
+  young_modulus: 2800000.0
+  poisson_ratio: 0.25
+  yield_stress: 14000.0
+  yield_pressure: 122000.0
+  tensile_yield_ratio: 0.075
+  internal_friction: 0.105
+  viscosity: 550.0
+  hardening: 5.3
+  hardening_rate: 1.0
+  softening_rate: 0.6
+  dilatancy: 0.0
+
+pan:
+  position: [0.355, 0.120, 0.022]
+  rim_half_extents: [0.151, 0.079]
+  height: 0.098
+  wall: 0.0028
+  taper: 0.010
+  corner: 0.021
+  flange: 0.009
+  fill: 0.059
+  bed: level
+
+board:
+  position: [0.354, -0.036, 0.0]
+  size: [0.337, 0.391, 0.022]
+  corner: 0.022
+
+receiving_cup:
+  position: [0.327, -0.043, 0.061]
+  bottom_radius: 0.0255
+  top_radius: 0.0365
+  height: 0.064
+  wall: 0.001
+  floor: 0.002
+
+spoon:
+  bowl_half_length: 0.028
+  bowl_half_width: 0.0255
+  bowl_depth: 0.0215
+  thickness: 0.00235
+  friction: 0.11
+  adhesion: 0.0
+  contact_margin: 0.00142
+  # Axial distance from bowl centre, height and two section radii (mm).
+  handle_sections_mm:
+    - [19, -13, 3.8, 1.35]
+    - [21, -10.4, 8, 3.3]
+    - [24, -7.4, 11.6, 5.1]
+    - [28, -3.2, 11.45, 6.6]
+    - [38, 5.5, 10, 8.2]
+    - [48, 11.8, 10.7, 9.8]
+    - [61, 15.25, 13.45, 12.6]
+    - [73, 16, 15.3, 15.25]
+    - [79, 16, 15.48, 15.48]
+    - [145, 16, 15.48, 15.48]
+    - [148, 16, 15.25, 15.25]
+    - [149.5, 16, 13.4, 13.4]
+    - [150, 16, 12, 12]
+
+fr3:
+  # The same source mounts as the dual FR3 paper cup scene, in xyz + xyzw.
+  left_base: [0.038, 0.18, 0.304, -0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+  right_base: [0.038, -0.18, 0.304, 0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  scoop_seed: [-0.57253765410392, 0.8538700859826589, -0.18684782669296862, -2.1255257935220655, -0.7184347071955022, 2.4037718627610536, 1.2639784893013077]
+  cup_joints: [-0.40152525, 1.29930891, 0.42795997, -2.25341688, 0.03716582, 2.83058552, 1.32255519]
+  adapter_tilt_deg: 70
+  adapter_clock_deg: 270
+  bore_center: [-0.110, 0, 0.016]
+  bore_offset: 0.079
+  # Optional local jaw pair and scoop flange, exported in millimetres.
+  prints: []
+
+# Time, bowl centre xyz, pitch, heading and roll (degrees).
+path:
+  - [0.00, 0.440, 0.119, 0.158, 62, 152, 5]
+  - [0.55, 0.449, 0.119, 0.129, 70, 159, 4]
+  - [1.05, 0.451, 0.123, 0.110, 77, 169, 2]
+  - [1.53, 0.441, 0.125, 0.097, 80, 179, 0]
+  - [2.28, 0.403, 0.126, 0.093, 80, 180, 0]
+  - [3.05, 0.357, 0.126, 0.092, 78, 180, 0]
+  - [3.52, 0.328, 0.126, 0.091, 69, 180, 0]
+  - [3.86, 0.307, 0.125, 0.090, 50, 181, 0]
+  - [4.13, 0.282, 0.122, 0.095, 30, 182, 0]
+  - [4.36, 0.263, 0.118, 0.115, 15, 179, 0]
+  - [4.68, 0.261, 0.105, 0.153, 12, 172, 0]
+  - [4.95, 0.267, 0.081, 0.176, 9, 168, 0]
+  - [5.40, 0.300, 0.026, 0.193, 5, 169, -2]
+  - [5.80, 0.314, -0.021, 0.200, 2, 173, -4]
+
+render:
+  view_up: z
+  fps: 15
+  ice_cream:
+    voxel_m: 0.0015
+    smooth_m: 0.0025
+    iso: 0.45
+    taubin_iterations: 5
+    relief: [[0.0005, 0.00016], [0.0011, 0.00008], [0.0035, 0.00004]]
+    omni:
+      diffuse_reflection_color: [0.936, 0.796, 0.525]
+      diffuse_reflection_roughness: 0.8
+      specular_reflection_weight: 0.74
+      specular_reflection_roughness: 0.229
+      subsurface_weight: 0.158
+      subsurface_transmission_color: [1.0, 0.94, 0.80]
+      subsurface_scattering_color: [0.98, 0.88, 0.68]
+      subsurface_scale: 0.002

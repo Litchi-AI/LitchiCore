@@ -1,0 +1,20 @@
+# All geometry is tracked MJCF. Metres, kilograms, seconds, Z-up, public xyzw.
+device: cuda:0
+release: {withdraw: true}
+sim:
+  dt: 0.002
+  duration: 6.0
+tote:
+  loaded_mass_kg: 2.4
+brake:
+  damping_Ns_m: 9.0
+render:
+  every: 20
+  fps: 25
+  view_up: z
+  ovrtx:
+    default: true
+  camera:
+    position: [0.59, -2.01, 1.01]
+    look_target: [-0.057, 0.1, 0.407]
+    vertical_fov_deg: 29

@@ -1,0 +1,88 @@
+sim:
+  dt: 0.004166666666666667
+  duration: 7.0
+
+chamber:
+  ambient_pressure_pa: 101325.0
+  initial_pressure_pa: 101325.0
+  temperature_k: 293.15
+  vent_equalization_time_constant_s: 0.35
+
+balloon:
+  center: [0.22, 0.0, 0.31]
+  initial_radii_m: [0.035, 0.035, 0.045]
+  # Taut-envelope radii. Empty latex hangs below its mouth as a 14 x 30 mm pouch.
+  deflated_volume_fraction: 0.0004
+  subdivisions: 3
+  linear_stiffness_pa: 11000.0
+  cubic_stiffness_pa: 18000.0
+  maximum_stretch_ratio: 1.80
+  response_time_constant_s: 0.02
+
+pump:
+  center: [-0.18, 0.0, 0.13]
+  barrel_radius_m: 0.034
+  barrel_height_m: 0.24
+  piston_radius_m: 0.024
+  stroke_length_m: 0.075
+  shaft_height_m: 0.13
+  stroke_count: 6
+  stroke_period_s: 0.62
+  compression_fraction: 0.45
+  start_time_s: 1.0
+  volumetric_efficiency: 0.88
+  maximum_gauge_pressure_pa: 8000.0
+  valve_open_time_s: 5.2
+  hose_radius_m: 0.004
+
+hose:
+  segments: 48
+  wall_thickness_m: 0.0012
+  young_modulus_pa: 8.0e5
+  density_kg_m3: 1100.0
+  bend_damping_nms: 0.002
+  substeps: 3
+  iterations: 12
+  settle_seconds: 0.8
+  device: auto
+
+robot:
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    # Use the source FR3 as a single upright tabletop arm.
+    right_base:
+      pos: [0.10, 0.35, 0.0]
+      quat_xyzw: [0.0, 0.0, 1.0, 0.0]
+
+scene:
+  table_center: [0.03, 0.16, -0.02]
+  table_size: [0.95, 0.82, 0.04]
+
+verification:
+  full_sequence_duration_s: 6.9
+  minimum_gauge_pressure_pa: 800.0
+  minimum_inflated_volume_ratio: 1.20
+  maximum_vented_volume_ratio: 1.12
+  maximum_final_gauge_pressure_pa: 300.0
+  maximum_stretch_ratio: 1.80
+
+render:
+  out_path: outputs/balloon_pump.npz
+  fps: 60
+  every: 4
+  view_up: z
+  table_color: [0.19, 0.27, 0.294]
+  pump_color: [0.20, 0.36, 0.62]
+  balloon_color: [0.90, 0.18, 0.28]
+  camera:
+    position: [0.38, -1.10, 0.68]
+    look_target: [-0.048, 0.115, 0.30]
+    up: [0.0, 0.0, 1.0]
+    vertical_fov_deg: 37.0
+    width: 960
+    height: 540

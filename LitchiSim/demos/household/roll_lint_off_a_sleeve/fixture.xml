@@ -1,0 +1,11 @@
+<mujoco model="Roll lint off a sleeve">
+  <compiler angle="radian" fusestatic="false"/>
+  <option integrator="implicitfast" cone="elliptic" iterations="60"/>
+  <default><geom friction=".75 .0015 .00004" solref=".005 1" solimp=".93 .995 .0006"/></default>
+  <worldbody>
+    <geom name="seat" type="box" pos="0 .020 .008" size=".235 .28 .026" rgba=".39 .43 .34 1"/>
+    <geom name="wood_rail" type="box" pos="-.190 .045 .078" size=".017 .255 .017" rgba=".48 .32 .19 1"/>
+    <geom name="floor" type="box" pos="0 .1 -.22" size="1.35 1.35 .02" rgba=".59 .43 .31 1"/>
+    <geom name="back" type="box" pos="0 .342 .256" size=".26 .020 .28" rgba=".49 .53 .40 1"/>
+  </worldbody>
+</mujoco>

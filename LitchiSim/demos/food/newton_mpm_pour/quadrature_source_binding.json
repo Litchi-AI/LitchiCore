@@ -1,0 +1,58 @@
+{
+  "schema": "litchisim.newton_mpm_pour.valid_csr_prefix_binding/v1",
+  "origin_candidate_sha256": "7addcb04500ff2558ed9e5b179625d8fb581637c8b4c8747940009444168b009",
+  "origin_binding_sha256": "42cbe8482c8ba954f6100beff6b2374f0917ac3d31a27adb69f34ece992ea185",
+  "scope": "Exact imported source binding, including locally customized Warp files; source hashes do not certify compiled binary/JIT identity. Re-review and paired native tests are required before updating these hashes.",
+  "required_sources": [
+    {
+      "module": "newton._src.solvers.implicit_mpm.solver_implicit_mpm",
+      "sha256": "215aac53fb8427ed56ee7d15492ecbee78cfb2f8c298a84b41f395199ca952aa",
+      "owner": "Newton 1.5.0"
+    },
+    {
+      "module": "newton._src.solvers.implicit_mpm.implicit_mpm_solver_kernels",
+      "sha256": "f2fab9e1a3cf27bdf68adc71c32a101d10cdc43e1433ceda0aeb19161c72a150",
+      "owner": "Newton 1.5.0"
+    },
+    {
+      "module": "newton._src.solvers.implicit_mpm.implicit_mpm_model",
+      "sha256": "7dc1eacf89707b3eee7961c560026b91be1c38cc2c69e9abfa119cc6d6676465",
+      "owner": "Newton 1.5.0"
+    },
+    {
+      "module": "warp._src.fem.quadrature.pic_quadrature",
+      "sha256": "445467c594016bbabb4536acb722eb48eb70962d5e4876c9f05ef9c02673a60a",
+      "owner": "Warp 1.16.0"
+    },
+    {
+      "module": "warp._src.fem.integrate",
+      "sha256": "ad68d2c98e3c1e31a2b326f1e611a0bebffa424594dcd65a3ae8a75752da13e5",
+      "owner": "Warp 1.16.0"
+    },
+    {
+      "module": "warp._src.fem.quadrature.quadrature",
+      "sha256": "e00e10a84adf6fa02f37f7002f927cb9092e1f7ef75c6cc3544e506b16a3e623",
+      "owner": "Warp 1.16.0"
+    },
+    {
+      "module": "warp._src.fem.cache",
+      "sha256": "56238085cfa1e09997a5c24b109781d7ad60fa18f6da2c25d7d57a08e9570348",
+      "owner": "Warp 1.16.0 installed custom source"
+    },
+    {
+      "module": "warp._src.fem.utils",
+      "sha256": "e5be6fb7e3dab361592bf8665454e7bb6b66f3ddc7315f10b935d27ec8012883",
+      "owner": "Warp 1.16.0 installed custom source"
+    },
+    {
+      "module": "warp._src.types",
+      "sha256": "e3b7584bf6ae8872f46e7d9a6c5e8d22bb5fd5b9f669ba0aae73b271b7e0dc34",
+      "owner": "Warp 1.16.0 installed custom source"
+    },
+    {
+      "module": "warp._src.context",
+      "sha256": "1ef32ace4bb46fffda232f8a099fa36945a14b671e1c0774f1286de89a37ba90",
+      "owner": "Warp 1.16.0 installed custom source"
+    }
+  ]
+}

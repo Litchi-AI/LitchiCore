@@ -1,0 +1,94 @@
+# Trash-bag drawstring cinch: a Newton 1.7 VBD film whose hem follows route B (demos/laboratory/trash_bag).
+sim:
+  duration: 9.0      # 216 shot frames at 24 fps; one runner step is one shot frame
+  device: cuda:0
+
+robot:
+  dynamic: false     # opt into the single-workcell motor and free knot simulation
+
+inputs:
+  plan: data/runtime/trash_bag/kin_p24.json
+
+film:                          # a spring on every mesh edge, soft in compression, carries the film
+  cell_m: 0.012
+  rim_cell_m: 0.012
+  spring_ke_n_m: 3800.0        # ~ E h of 19 um LDPE
+  spring_kd_n_s_m: 0.05
+  compression: 0.05
+  true_membrane: true
+  areal_density_kg_m2: 0.01748
+  bending_ke: 5.0e-3
+  bending_kd: 5.0e-4
+  triangle_kd: 1.0e-3
+  contact_radius_m: 0.006
+  adaptive_start: true
+  air_drag_kg_m3: 0.72
+
+hem:
+  hem_spring_ke_n_m: 200.0
+  pin_spacing_m: 0.02
+  grab_frame: 90
+
+self_contact:
+  self_contact: true
+  self_contact_margin_m: 0.00075
+  self_contact_gap_m: 0.00225
+  self_exclude_above_m: 0.519  # the hem and the 4 cm below it, as the Blender cloth
+
+colliders:
+  contact_ke: 25000.0
+  contact_kd: 1.0e-3
+  friction: 0.2
+  soft_contact_gap_m: 0.018
+  contents_margin_m: 0.006
+  contents_lift_m: 0.02        # over the arms' plan's contents_f0..f1 (162-194)
+
+solver:
+  substeps: 24
+  iterations: 8
+  preroll_frames: 24
+  cuda_graph: true
+
+render_mesh:                   # what OVRTX draws (render_ovrtx.py)
+  subdivide: 2
+  clearance_m: 0.0015
+  smooth: [1.5, 5.0]           # one-euro filter: min cutoff [Hz], beta [1/(m/s)]
+  taubin: 12
+
+render:
+  every: 1
+  fps: 24
+  view_up: z
+  max_bounces: 8
+  ovrtx:
+    environment:
+      layer: data/runtime/trash_bag/set/kitchen.usdc
+  camera:                      # the live viewers' camera
+    position: [0.24, -2.12, 1.895]
+    look_target: [0.0, -0.12, 1.335]
+  grade: "vignette=angle=PI/11,eq=gamma=1.08,noise=c0s=4:c0f=t:all_seed=7"   # ffmpeg filters on the rendered frames
+  # The film (render_ovrtx.py): film frames from 0 at 30 fps; a slow move between two poses, [m] and [mm]
+  cut: [[0, wide], [100, hands]]
+  cameras:
+    wide:
+      move: [0, 268]
+      focal_mm: 35
+      f_stop: 4.0
+      from: {position: [0.44, -2.08, 1.81], look_at: [0.0, -0.12, 1.36], focus: [0.0, -0.22, 1.33]}
+      to: {position: [0.38, -1.84, 1.78], look_at: [0.0, -0.12, 1.385], focus: [0.0, -0.17, 1.38]}
+    hands:
+      move: [90, 268]
+      focal_mm: 62
+      f_stop: 4.0
+      from: {position: [0.46, -1.40, 1.75], look_at: [-0.050, -0.12, 1.340], focus: [0.0, -0.18, 1.36]}
+      to: {position: [0.48, -1.50, 1.75], look_at: [-0.058, -0.12, 1.392], focus: [0.0, -0.15, 1.42]}
+
+verification:
+  closed_from_frame: 180
+  max_closed_mouth_x_mm: 110.0
+  max_closed_mouth_y_mm: 55.0
+  max_inside_particles: 0
+  max_inside_points: 0
+  max_crossings: 0
+  min_bottom_mm: 0.0
+  max_stretch_p99: 0.08

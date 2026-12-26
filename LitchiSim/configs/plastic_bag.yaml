@@ -1,0 +1,53 @@
+# Integral-loop produce carrier. SI units, one runner step per 1/24 s.
+sim:
+  device: cuda:0
+  duration: 6.0
+film:
+  cell_m: 0.008
+  spring_ke_n_m: 4400.0
+  spring_kd_n_s_m: 0.050
+  compression: 0.065
+  true_membrane: true
+  adaptive_start: true
+  areal_density_kg_m2: 0.02024
+  bending_ke: 0.000055
+  bending_kd: 0.000007
+  triangle_kd: 0.001
+  air_drag_kg_m3: 0.78
+  contact_radius_m: 0.0025
+self_contact:
+  self_contact_margin_m: 0.0016
+  self_contact_gap_m: 0.0045
+  self_exclude_above_m: null
+colliders:
+  contact_ke: 9000
+  contact_kd: 0.001
+  friction: 0.32
+  soft_contact_gap_m: 0.010
+solver:
+  substeps: 36
+  iterations: 9
+  preroll_frames: 14
+  cuda_graph: true
+produce:
+  mass_kg: 0.095
+  young_pa: 260000
+  poisson: 0.32
+  damping_s: 0.0015
+motion:
+  damping_per_s: 3.8
+  lift_m: 0.168
+  travel_m: 0.246
+  collected_spacing_m: 0.090
+verification:
+  min_lift_m: 0.085
+  max_strain_p99: 0.08
+  max_pin_error_m: 0.001
+  max_table_penetration_m: 0.0005
+render:
+  fps: 24
+  every: 1
+  view_up: z
+  camera:
+    position: [0.37, -1.27, 0.61]
+    look_target: [0, 0, 0.255]

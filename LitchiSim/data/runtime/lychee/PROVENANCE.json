@@ -1,0 +1,23 @@
+{
+  "schema": "litchisim.native-scene/v1",
+  "name": "lychee",
+  "source": {
+    "path": "data/simulation/reference_results/lychee/lychee_final_main.blend",
+    "sha256": "2f44c7398353b911dd2e7ad202d1fd9e3b8000d052e047089f7397fd4bee0d43",
+    "revision": "5ec0a43a164f12477070c4b85b4f3ade59c90e07",
+    "meters_per_source_unit": 1.0,
+    "origin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "blender_version": "5.0.1",
+  "inputs": "Initial metric geometry, material partitions, camera calibration and prescribed rigid controls. Deformable trajectories are solved by Newton.",
+  "payload_manifest": "data/asset_manifest.json",
+  "payload_group": "data/runtime/lychee",
+  "native_visual_conversion": {
+    "render_surface": "Source render subdivision and solidification evaluated offline; sparse vertex stencils and transported tangent-frame offsets bind the fine shell to the physical cap.",
+    "materials": "Per-object, per-material diffuse/roughness/tangent-normal bakes. Source shader groups are evaluated, intact fruit receives its procedural rind, the shell interior uses its membrane slot, and flesh uses an opaque ivory approximation for USD Preview Surface."
+  }
+}

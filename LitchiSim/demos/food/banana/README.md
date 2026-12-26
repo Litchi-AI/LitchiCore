@@ -1,0 +1,155 @@
+# Banana peeling
+
+One hand steadies the banana while the other pinches the stem, pulls it back to open the neck, then turns the wrist and draws the flap down the curved body toward the far end. At the end of the first stroke the hand holds one broad flap open. A crack can initiate at any loaded skin interface. The wrist motion follows the first peel at 3–5 seconds in [Pavel Danilyuk’s video](https://www.pexels.com/video/a-person-peeling-a-banana-4386642/).
+
+The default GPU shell benchmark shows both mounted arms at a kitchen counter before
+moving in to show neck rupture and the descending peel. The support hand
+loads the skin through the pads in contact at the start of the stroke.
+Both arm trajectories and the flesh pose are prescribed. The counter and
+bowls are visual fixtures. Set `render.prep_station: false` to use the source
+furniture and the configurable automatic view.
+
+## Upright, motor-driven preview
+
+Set `robot.dynamic: true` or use the following commands for the
+single-workcell preview. Use an empty directory for the rendered episode.
+
+```bash
+uv run --locked litchisim run banana --headless --set robot.dynamic=true
+uv run --locked --group ovrtx --python 3.12 litchisim demo render banana \
+  --dynamic --out outputs/banana/upright --width 1280 --height 720 --samples 24
+```
+
+The [shared workcell](../../../src/litchisim/engine/robot/panda_sharpa_pair.py)
+runs two Panda arms and two Sharpa Wave hands. Newton's SolverMuJoCo integrates all 58
+motors with joint feedback, bias compensation and capped effort. The
+[controller](upright.py) starts with one hand around the lower end of an
+upright fruit. Inward finger torques load a free rigid body with a curved
+capsule envelope. Gravity, friction and contact determine its pose. The
+other hand reaches for the stem and draws one strip down to the middle.
+
+The upper thumb and index finger drive the existing shell's compliant
+contact pads from measured joint motion. Each shell step returns the two
+resultant loads to the finger links and applies their opposite loads to
+the free fruit. The exchange includes low-pass filtering and a one-step
+lag. The shell uses the initial gravity direction in the moving fruit
+frame. The support hand contacts the outer profile of the attached skin
+through the rigid proxy. Only the two pulling pads contact the movable
+flap. The model omits detailed finger tissue and the inertia of the moving
+reference frame. Material and grip coefficients are illustrative.
+
+Verification checks the grip, inter-arm contacts, stability of the free
+fruit, axial crack reach, a single moving band and the exposed patch.
+This offline mode exchanges host MuJoCo state and Warp loads. It runs one
+workcell and requires the standard grip track. Leave `robot.dynamic: false`
+for the GPU benchmark and for custom virtual pads.
+
+## Implementation
+
+The task welds the source skin pieces at coincident rest positions into one closed surface. The original flesh remains a separate collider. The simulation mesh is derived from the asset's quad subdivision. Each internal edge joins two independently moving triangles. The shared `DeviceFractureShell` integrates stretch, bending, mixed-mode cohesive fracture, breakable flesh adhesion, pad contact and finite-friction grip on Warp. In the banana material both ends of an edge share the maximum tensile damage history. A released interface transmits no tension or bending.
+
+The longitudinal material field follows a centerline fitted to geodesic cross-sections of the intact fruit and is projected onto each face. Fiber-aligned tension stiffens the sheet. Cutting across the fibers requires a higher peak traction and more fracture work, with a continuous angular transition. The protruding stalk has axial reinforcement. A finite band near its junction with the flesh has its own transverse peak traction and fracture energy. The band has the same properties all the way around. Its center and transition widths are measured relative to the unloaded flesh and free stalk. The body retains a high resistance to cutting across its fibers. The local tensile, shear and bending reactions determine which sector opens first and which connection survives to pull the flap. The material contrast is qualitative. Pedicel weakening has been observed in experiments on ripe banana fruit. [Imsabai, Ketsa and van Doorn (2006)](https://doi.org/10.1016/j.postharvbio.2005.10.001). Grip acquisition uses physical pad contact over the whole skin. The preset hand motion supplies the load; crack initiation, direction, branching, arrest and flesh detachment come from the solve.
+
+The body tissue grades in with depth from the unloaded flesh tip, uniformly around its circumference. Its membrane and flexural stiffness are lower than at the neck, so it can stretch and fold before transmitting the full load to the crack front. Peak traction and fracture energy are separate material fields. The higher body fracture work extends cohesive softening, while lower peel–flesh adhesive stiffness allows the fold to advance under smaller loads. Initial contact area and pith thickness are determined by the fitted resting geometry. The material coefficients are effective values for this demo.
+
+The peel has a fibrous outer shell and compliant inner pith. The nearest points on the unloaded flesh triangles define the lining over the fruit body. Beyond the flesh tip it tapers to a free stalk lining. These material offsets set the shell-to-flesh contact distance and pith mass per unit area. The shared Warp foundation takes compression and the cohesive interface takes opening and shear. The body interface begins to soften at 0.42 mm of effective opening and loses its remaining traction at 4.284 mm. Mass-proportional velocity damping in the shell predictor dissipates transient recoil. This is an effective simulation-frame damping coefficient. Peeling irreversibly releases the local bonds. The outer shell carries the effective in-plane and bending response. The pith has lumped inertia and effective normal compliance. It has no separate volumetric degrees of freedom. Self-contact still uses the outer-shell particles.
+
+The peel renderer transports the inner lining through the same face deformation and intact connections as the exterior. Walls at a live crack connect the two surfaces. The fit check measures area-weighted thickness and the 95th-percentile positive gap and penetration of the surviving bonded lining at triangle centroids. Body area starts 10 mm inward from the flesh tip. A bond weight of at least 0.95 counts as full initial contact.
+
+The visual mesh retains the original UVs. Face-local transport stitches adjacent render corners only while their physical connection survives. The yellow exterior and lighter interior follow the solved peel. The flesh uses the asset's rigid pose and a compliant contact foundation. The finger pads are effective contact spheres and self-contact is particle based. Cracks follow simulation edges. The coefficients express a qualitative fiber bias and have not been fitted to banana tissue measurements.
+
+## Solver scope
+
+[`DeviceFractureShell`](../../../src/litchisim/engine/backend/custom/fracture_shell.py)
+advances a deformable shell with breakable interfaces. A loaded shell patch can test
+bending and separation independently of the fruit. Core contact, pad capture and
+self-contact are constraints in that solve. The independently reused bilinear damage
+law (`_damage_value` in Warp) predicts damage from opening.
+
+## Changing the grip and pull
+
+The stock controller reads `grip.bend_back_joints_deg`. Each row contains elapsed source time and seven native joint angles in degrees relative to the grasp. Optionally append seven angular velocities in degrees per source second to every row. The stock stroke uses these tangents to pass continuously from the backdraw into the descending pull. Cross-section centers of the flesh set the direction of the draw, with an offset for the folded peel. Sampling 175 poses of the stock grasp measured up to 1.5 mm of overlap with the supporting hand. The arm follows the timed joint trajectory. The material determines when the neck opens. Angle-only tracks retain their shape-preserving interpolation. The shared runner also accepts custom configurations. Copy `configs/banana.yaml` and optionally add a `pad_track` list under `grip`. Each sample contains `t` in seconds, `centers_m` as two world-space XYZ positions, and `phases` as two integers. Start at time zero and increase the times strictly. Positions interpolate linearly; phases hold until the next sample. The pads can approach, grip, pull and release at independent times. A new acquisition after release can address another location. A custom track displays the two physical tools in place of the source peeling arm.
+
+A controller can also send `pad_positions_m` (2 × 3), `pad_rotations_xyzw` (2 × 4) and `pad_phases` (2) to `DemoSetup.step(t, inputs)`. Phase 0 approaches, 1 acquires contact, 2 pulls and 3 releases. Positions are world-space meters. Use `grip.virtual_pads: true` to visualize a live controller. Grip positions specify the load and may be anywhere on the surface.
+
+For example, add this under `grip` to pull outward from the side of the fruit with the first pad. The second pad stays released. Run the modified file with `litchisim run banana --headless --config path/to/banana.yaml`.
+
+```yaml
+  pad_track:
+    - {t: 0.0, centers_m: [[-0.045211, -0.441653, 0.688586], [0, 0, 1]], phases: [1, 3]}
+    - {t: 0.08, centers_m: [[-0.045211, -0.441653, 0.688586], [0, 0, 1]], phases: [2, 3]}
+    - {t: 0.85, centers_m: [[-0.021686, -0.414696, 0.675784], [0, 0, 1]], phases: [2, 3]}
+```
+
+The verification report measures fully broken skin edges, summed crack length, maximum open crack gap and detached flesh-bond area separately. The default episode checks that one connected skin remains. It checks the fold and requires the first stroke to expose at least 11% of the flesh body surface. At least 90% of that exposure must be in one connected patch. Three area-weighted quadrature samples per flesh triangle cast rays along the local outward normal against the deformed outer skin, inner lining and crack walls. This measures uncovered surface independently of the camera. The default grip and material coefficients were tuned together for this first stroke. It measures adhesion loss and displacement over the farthest 38% of the initial surface distance from the pinch. These regions affect verification only.
+
+At output cadence the stock episode also measures the pinch midpoint and the area-weighted RMS speed of skin face centers already displaced more than 12 mm, both in the flesh frame. These speed checks cover the middle 15–95% of the pull. Over the full stroke the default configuration also checks initial travel toward the stem, neck rupture before the highest pinch position, and subsequent descent and advance toward the opposite end in the flesh frame.
+
+At every output frame, the stock task also measures the two lips of fully failed edges more than 7 mm down the fruit. If both adjacent faces have travelled over 4 mm in the flesh frame, it counts their mean endpoint separation as a slit in the moving flap, including at the fold beside the flesh. The peak opening must stay below 4 mm.
+
+The pedicel check observes newly broken cohesive edges at the output cadence. It measures their angular coverage around the neck before a fiber-aligned crack first reaches the body 20 mm from the flesh tip. It also measures the angular extent of the largest connected neck crack, the length-weighted fraction of body cracks within 30 degrees of local fibers, and their axial reach. A section 25 mm from the flesh tip measures the circumferential width of skin displaced at least 4 mm. Distinct moving intervals at least 1 mm wide count as separate bands. The default episode requires one such band, one connected skin and retained adhesion at the supporting end.
+
+## Reproduce
+
+### Simulate
+
+From the `LitchiSim/` directory:
+
+```bash
+uv run --locked litchisim demo assets banana --fetch
+uv run --locked litchisim run banana --headless
+```
+
+Use `--duration 1` for a short solve. The shared runner invokes the task's
+verification callback after stepping; the complete episode also checks task
+completion. See [asset management](../../../data/README.md#fetch-and-verify-a-pack) for
+selective downloads and checksum verification.
+
+The original banana scenes were commissioned by and belong to the project
+owner. They and the derived banana assets are released under Apache-2.0.
+For the offline Blender reference workflow, fetch the original scene and its
+robot dependencies with `litchisim demo assets banana --source --fetch`.
+Place the separately supplied reference bundle in
+`data/runtime/local/banana/reference_v1/` or pass its path with `--inputs`
+to `python -m demos.food.banana.reproduce`.
+
+### Render with OVRTX
+
+Use the [OVRTX environment](../../../README.md#render-a-demo), then run:
+
+```bash
+uv run --locked --group ovrtx --python 3.12 litchisim demo render banana \
+  --out outputs/banana/run_001
+```
+
+LitchiSim runs the task, verifies the result and exports the measured surface
+samples to `bundle/episode.usdc`. OVRTX writes `render/demo.mp4`; the run also
+contains `verification.json` and the resolved configuration. Use a fresh output
+directory. `--capture-only` exports the solved episode without rendering;
+`--render-device` and `--python` can select a separate OVRTX GPU or interpreter.
+
+## Parallel CUDA execution
+
+With `robot.dynamic: false`, set `sim.num_envs` to run independent shells on `sim.device` or the
+configured top-level CUDA device. The controller samples the same rig
+and pad track at setup. During normal stepping `peel_batch.py` selects
+the prescribed row, updates pad acquisition, runs the existing
+`custom.fracture_shell.DeviceFractureShell` and accumulates motion,
+slit and first-break observations on the GPU. Explicit external pad
+commands still replace the two peeling-pad targets. The renderer
+observes world zero. Verification evaluates every world. The benchmark
+can distribute the final surface measurements across CPU workers.
+This reads the actual deformed geometry after stepping. The live
+contact and damage updates remain on CUDA.
+
+The shells share rest geometry, coloring and material coefficients.
+Every world has separate contact, multiplier, grip and damage buffers.
+The self-contact grid translates lookup keys for distribution, then
+rejects neighbors from any other world before the original distance
+test. Actual positions remain in the local fruit frame. The grid and
+contact ordering can still affect the trajectory of a released flap.
+The crack remains limited to the original shell edges. A high-volume
+capacity probe does not establish a successful peel.
+
+Use the [benchmark commands](../../../benchmarks/README.md) to measure
+the full sequence, test a disabled pinch and check reset behavior.

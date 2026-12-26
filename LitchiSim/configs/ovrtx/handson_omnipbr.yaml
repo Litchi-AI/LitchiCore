@@ -1,0 +1,1121 @@
+preset_name: handson_photoreal_final
+description: >
+  Matte and satin OmniPBR materials for the harvest workcell. Uses the
+  source MJCF colors and textures for fruit and vine when available.
+  Extra texture overrides are relative to the YAML file.
+materials:
+  mat_sharpa_shell:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.375
+    - 0.405
+    - 0.392
+    diffuse_tint:
+    - 1.0
+    - 1.0
+    - 1.0
+    metallic_constant: 0.58
+    reflection_roughness_constant: 0.5
+    specular_level: 0.35
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_sharpa_left_shell:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.46
+    - 0.49
+    - 0.468
+    diffuse_tint:
+    - 1.0
+    - 1.0
+    - 1.0
+    metallic_constant: 0.58
+    reflection_roughness_constant: 0.5
+    specular_level: 0.35
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_sharpa_joint:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.39
+    - 0.405
+    - 0.385
+    diffuse_tint:
+    - 1.0
+    - 1.0
+    - 1.0
+    metallic_constant: 0.39
+    reflection_roughness_constant: 0.54
+    specular_level: 0.32
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_sharpa_mount:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.098
+    - 0.102
+    - 0.098
+    diffuse_tint:
+    - 1.0
+    - 1.0
+    - 1.0
+    metallic_constant: 0.18
+    reflection_roughness_constant: 0.64
+    specular_level: 0.28
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_sharpa_distal_shell:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.555
+    - 0.438
+    - 0.33
+    diffuse_tint:
+    - 1.0
+    - 1.0
+    - 1.0
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.71
+    specular_level: 0.23
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_sharpa_gel:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.66
+    - 0.465
+    - 0.3
+    diffuse_tint:
+    - 1.0
+    - 1.0
+    - 1.0
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.59
+    specular_level: 0.29
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  fr3_white:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.665
+    - 0.62
+    - 0.51
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.58
+    project_uvw: true
+    world_or_object: false
+    specular_level: 0.25
+    round_edges_radius: 0.0008
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  fr3_grey:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.56
+    - 0.58
+    - 0.6
+    metallic_constant: 0.45
+    reflection_roughness_constant: 0.54
+    project_uvw: true
+    world_or_object: false
+    specular_level: 0.32
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  fr3_black:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.034
+    - 0.037
+    - 0.04
+    metallic_constant: 0.05
+    reflection_roughness_constant: 0.65
+    project_uvw: true
+    world_or_object: false
+    specular_level: 0.22
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_fr3vis_link0_10:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.85
+    - 0.04
+    - 0.025
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.54
+    specular_level: 0.26
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_fr3vis_link6_36:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.68
+    - 0.03
+    - 0.04
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.54
+    specular_level: 0.26
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_fr3vis_link6_33:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.02
+    - 0.26
+    - 0.68
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.54
+    specular_level: 0.26
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_fr3vis_link6_38:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.08
+    - 0.42
+    - 0.04
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.54
+    specular_level: 0.26
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_skin:
+    shader: OmniPBR
+    albedo_brightness: 1.02
+    albedo_desaturation: 0.0
+    albedo_add: 0.0
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.31
+    specular_level: 0.32
+    project_uvw: false
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_vine:
+    shader: OmniPBR
+    albedo_brightness: 0.93
+    albedo_desaturation: 0.4
+    albedo_add: 0.0
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.83
+    specular_level: 0.15
+    project_uvw: false
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_ceramic_plate:
+    shader: OmniPBR
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    diffuse_color_constant:
+    - 0.84
+    - 0.58
+    - 0.335
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.58
+    specular_level: 0.2
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0005
+  mat_ceramic_boxes:
+    shader: OmniPBR
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    diffuse_color_constant:
+    - 0.66
+    - 0.54
+    - 0.435
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.54
+    specular_level: 0.24
+    project_uvw: true
+    world_or_object: false
+    round_edges_radius: 0.0005
+  mat_gold_rack:
+    shader: OmniPBR
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    diffuse_color_constant:
+    - 0.78
+    - 0.59
+    - 0.3
+    metallic_constant: 0.78
+    reflection_roughness_constant: 0.46
+    specular_level: 0.44
+    project_uvw: true
+    world_or_object: false
+  mat_blue_platform:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.041
+    - 0.116
+    - 0.208
+    diffuse_tint:
+    - 0.043
+    - 0.122
+    - 0.215
+    albedo_brightness: 0.94
+    albedo_desaturation: 0.13
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.78
+    specular_level: 0.23
+    project_uvw: true
+    world_or_object: true
+    round_edges_radius: 0.0012
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_blue_foot:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.03
+    - 0.084
+    - 0.152
+    diffuse_tint:
+    - 0.033
+    - 0.09
+    - 0.16
+    albedo_brightness: 0.9
+    albedo_desaturation: 0.14
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.8
+    specular_level: 0.2
+    project_uvw: true
+    world_or_object: true
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_room_workbench_v3_mat:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 1.0
+    - 1.0
+    - 1.0
+    diffuse_tint:
+    - 0.67
+    - 0.705
+    - 0.69
+    albedo_brightness: 0.84
+    albedo_add: 0.016
+    metallic_constant: 0.5
+    reflection_roughness_constant: 0.57
+    specular_level: 0.35
+    project_uvw: false
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_candidate_blind_mat:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 1.0
+    - 1.0
+    - 1.0
+    diffuse_tint:
+    - 1.05
+    - 1.04
+    - 1.01
+    albedo_brightness: 1.15
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.9
+    specular_level: 0.16
+    project_uvw: false
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_room_wall:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.64
+    - 0.74
+    - 0.88
+    diffuse_tint:
+    - 0.6
+    - 0.73
+    - 0.92
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.9
+    specular_level: 0.18
+    project_uvw: true
+    world_or_object: true
+    albedo_desaturation: 0.95
+    albedo_brightness: 1.06
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_room_floor:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.64
+    - 0.68
+    - 0.73
+    diffuse_tint:
+    - 0.64
+    - 0.68
+    - 0.73
+    albedo_desaturation: 0.94
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.84
+    specular_level: 0.2
+    project_uvw: true
+    world_or_object: true
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_cabinet:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.36
+    - 0.4
+    - 0.43
+    diffuse_tint:
+    - 0.46
+    - 0.5
+    - 0.53
+    albedo_brightness: 1.25
+    metallic_constant: 0.04
+    reflection_roughness_constant: 0.7
+    specular_level: 0.22
+    project_uvw: true
+    world_or_object: true
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+  mat_geom_default:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.22
+    - 0.23
+    - 0.24
+    metallic_constant: 0.15
+    reflection_roughness_constant: 0.66
+    specular_level: 0.25
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+room_materials:
+  RoomWall:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.64
+    - 0.74
+    - 0.88
+    diffuse_tint:
+    - 0.6
+    - 0.73
+    - 0.92
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.82
+    project_uvw: true
+    world_or_object: true
+    albedo_desaturation: 0.95
+    albedo_brightness: 1.06
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomCeiling:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.8
+    - 0.84
+    - 0.88
+    diffuse_tint:
+    - 0.78
+    - 0.84
+    - 0.9
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.86
+    project_uvw: true
+    world_or_object: true
+    albedo_desaturation: 0.85
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomCeilingDiffuser:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.92
+    - 0.94
+    - 0.95
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.48
+    enable_emission: true
+    emissive_color:
+    - 0.9
+    - 0.95
+    - 1.0
+    emissive_intensity: 26.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomTrimWhite:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.8
+    - 0.81
+    - 0.8
+    metallic_constant: 0.08
+    reflection_roughness_constant: 0.34
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomWallSeamMetal:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.68
+    - 0.72
+    - 0.76
+    metallic_constant: 0.15
+    reflection_roughness_constant: 0.7
+    project_uvw: true
+    world_or_object: true
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.35
+  RoomSkirtingCharcoal:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.6
+    - 0.65
+    - 0.7
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.82
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomCabinetPaint:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.36
+    - 0.42
+    - 0.45
+    metallic_constant: 0.15
+    reflection_roughness_constant: 0.38
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomCountertop:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.32
+    - 0.36
+    - 0.4
+    diffuse_tint:
+    - 0.32
+    - 0.36
+    - 0.4
+    albedo_desaturation: 0.9
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.48
+    project_uvw: true
+    world_or_object: true
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomWoodAccent:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 1.0
+    - 1.0
+    - 1.0
+    diffuse_tint:
+    - 0.95
+    - 0.93
+    - 0.9
+    metallic_constant: 0.0
+    reflection_roughness_constant: 0.44
+    project_uvw: true
+    world_or_object: true
+    texture_rotate: 90.0
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+  RoomScreen:
+    shader: OmniPBR
+    diffuse_color_constant:
+    - 0.015
+    - 0.035
+    - 0.048
+    metallic_constant: 0.3
+    reflection_roughness_constant: 0.18
+    enable_clearcoat: false
+    clearcoat_weight: 0.0
+    specular_level: 0.22
+room_geometry:
+  hide_mjcf_geoms:
+  - vis_floor
+  - vis_room_back_wall
+  - vis_room_front_wall
+  - vis_room_left_wall
+  - vis_room_right_wall
+  boxes:
+  - name: RearWall
+    position:
+    - 2.15
+    - 0.25
+    - 0.78
+    dimensions:
+    - 0.1
+    - 4.0
+    - 3.3
+    material: RoomWall
+    bevel: 0.002
+  - name: RobotBackWall
+    position:
+    - -2.45
+    - 0.25
+    - 0.78
+    dimensions:
+    - 0.1
+    - 4.0
+    - 3.3
+    material: RoomWall
+    bevel: 0.002
+  - name: LeftWall
+    position:
+    - -0.15
+    - 2.2
+    - 0.78
+    dimensions:
+    - 4.7
+    - 0.1
+    - 3.3
+    material: RoomWall
+    bevel: 0.002
+  - name: RightWall
+    position:
+    - -0.15
+    - -1.7
+    - 0.78
+    dimensions:
+    - 4.7
+    - 0.1
+    - 3.3
+    material: RoomWall
+    bevel: 0.002
+  - name: Ceiling
+    position:
+    - -0.15
+    - 0.25
+    - 2.435
+    dimensions:
+    - 4.7
+    - 4.0
+    - 0.11
+    material: RoomCeiling
+    bevel: 0.002
+  - name: CeilingRailX_0
+    position:
+    - -1.85
+    - 0.25
+    - 2.372
+    dimensions:
+    - 0.016
+    - 3.88
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailX_1
+    position:
+    - -0.75
+    - 0.25
+    - 2.372
+    dimensions:
+    - 0.016
+    - 3.88
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailX_2
+    position:
+    - 0.35
+    - 0.25
+    - 2.372
+    dimensions:
+    - 0.016
+    - 3.88
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailX_3
+    position:
+    - 1.45
+    - 0.25
+    - 2.372
+    dimensions:
+    - 0.016
+    - 3.88
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailY_0
+    position:
+    - -0.15
+    - -1.1
+    - 2.372
+    dimensions:
+    - 4.58
+    - 0.016
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailY_1
+    position:
+    - -0.15
+    - -0.2
+    - 2.372
+    dimensions:
+    - 4.58
+    - 0.016
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailY_2
+    position:
+    - -0.15
+    - 0.7
+    - 2.372
+    dimensions:
+    - 4.58
+    - 0.016
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingRailY_3
+    position:
+    - -0.15
+    - 1.6
+    - 2.372
+    dimensions:
+    - 4.58
+    - 0.016
+    - 0.018
+    material: RoomTrimWhite
+    bevel: 0.001
+  - name: CeilingLampFrame_0
+    position:
+    - -0.1
+    - 0.65
+    - 2.335
+    dimensions:
+    - 0.68
+    - 1.12
+    - 0.08
+    material: RoomTrimWhite
+    bevel: 0.003
+  - name: CeilingLampDiffuser_0
+    position:
+    - -0.1
+    - 0.65
+    - 2.29
+    dimensions:
+    - 0.62
+    - 1.06
+    - 0.012
+    material: RoomCeilingDiffuser
+    bevel: 0.001
+  - name: CeilingLampFrame_1
+    position:
+    - -0.05
+    - -0.15
+    - 2.335
+    dimensions:
+    - 0.68
+    - 1.12
+    - 0.08
+    material: RoomTrimWhite
+    bevel: 0.003
+  - name: CeilingLampDiffuser_1
+    position:
+    - -0.05
+    - -0.15
+    - 2.29
+    dimensions:
+    - 0.62
+    - 1.06
+    - 0.012
+    material: RoomCeilingDiffuser
+    bevel: 0.001
+  - name: CeilingLampFrame_2
+    position:
+    - -1.25
+    - 0.3
+    - 2.335
+    dimensions:
+    - 0.68
+    - 1.12
+    - 0.08
+    material: RoomTrimWhite
+    bevel: 0.003
+  - name: CeilingLampDiffuser_2
+    position:
+    - -1.25
+    - 0.3
+    - 2.29
+    dimensions:
+    - 0.62
+    - 1.06
+    - 0.012
+    material: RoomCeilingDiffuser
+    bevel: 0.001
+  - name: LeftWallSeam_0
+    position:
+    - -0.85
+    - 2.142
+    - 0.78
+    dimensions:
+    - 0.018
+    - 0.016
+    - 3.18
+    material: RoomWallSeamMetal
+    bevel: 0.001
+  - name: LeftWallSeam_1
+    position:
+    - 0.45
+    - 2.142
+    - 0.78
+    dimensions:
+    - 0.018
+    - 0.016
+    - 3.18
+    material: RoomWallSeamMetal
+    bevel: 0.001
+  - name: RightWallSeam_0
+    position:
+    - -0.85
+    - -1.642
+    - 0.78
+    dimensions:
+    - 0.018
+    - 0.016
+    - 3.18
+    material: RoomWallSeamMetal
+    bevel: 0.001
+  - name: RightWallSeam_1
+    position:
+    - 0.45
+    - -1.642
+    - 0.78
+    dimensions:
+    - 0.018
+    - 0.016
+    - 3.18
+    material: RoomWallSeamMetal
+    bevel: 0.001
+  - name: BackWallSeam_0
+    position:
+    - -2.392
+    - -0.45
+    - 0.78
+    dimensions:
+    - 0.016
+    - 0.018
+    - 3.18
+    material: RoomWallSeamMetal
+    bevel: 0.001
+  - name: BackWallSeam_1
+    position:
+    - -2.392
+    - 0.95
+    - 0.78
+    dimensions:
+    - 0.016
+    - 0.018
+    - 3.18
+    material: RoomWallSeamMetal
+    bevel: 0.001
+  - name: SkirtingBack
+    position:
+    - -2.39
+    - 0.25
+    - -0.76
+    dimensions:
+    - 0.018
+    - 3.88
+    - 0.11
+    material: RoomSkirtingCharcoal
+    bevel: 0.001
+  - name: SkirtingLeft
+    position:
+    - -0.15
+    - 2.14
+    - -0.76
+    dimensions:
+    - 4.58
+    - 0.018
+    - 0.11
+    material: RoomSkirtingCharcoal
+    bevel: 0.001
+  - name: SkirtingRight
+    position:
+    - -0.15
+    - -1.64
+    - -0.76
+    dimensions:
+    - 4.58
+    - 0.018
+    - 0.11
+    material: RoomSkirtingCharcoal
+    bevel: 0.001
+  - name: FloorJointX_0
+    position:
+    - -1.1
+    - 0.25
+    - -0.814
+    dimensions:
+    - 0.004
+    - 3.88
+    - 0.001
+    material: RoomSkirtingCharcoal
+    bevel: 0.0001
+  - name: FloorJointY_0
+    position:
+    - -0.15
+    - 0.25
+    - -0.814
+    dimensions:
+    - 4.58
+    - 0.004
+    - 0.001
+    material: RoomSkirtingCharcoal
+    bevel: 0.0001
+  - name: BackLabPlinth
+    position:
+    - -2.12
+    - 0.3
+    - -0.745
+    dimensions:
+    - 0.5
+    - 2.4
+    - 0.14
+    material: RoomSkirtingCharcoal
+    bevel: 0.002
+  - name: BackLabCarcass
+    position:
+    - -2.12
+    - 0.3
+    - -0.435
+    dimensions:
+    - 0.54
+    - 2.5
+    - 0.48
+    material: RoomCabinetPaint
+    bevel: 0.003
+  - name: BackLabCounter
+    position:
+    - -2.11
+    - 0.3
+    - -0.177
+    dimensions:
+    - 0.6
+    - 2.58
+    - 0.036
+    material: RoomCountertop
+    bevel: 0.004
+  - name: BackLabWoodTray
+    position:
+    - -2.08
+    - 1.05
+    - -0.145
+    dimensions:
+    - 0.36
+    - 0.56
+    - 0.028
+    material: RoomWoodAccent
+    bevel: 0.003
+  - name: BackLabInst_0
+    position:
+    - -2.1
+    - -0.45
+    - -0.095
+    dimensions:
+    - 0.26
+    - 0.24
+    - 0.125
+    material: RoomTrimWhite
+    bevel: 0.004
+  - name: BackLabScreen_0
+    position:
+    - -1.968
+    - -0.45
+    - -0.088
+    dimensions:
+    - 0.006
+    - 0.12
+    - 0.052
+    material: RoomScreen
+    bevel: 0.001
+  - name: BackWallTrunking
+    position:
+    - -2.37
+    - 0.3
+    - 0.32
+    dimensions:
+    - 0.055
+    - 2.6
+    - 0.075
+    material: RoomTrimWhite
+    bevel: 0.002
+  - name: BackWallOutlet_0
+    position:
+    - -2.338
+    - -0.4
+    - 0.32
+    dimensions:
+    - 0.014
+    - 0.065
+    - 0.055
+    material: RoomSkirtingCharcoal
+    bevel: 0.002
+  - name: BackWallOutlet_1
+    position:
+    - -2.338
+    - 0.9
+    - 0.32
+    dimensions:
+    - 0.014
+    - 0.065
+    - 0.055
+    material: RoomSkirtingCharcoal
+    bevel: 0.002
+lights:
+  AmbientDome:
+    type: DomeLight
+    intensity: 22.0
+    color:
+    - 0.84
+    - 0.92
+    - 1.0
+    visibleInPrimaryRay: false
+  WindowKey:
+    type: RectLight
+    position:
+    - -0.25
+    - 1.35
+    - 1.95
+    target:
+    - 0.02
+    - 0.18
+    - 0.02
+    width: 1.5
+    height: 1.05
+    intensity: 2410.0
+    colorTemperature: 5800.0
+    enableColorTemperature: true
+    normalize: false
+  CeilingPanel_0:
+    type: RectLight
+    position:
+    - -0.1
+    - 0.65
+    - 2.265
+    target:
+    - -0.1
+    - 0.65
+    - 0.0
+    width: 0.75
+    height: 1.2
+    intensity: 635.0
+    colorTemperature: 6300.0
+    enableColorTemperature: true
+    normalize: false
+  CeilingPanel_1:
+    type: RectLight
+    position:
+    - -0.05
+    - -0.15
+    - 2.265
+    target:
+    - -0.05
+    - -0.15
+    - 0.0
+    width: 0.78
+    height: 1.24
+    intensity: 1045.0
+    colorTemperature: 5900.0
+    enableColorTemperature: true
+    normalize: false
+  CeilingPanel_2:
+    type: RectLight
+    position:
+    - -1.25
+    - 0.3
+    - 2.265
+    target:
+    - -1.25
+    - 0.3
+    - 0.0
+    width: 0.62
+    height: 1.06
+    intensity: 280.0
+    colorTemperature: 6300.0
+    enableColorTemperature: true
+    normalize: false
+  SoftFill:
+    type: RectLight
+    position:
+    - -0.6
+    - -1.25
+    - 1.85
+    target:
+    - 0.0
+    - 0.25
+    - 0.05
+    width: 1.2
+    height: 0.85
+    intensity: 220.0
+    colorTemperature: 6600.0
+    enableColorTemperature: true
+    normalize: false
+  BenchRim:
+    type: RectLight
+    position:
+    - 0.55
+    - 0.25
+    - 1.85
+    target:
+    - -0.05
+    - 0.25
+    - 0.05
+    width: 1.65
+    height: 0.48
+    intensity: 285.0
+    colorTemperature: 6200.0
+    enableColorTemperature: true
+    normalize: false
+exposure:
+  camera_shutter: 62.5
+  f_number: 5.0
+  cm2_factor: 1.0
+  film_iso:
+    cam0: 350.0
+    cam1: 312.0
+    cam2: 318.0
+  white_balance:
+    cam0:
+    - 0.98
+    - 1.0
+    - 1.02
+    cam1:
+    - 1.16
+    - 1.01
+    - 0.87
+    cam2:
+    - 1.17
+    - 1.0
+    - 0.88
+tonemap:
+  op: Aces
+pathtracing:
+  spp: 64
+  max_bounces: 8
+  max_specular_bounces: 8
+  denoise: true
+  temporal_denoise: false
+name: handson_photoreal_final

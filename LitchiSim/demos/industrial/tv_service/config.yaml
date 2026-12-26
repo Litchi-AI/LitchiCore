@@ -1,0 +1,5 @@
+task: board
+motor: 1.0
+stroke: 0.007
+offset: 0.0
+probe_bias: 0.0

@@ -1,0 +1,73 @@
+sim:
+  dt: 0.004166666666666667
+  duration: 13.4
+  device: cuda:0
+
+fluid:
+  density_kg_m3: 998.0
+  viscosity_pa_s: 0.001
+  surface_tension_n_m: 0.072
+  tip_inner_radius_m: 0.0005
+  tip_length_m: 0.018
+  bore_radius_m: 0.002
+  tube_length_m: 0.115
+  bulb_volume_m3: 0.0000027
+  maximum_bulb_compression: 0.55
+
+scene:
+  source_position: [0.34, -0.12, 0.002]
+  receiver_position: [0.52, -0.12, 0.002]
+  source_volume_m3: 0.000035
+  receiver_volume_m3: 0.000006
+
+robot:
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    right_base:
+      pos: [0.20, 0.28, 0.0]
+      quat_xyzw: [0.0, 0.0, 1.0, 0.0]
+
+task:
+  initial_squeeze: 0.45
+  dispense_start_s: 7.6
+  dispense_interval_s: 0.60
+  dispense_pulses: 8
+  compression_per_pulse: 0.022
+  # Time followed by pipette tip XYZ, in metres. The tip enters only the
+  # source flask; dispense occurs 10 mm above the receiving flask's rim.
+  waypoints:
+    - [0.0, 0.34, -0.12, 0.125]
+    - [1.1, 0.34, -0.12, 0.125]
+    - [2.3, 0.34, -0.12, 0.012]
+    - [4.5, 0.34, -0.12, 0.012]
+    - [5.6, 0.34, -0.12, 0.135]
+    - [6.8, 0.52, -0.12, 0.135]
+    - [7.3, 0.52, -0.12, 0.107]
+    - [13.4, 0.52, -0.12, 0.107]
+
+verification:
+  minimum_aspirated_m3: 0.00000020
+  minimum_received_m3: 0.00000012
+  minimum_drops: 5
+  maximum_mass_balance_error_m3: 0.000000000001
+
+render:
+  out_path: outputs/pipette_transfer.rrd
+  fps: 30
+  every: 8
+  view_up: z
+  camera:
+    position: [0.99, -0.90, 0.66]
+    look_target: [0.38, -0.02, 0.20]
+    vertical_fov_deg: 36.0
+    width: 1280
+    height: 720
+  closeup:
+    position: [0.75, -0.55, 0.30]
+    look_target: [0.43, -0.12, 0.12]
+    vertical_fov_deg: 32.0

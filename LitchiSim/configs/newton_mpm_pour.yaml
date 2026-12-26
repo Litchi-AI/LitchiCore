@@ -1,0 +1,196 @@
+# Robot-ready Warp-native MPM water scene. The liquid starts thermally
+# stratified in a dynamic glass that can be pushed or grasped by the same
+# dual-FR3/Sharpa model and workcell used by wax_apple_cut.
+#
+# Record on GPU:
+#   uv run python -m demos.food.newton_mpm_pour.run --config configs/newton_mpm_pour.yaml
+# View:
+#   uv run rerun outputs/newton_mpm_pour.rrd
+
+sim:
+  dt: 0.016666666666666666
+  # Retain the 600 Hz thermal substep so liquid and dynamic-glass
+  # contacts stay stable when an external robot controller moves the cup.
+  substeps: 10
+  duration: 5.0
+
+mjcf:
+  enabled: true
+  path: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+
+# Kinematic target path. In the default dynamic scene it is followed by a
+# compliant wrench drive; disabling that drive leaves the cup entirely under
+# gravity, contact and external robot forces.
+motion:
+  path: demos/food/newton_mpm_pour/motion/pour.yaml
+  # Move the original +X pour into the lemon robot's front workspace.
+  offset_zup: [0.25, -0.10, 0.0]
+
+cups:
+  visual:
+    # Pint Glass extracted from the downloaded Glass Cups Pack FBX. It is an
+    # open, gently tapered glass and is the closest match to the original task.
+    asset: data/runtime/newton_mpm_pour/pint_glass.glb
+    color: [0.72, 0.90, 0.96, 0.30]
+  collision:
+    # Profile measured from the normalized Pint Glass mesh. Bottom and side
+    # are revolved as one watertight shape; no internal floor/side helpers.
+    height: 0.1400
+    radius_top: 0.03981
+    radius_bottom: 0.02654
+    inner_radius_top: 0.03770
+    inner_radius_bottom: 0.02338
+    bottom_thickness: 0.01665
+    particle_clearance: 0.002
+    corner_radius: 0.002
+    # Invisible backing extends away from the exact inner surface. Thin real
+    # glass is below the 12 mm MPM grid resolution and otherwise leaks.
+    sdf_backing_thickness: 0.030
+    sections: 32
+  source:
+    # Finite mass/inertia plus a compliant wrench drive: the default recording
+    # still pours, while contacts can perturb the cup and robot control can
+    # disable the drive through source_cup_drive_enabled=false.
+    dynamic: true
+    mass_kg: 0.20
+    init_pos_zup: [0.25, -0.10, 0.30]
+    init_quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    mu: 0.35
+    motion_drive:
+      enabled: true
+      compensate_gravity: true
+      # GPU-tuned at 600 Hz: these gains track the scripted pose to numerical
+      # precision without turning the glass into a kinematic body or exciting
+      # the thin-cup/contact inertia mode.
+      position_stiffness: 80.0
+      position_damping: 8.0
+      rotation_stiffness: 0.8
+      rotation_damping: 0.08
+  dest:
+    # With the reduced water column the stream has less horizontal momentum;
+    # place the receiver directly below the final tilted rim (155 mm +X).
+    # The outer glasses remain disjoint while the full 80 mm mouth catches the
+    # measured x=[0.269, 0.439] m stream instead of leaving it on the table.
+    pos_zup: [0.405, -0.10, 0.0]
+    mu: 0.35
+
+particles:
+  # 585 particles, down from 1467 (60.1% fewer). Keeping spacing/radius fixed
+  # reduces actual water volume rather than making the liquid artificially
+  # sparse or changing its constitutive response.
+  local_z_lo: 0.022
+  local_z_hi: 0.042
+  grid_spacing: 0.004
+  # Additional gap after the 2 mm centre-line clearance above.
+  margin: 0.00075
+  density: 1000.0
+  # Newton MPM rest volume is 8*r^3, so r must equal spacing/2.
+  radius: 0.002
+  display_radius: 0.00165
+  color: [0.04, 0.34, 0.95, 1.0]
+  seed: 42
+
+fluid:
+  # Experimental instance-local GIMP CSR capacity restriction; see demo README.
+  valid_csr_prefix: false
+  valid_csr_prefix_audit_directory: null
+  # Use three particles per cell, APIC/GIMP, and P1d
+  # strain prevent the old sparse P0/PIC cloud from collapsing into clumps.
+  voxel_size: 0.012
+  grid_type: sparse
+  transfer_scheme: apic
+  integration_scheme: gimp
+  velocity_basis: Q1
+  strain_basis: P1d
+  critical_fraction: 0.0
+  viscosity: 0.001
+  young_modulus: 1.0e15
+  poisson_ratio: 0.30
+  tensile_yield_ratio: 0.0
+  yield_stress: 0.0
+  mpm_friction: 0.0
+  # Newton's upstream viscous-fluid funnel uses a frictionless wall. Keep this
+  # distinct from cups.source.mu, which is still used for robot/table rigid
+  # contact; sharing 0.35 here statically locked water inside a 100-degree cup.
+  collider_friction: 0.0
+  # Dynamic cups use their actual XPBD body_qd; legacy scripted cups resolve
+  # to backward pose differencing because their body_qd is not integrated.
+  collider_velocity_mode: auto
+  project_outside: true
+  max_iterations: 250
+  tolerance: 1.0e-6
+  ground_mu: 0.005
+  ground_enabled: false
+
+# Warp-native differentiable Lagrangian heat transport. Lower water starts hot
+# (red), upper water cold (blue), and the scalar follows particle IDs while the
+# local HashGrid pass diffuses heat after each MPM substep.
+sensors:
+  thermal:
+    enabled: true
+    cold_temperature_c: 20.0
+    hot_temperature_c: 80.0
+    hot_lower_fraction: 0.50
+    ambient_temperature_c: 20.0
+    diffusivity_m2_s: 2.0e-5
+    cooling_rate_per_s: 0.0
+    smoothing_length: 0.014
+    max_neighbors: 256
+    color_min_c: 20.0
+    color_max_c: 80.0
+
+verification:
+  # Besides finite rigid/thermal state, require the default compliant-drive
+  # recording to complete a meaningful pour into the receiver.
+  min_destination_fraction: 0.35
+
+render:
+  out_path: outputs/newton_mpm_pour.rrd
+  fps: 60
+  every: 1
+  view_up: z
+  camera:
+    position: [1.05, 1.10, 0.85]
+    look_target: [0.35, -0.08, 0.20]
+
+robot:
+  # These are the same carrier, exact DAE arm visuals, dual official Wave
+  # assembly, mount calibration, and ready pose as wax_apple_cut.
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  apply_source_mounts: true
+  # The robot must push the glass, but it starts away from the water. Avoid
+  # rasterizing dozens of arm/hand meshes into the MPM grid every substep.
+  particle_collision: false
+  remove_source_bodies: [support_box]
+  exact_robot_visual:
+    enabled: true
+  exact_sharpa_contact:
+    # Official distal + tactile meshes from wax_apple_cut replace the
+    # carrier MJCF's hidden left Linker-hand collision geometry.
+    enabled: true
+    hand_only: true
+    mu: 1.0
+    gap: 0.0001
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  motion:
+    path: null
+
+scene:
+  table:
+    enabled: true
+    center: [0.0025, 0.031, -0.05]
+    size: [1.0, 1.15, 0.10]
+    mu: 0.8
+    color: [0.18, 0.20, 0.23]

@@ -1,0 +1,4 @@
+# SI units. The scatter uses a fixed reproducible seed.
+hz: 1800
+seed: 7
+young_pa: 1.8e+9

@@ -1,0 +1,301 @@
+# Wrap and solder wire leads (demos/industrial/wrap_and_solder_wire_leads). SI units, Z-up, bench top z = 0, the
+# robot faces +x. Sources: README.md.
+sim:
+  dt: 3.33333333333e-4        # s, backward-Euler step (dynamics.py): 100 per 30 fps frame; the wire test gives the
+                              # same hook, springback and sag at 1/6000 s
+  ik_margin: 0.15             # IK keeps every arm joint this fraction of its range from the limits
+  offline_reference: false    # Explicitly enable the single-world CPU reference to generate a recording.
+  device: cpu                 # Reference kinematics and contact only. The solder pool requires CUDA.
+  mass_every: 10              # steps between generalized-mass updates (it changes with the configuration only)
+  collide_every: 4            # steps between contact detections (the gap covers approach speeds to 0.75 m/s)
+
+robot:
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  home_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]   # the carrier's standard ready pose (both arms)
+  arm_stiffness: [3000, 3000, 3000, 2500, 2500, 2000, 2000]   # Nm/rad, joints 1-7: the FR3's default joint
+                              # impedance (libfranka Robot::setJointImpedance); the shared model's 220/70 lets
+                              # a 1 N push on the tweezers tips deflect them ~2 mm. Damping scales by sqrt.
+  source_mounts:              # the standard dual FR3 carrier, symmetric about y = 0
+    base_link: {pos: [0.0, 0.0, 0.0], quat_xyzw: [0.0, 0.0, 0.0, 1.0]}
+    left_base: {pos: [0.038, 0.18, 0.304], quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]}
+    right_base: {pos: [0.038, -0.18, 0.304], quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]}
+
+wire_material:                # UL1007 22 AWG hookup wire: 7 x 0.254 mm tinned annealed copper, PVC jacket
+  strands: 7
+  strand_diameter: 0.000254
+  bundle_diameter: 0.000762   # 7-strand concentric lay: 3 strand diameters
+  copper: {density: 8890, young: 1.17e11, yield: 6.9e7, poisson: 0.34}     # annealed C11000, tin plated
+  jacket: {density: 1350, young: 2.0e7, poisson: 0.4, outer_diameter: 0.0016}
+  friction_bare: 0.5          # tinned copper on tinned brass / stainless steel
+  friction_jacket: 0.4        # PVC on steel and on PVC
+  loss_factor: 0.1            # hysteretic inter-strand friction loss of stranded conductors
+  reference_hz: 20            # fundamental of a 6 cm free lead; the loss factor applies there
+  link_jacket: 0.003          # m, link length along the jacket
+  link_bare: 0.0008           # m, link length along the stripped tip (wraps a 1.2 mm post)
+
+contact:                      # dynamics.py: compliant normal contact (the two surfaces' springs in series) and
+                              # Coulomb friction (the larger coefficient of the two surfaces)
+  stiffness:                  # N/m per contact point
+    bare: 1.0e6               # tinned copper strands on steel or brass: micrometres under newtons
+    jacket: 5.0e4             # PVC jacket squeezed across its 0.4 mm wall (E 20 MPa over a 3 mm link)
+    pad: 2.0e4                # the Sharpa fingertip elastomer: 0.1 mm under a 2 N pinch
+    default: 1.0e6            # metal and hard plastic parts
+  eps_v: 1.0e-4               # m/s: friction ramps from stick to slide below this slip speed (IPC smoothing)
+  gap: 1.0e-3                 # m: contacts are found this far ahead and enter the step's potential
+  limit_stiffness: 1.0e4      # N m/rad: joint stops (tweezers legs, finger joints; Newton's default)
+
+bench: {x: [-0.10, 1.20], y: [-0.90, 0.90], thickness: 0.04, friction: 0.4}
+
+jig:                          # anodised aluminium assembly jig on the bench
+  friction: 0.35
+  parts:                      # [lo, hi] boxes: two feet, base plate, rail
+    - [[0.40, -0.17, 0.0], [0.63, -0.13, 0.06]]
+    - [[0.40, 0.13, 0.0], [0.63, 0.17, 0.06]]
+    - [[0.38, -0.18, 0.06], [0.65, 0.18, 0.075]]
+    - [[0.44, -0.16, 0.075], [0.61, 0.16, 0.09]]
+
+device:
+  plate_x: 0.58               # front face of the stamped steel plate (faces the robot, -x); 11.5 cm behind the
+                              # posts so the left hand pinching a lead does not hang over the post
+  plate_thickness: 0.0015
+  y: [-0.068, 0.068]
+  z: [0.09, 0.19]
+  body_gap: 0.002
+  body_depth: 0.05
+  hole_radius: 0.0025
+  grommet_tube: 0.0006
+  root_depth: 0.006           # the lead is soldered to the device's board this far behind the plate face
+  exit_length: 0.004
+
+terminal:                     # PBT terminal block on a standoff with three tinned brass turret posts
+  block: [[0.460, -0.021, 0.09], [0.477, 0.021, 0.104]]
+  ribs:                       # barrier ribs behind the posts: each lead's jacket lies in a channel, so a push on
+    x: [0.469, 0.477]         # its stripped end bends it round the post instead of swinging the lead behind it
+    top: 0.1095               # about the post
+    clearance: 0.0003         # m each side of the 1.6 mm jacket
+  post_x: 0.465
+  post_y: [-0.012, 0.0, 0.012]
+  post_radius: 0.0006
+  post_top: 0.110             # 6 mm turret; the head sits 0.4 mm above the lead so tilted tweezers clear it
+  head_radius: 0.0009
+  head_height: 0.0012
+  wire_z: 0.108               # lead axis height where it passes the post
+  post_gap: 0.0001
+  tip_past: 0.006             # the stripped tip reaches this far past the post centre
+  run: 0.045                  # straight jacket before the strip point
+  pre_camber: true            # leads are formed so that their own weight's elastic sag (3.4 mm) brings them here
+
+wires:
+  - {name: black, hole_y: -0.050, hole_z: 0.150, side: -1, strip: 0.008}
+  - {name: white, hole_y: 0.0, hole_z: 0.160, side: -1, strip: 0.008}
+  - {name: red, hole_y: 0.050, hole_z: 0.150, side: -1, strip: 0.008}
+
+grips:                        # thumb-index pinches calibrated on the hand meshes, TCP frame
+  left:                       # pads 1.6 mm apart: the lead's jacket
+    closure: 0.2123
+    p0: [0.08553, -0.05861, 0.06759]
+    s: [-0.3763, 0.2062, 0.9033]
+    g: [-0.6665, 0.617, -0.4185]
+  right:                      # pads 4 mm apart: the tweezers legs at the grip zone, half closed
+    closure: 0.1544
+    p0: [0.08509, 0.06049, 0.06806]
+    s: [-0.3464, -0.3891, 0.8536]
+    g: [-0.6633, -0.5418, -0.5162]
+  tweezers_roll_deg: 0.0      # tweezers axis rotated about the jaw axis from the direction towards the web
+  left_solder:                # pads 0.8 mm apart: the solder wire
+    closure: 0.2363
+    p0: [0.08619, -0.05825, 0.06772]
+    s: [-0.6165, 0.1012, 0.7808]
+    g: [-0.645, 0.5039, -0.5745]
+  right_iron:                 # pads 11 mm apart: the iron's grip
+    closure: 0.0096
+    p0: [0.08457, 0.06365, 0.06869]
+    s: [-0.1678, -0.5343, 0.8285]
+    g: [-0.6971, -0.5299, -0.483]
+  iron_roll_deg: 75.0
+  stick_sign: -1              # the solder stick leaves the pinch along +-(s x g)
+
+stage:                        # hand poses per lead (chosen for IK joint margins and clearances)
+  order: [0, 1, 2]
+  reach_s: 3.5                # s, from the ready pose to 6 cm above the first lead (joint space)
+  first_lift: 0.06            # m: both hands come down onto the first lead from this far above it
+  reach_offset: 0.04          # m, the tweezers start that far out on the far side of the post from the left hand
+  park: [0.0, -0.06, 0.12]    # m, the tweezers' move between leads (up and to the right hand's side), clear of the
+                              # left arm's joint-space re-grip low over the posts
+  hover: 0.03                 # m above the next lead's approach point, reached 1 s after the left hand has come in
+  between_s: 1.5              # s between leads: the left arm moves to the next lead in joint space
+  push_start: 2.6             # s after a lead starts: the tweezers hover above it until the pinch has settled, then aim
+  left_open_closure: 0.0      # pads about 11 mm apart while the hand comes in
+  left_hold_closure: 0.222    # just past pad contact on the 1.6 mm jacket (0.212): a firmer squeeze jerks the lead tip 2 mm
+  left_back_off: 0.03         # m, the left hand comes in from its own side
+  right_closure_gaps:         # [outer leg separation at the grip, closure]: the pads follow the legs
+    - [0.0024, 0.1912]
+    - [0.0040, 0.1544]
+    - [0.00605, 0.1099]
+  wires:                      # tweezers >= 0.6 mm from the post heads, hands >= 13 mm apart
+                              # left: pinch 'at' m from the tip, roll about the lead, yaw about the squeeze axis
+                              # right: motion.lean_rotation (lean out, lean back from the left hand, jaw twist)
+    - left: {at: 0.10, roll: 120, yaw: -60, flip: 0}
+      right: {lean: 5, bias: 15, bias_az: 30, twist: 30, flip: 1}
+    - left: {at: 0.11, roll: 90, yaw: -60, flip: 0}
+      right: {lean: 0, bias: 15, bias_az: 30, twist: 30, flip: 1}
+    - left: {at: 0.11, roll: 45, yaw: -30, flip: 0}
+      right: {lean: 0, bias: 15, bias_az: 30, twist: 0, flip: 1}
+
+tweezers:                     # 115 mm stainless ESD precision tweezers with fine straight tips
+  length: 0.115
+  open_gap: 0.006             # m between the tips at rest
+  closing_force: 1.0          # N at the tips to close them
+  grip_from_tip: 0.045        # m, where the fingers press
+  max_finger_force: 8.0       # N, human precision pinch
+  leg_mass: 0.0036
+  hinge_damping: 0.002
+  friction: 0.45              # stainless steel on tinned copper
+  segments:                   # [z0, z1, half thickness, half width] from the tip up
+    - [0.0, 0.010, 0.0003, 0.0004]
+    - [0.010, 0.035, 0.00045, 0.0012]
+    - [0.035, 0.107, 0.0006, 0.0045]
+
+wrap:                         # tweezers tip path round each post (tool space)
+  approach_radius: 0.0047     # m from the post axis, beside the stripped end
+  approach_deg: 228           # angle of the approach point, 3.5 mm out beside the bare end (it hangs up to 1 mm off
+                              # its design line): the closed tips land clear of it and sweep across it
+  contact_deg: 180            # where the closed tips meet the lead, in front of the post
+  push_radius: 0.0022         # post 0.6 + lead 0.76 + closed tips 0.69 + 0.15 slack: tips clear the 0.9 mm post head
+  push_radius_end: 0.003      # m, reached push_ramp_deg into the sweep (linear in angle): the tilted legs clear the
+  push_ramp_deg: 120          # head on the left hand's side of the post; the crimp closes the looser end of the hook
+  wrap_deg: 250               # tool sweep; the lead keeps ~30 deg less (the FR3 yields ~1 mm to the push at its
+                              # joint impedance, then springback): a hand overbends the hook the same way
+  wrap_s: 1.5
+  lean_radius: 0.002          # m: the tweezers lean out from the post by the full lean beyond this tip radius
+  tip_below_axis: 0.0012      # closed tip end 0.8 mm below the lead: the tilted leg face lifts or drops the lead a
+                              # little as it pushes, and a tip just under it lets it slip past
+  crimp_below_axis: 0.0008
+  lift: 0.012
+  push_squeeze: 5.0           # N per finger: tips closed while pushing
+  crimp_squeeze: 7.0          # N per finger: about 2.5 N on the hook
+
+iron:                         # 60 W temperature-controlled pencil iron, conical 0.8 mm tip (tinned end)
+  temperature: 350            # C, set point
+  tip_radius: 0.0004
+  tip_half_angle_deg: 12
+  tinned: 0.0015              # m of the tip end that solder wets (iron-plated); chrome-plated above
+  grip_from_tip: 0.060
+  mass: 0.035                 # kg, handle and heater (the cable is carried by its own support)
+  com_z: 0.09
+  segments:                   # [z0, z1, radius] from the tip apex: stepped cone, barrel, collar, grip, rear
+    - [0.0, 0.0008, 0.0004]
+    - [0.0004, 0.0024, 0.0007]
+    - [0.0016, 0.0040, 0.0010]
+    - [0.0032, 0.0056, 0.00134]
+    - [0.0052, 0.0080, 0.0018]
+    - [0.0070, 0.0350, 0.0021]
+    - [0.0350, 0.0470, 0.0048]
+    - [0.0470, 0.1350, 0.0055]
+    - [0.1350, 0.1650, 0.0045]
+
+solder_wire:                  # SAC305 0.8 mm rosin-core wire
+  radius: 0.0004
+  free_length: 0.065          # from the pinch to the end: 6.5 cm keeps the left fingers clear of the right thumb
+  past_crevice: 0.0004        # m: the end reaches past the tip-hook crevice, so the tip presses on the wire's side
+  tail: 0.040
+  density: 7400
+
+solder:                       # joint heat and molten solder (solder.py)
+  joint_capacity: 0.040       # J/K: brass post 0.03 + copper hook 0.01
+  joint_loss: 0.0125          # W/K: conduction down the post and along the lead, convection, radiation
+  tip_conductance: 0.10       # W/K: heater to the working face of the tip
+  dry_conductance: 0.003      # W/K: dry tinned tip on the joint
+  h_dry: 2.0e4                # W/m^2 K: dry contact of the solder wire on metal
+  h_wet: 1.0e5                # W/m^2 K: wetted by molten solder
+  h_bridge: 1.0e5             # W/m^2 K: iron to molten solder
+  grid: 4.0e-5                # m, pool grid
+  box: [0.0026, 0.0026]       # m, pool half width, and depth below the hook
+  coarse_iters: 1500
+  fine_iters: 300
+  film: 1.0e-4                # m, liquid dragged by a moving tool
+  hold_reach: 1.0e-3          # m, liquid farther than this from metal and tools is not held
+
+stage_solder:                 # solder phase: after the camera cut the right hand holds the iron, the left the stick
+  order: [0, 1, 2]
+  timing:                     # s, per joint, from the iron's contact
+    approach: 1.0             # iron from 3 cm back along its axis (and 2 cm up) to the hook
+    feed_in: 0.4              # the stick reaches the tip-hook crevice early: dry tip contact alone heats the joint
+    stick_in: 0.6             # ~25 K/s, the molten bridge carries the heat
+    feed_out: 2.8             # about 1.8 mm^3 melted
+    iron_out: 3.2             # the iron leaves 0.4 s after the stick, while the pool is still molten
+    withdraw: 0.8
+    pitch: 5.8                # to the next joint: iron_out + withdraw + 0.8 s transfer + approach
+  joints:                     # black's iron 15 deg further round, where its hook (as wrapped) takes the tip better
+    - {iron: {az: 225, tilt: 50, roll: 270}, stick: {az: 150, elev: 15, roll: 180}}
+    - {iron: {az: 240, tilt: 50, roll: 270}, stick: {az: 150, elev: 25, roll: 180}}
+    - {iron: {az: 240, tilt: 50, roll: 270}, stick: {az: 150, elev: 25, roll: 180}}
+
+film:                         # scene.py: the wrap shot, a camera cut, the solder shot
+  leads: 3                    # leads wrapped and soldered (stage.order, stage_solder.order)
+
+verify:
+  max_penetration_mm: 1.0
+  min_joint_margin: 0.15
+  min_wrap_deg: 180
+  min_joint_C: 240            # a joint must itself get well above SAC305's melting range (217-220 C) to wet: below
+                              # it the solder melts on the iron and sits on a cold hook
+
+render:                       # render_ovrtx.py
+  fps: 30
+  look:
+    samples: 48               # path-tracing samples per pixel, denoised
+    dome_intensity: 450       # the CC0 shop HDRI: room bounce and reflections
+    dome_rotate_deg: 110
+    lights:                   # places are in set_dressing.add_lights
+      window: {intensity: 8500, color: [0.80, 0.90, 1.0]}
+      ceiling: {intensity: 20000, color: [0.92, 0.96, 1.0]}
+      lamp: {intensity: 135000, color: [1.0, 0.80, 0.58]}
+    solder:                   # finish by the joint's recorded liquid fraction; smoothing (m) drops narrower creases
+      molten: {color: [0.93, 0.93, 0.93], roughness: 0.055}
+      frozen: {color: [0.84, 0.84, 0.83], roughness: 0.27}
+      smoothing: 0.0015
+    # film response, a little highlight glow, vignette and grain (ffmpeg filters)
+    grade: "format=gbrp,split[a][b];[b]curves=all='0/0 0.78/0 1/0.45',gblur=sigma=16[c];[a][c]blend=all_mode=screen,\
+      curves=all='0/0.02 0.25/0.25 0.5/0.52 0.75/0.78 1/0.98',vignette=angle=PI/7.5,\
+      format=yuv444p,noise=c0s=3:c0f=t:c0_seed=7"
+    # one camera: record frames [first, last + 1) of each shot, positions and targets at its two ends (or fixed), m
+    shots:
+      # the cell: both arms reach in
+      - {frames: [0, 150], focal_length_mm: 29, f_stop: 4, position: [[0.86, -0.92, 0.38], [0.83, -0.86, 0.36]],
+         target: [0.54, 0.10, 0.225]}
+      # black lead: both hands, then the hook close
+      - {frames: [150, 285], focal_length_mm: 45, f_stop: 11, position: [[0.36, -0.17, 0.185], [0.365, -0.155, 0.178]],
+         target: [0.470, -0.002, 0.128]}
+      - {frames: [285, 420], focal_length_mm: 50, f_stop: 16, position: [[0.40, -0.085, 0.145], [0.405, -0.080, 0.143]],
+         target: [0.467, -0.005, 0.116]}
+      # white lead
+      - {frames: [420, 535], focal_length_mm: 42, f_stop: 7.1, position: [[0.30, -0.42, 0.24], [0.305, -0.405, 0.235]],
+         target: [0.495, 0.03, 0.148]}
+      - {frames: [535, 690], focal_length_mm: 50, f_stop: 16, position: [[0.385, -0.035, 0.137], [0.39, -0.030, 0.135]],
+         target: [0.467, 0.0, 0.114]}
+      # red lead
+      - {frames: [690, 767], focal_length_mm: 42, f_stop: 8, position: [[0.30, -0.30, 0.26], [0.30349, -0.29303, 0.25651]],
+         target: [0.49, 0.02, 0.125]}
+      - {frames: [767, 954], focal_length_mm: 50, f_stop: 16, position: [[0.39892, 0.08608, 0.14543], [0.405, 0.080, 0.143]],
+         target: [0.467, 0.010, 0.116]}
+      # soldering the black joint: both hands, iron and wire, then a probe lens that looks up the wire at the fingers
+      - {frames: [954, 1030], focal_length_mm: 85, f_stop: 8, position: [[0.70, -0.10, 0.30], [0.69, -0.10, 0.29]],
+         target: [0.449, -0.006, 0.119]}
+      - {frames: [1030, 1106], focal_length_mm: 30, f_stop: 45, position: [[0.4882, -0.0197, 0.1193], [0.4854, -0.0188, 0.1187]],
+         target: [[0.4603, -0.0111, 0.1126], [0.4579, -0.0104, 0.1099]], focus: [0.4648, -0.0125, 0.1085]}
+      # white: both hands from the front, then the joint as the tip leaves and the solder freezes
+      - {frames: [1106, 1215], focal_length_mm: 68, f_stop: 11, position: [[0.312, -0.113, 0.180], [0.320, -0.106, 0.175]],
+         target: [0.4625, 0.0, 0.117]}
+      - {frames: [1215, 1310], focal_length_mm: 100, f_stop: 45, position: [[0.4088, 0.0079, 0.1220], [0.4126, 0.0071, 0.1211]],
+         target: [[0.4645, 0.0012, 0.1076], [0.4645, 0.0006, 0.1078]], focus: [0.4645, -0.0010, 0.1080]}
+      # red: the same from the other side, then back out to the three joints
+      - {frames: [1310, 1400], focal_length_mm: 64, f_stop: 11, position: [[0.52, 0.185, 0.178], [0.515, 0.175, 0.172]],
+         target: [0.450, 0.007, 0.124]}
+      - {frames: [1400, 1497], focal_length_mm: 100, f_stop: 45, position: [[0.4049, 0.0200, 0.1230], [0.3466, 0.0082, 0.1487]],
+         target: [[0.4645, 0.0127, 0.1076], [0.4645, 0.0000, 0.1090]], focus: [[0.4645, 0.0105, 0.1080], [0.4645, 0.0000, 0.1080]]}
+    cell: [[1138, 1215], [1225, 1310], [1322, 1400], [1400, 1497]]     # the short film, cut from the same frames, loops
+    poster: 1000
+
+output:
+  dir: outputs/wrap_and_solder_wire_leads/latest

@@ -1,0 +1,95 @@
+sim:
+  dt: 0.004166666666666667
+  duration: 8.4
+
+chamber:
+  ambient_pressure_pa: 101325.0
+  initial_pressure_pa: 101325.0
+  temperature_k: 293.15
+  vent_equalization_time_constant_s: 0.115
+
+balloon:
+  center: [0.22, 0.0, 0.31]
+  initial_radii_m: [0.035, 0.035, 0.045]
+  # Taut-envelope radii. Empty latex hangs below its mouth as a 14 x 30 mm pouch.
+  deflated_volume_fraction: 0.0004
+  subdivisions: 3
+  linear_stiffness_pa: 11000.0
+  cubic_stiffness_pa: 18000.0
+  maximum_stretch_ratio: 1.80
+  response_time_constant_s: 0.02
+
+pump:
+  center: [-0.18, 0.0, 0.13]
+  barrel_radius_m: 0.034
+  barrel_height_m: 0.24
+  piston_radius_m: 0.024
+  stroke_length_m: 0.075
+  shaft_height_m: 0.13
+  stroke_count: 6
+  stroke_period_s: 0.86
+  compression_fraction: 0.45
+  start_time_s: 0.64
+  volumetric_efficiency: 0.88
+  maximum_gauge_pressure_pa: 8000.0
+  valve_open_time_s: 6.20
+  hose_radius_m: 0.004
+
+hose:
+  segments: 48
+  wall_thickness_m: 0.0012
+  young_modulus_pa: 8.0e5
+  density_kg_m3: 1100.0
+  bend_damping_nms: 0.002
+  substeps: 3
+  iterations: 12
+  settle_seconds: 0.8
+  device: auto
+
+robot:
+  contact: true
+  action_scale: 1.0
+  base_m: [0.065, 0.403, 0.0]
+  yaw_deg: -120.0
+
+scene:
+  table_center: [0.03, 0.16, -0.02]
+  table_size: [0.95, 0.82, 0.04]
+
+verification:
+  full_sequence_duration_s: 8.3
+  minimum_gauge_pressure_pa: 800.0
+  minimum_inflated_volume_ratio: 1.20
+  maximum_vented_volume_ratio: 1.12
+  maximum_final_gauge_pressure_pa: 300.0
+  maximum_stretch_ratio: 1.80
+
+render:
+  out_path: outputs/balloon_pump.npz
+  fps: 30
+  every: 8
+  view_up: z
+  table_color: [0.19, 0.27, 0.294]
+  pump_color: [0.20, 0.36, 0.62]
+  balloon_color: [0.90, 0.18, 0.28]
+  camera:
+    position: [0.92, -1.03, 0.739]
+    look_target: [-0.079, 0.092, 0.376]
+    up: [0.0, 0.0, 1.0]
+    vertical_fov_deg: 36.0
+    width: 960
+    height: 540
+    cuts:
+      - start_s: 1.40
+        position: [0.240, -0.295, 0.415]
+        look_target: [-0.174, 0.002, 0.387]
+        vertical_fov_deg: 26
+      - start_s: 2.33
+        position: [0.158, -0.815, 0.377]
+        look_target: [0.0, 0.058, 0.241]
+        vertical_fov_deg: 34
+      - start_s: 5.80
+        position: [0.586, -0.241, 0.292]
+        look_target: [0.212, 0.003, 0.207]
+        vertical_fov_deg: 24
+      - start_s: 7.53

@@ -1,0 +1,5 @@
+mode: break
+hz: 6000
+strength: 1.0
+seed: null
+offset_mm: 0.0

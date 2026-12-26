@@ -1,0 +1,38 @@
+# Keep source and documentation readable in Git.
+* text=auto
+
+# Scene geometry and numeric runtime inputs are fetched per demo.
+*.[bB][lL][eE][nN][dD] filter=lfs diff=lfs merge=lfs -text lockable
+*.[aA][bB][cC] filter=lfs diff=lfs merge=lfs -text
+*.[mM][dD][dD] filter=lfs diff=lfs merge=lfs -text
+*.[oO][bB][jJ] filter=lfs diff=lfs merge=lfs -text
+*.[mM][tT][lL] filter=lfs diff=lfs merge=lfs -text
+*.[sS][tT][lL] filter=lfs diff=lfs merge=lfs -text
+*.[dD][aA][eE] filter=lfs diff=lfs merge=lfs -text
+*.[fF][bB][xX] filter=lfs diff=lfs merge=lfs -text
+*.[gG][lL][bB] filter=lfs diff=lfs merge=lfs -text
+*.[gG][lL][tT][fF] filter=lfs diff=lfs merge=lfs -text
+*.[uU][sS][dD] filter=lfs diff=lfs merge=lfs -text
+*.[uU][sS][dD][aA] filter=lfs diff=lfs merge=lfs -text
+*.[uU][sS][dD][cC] filter=lfs diff=lfs merge=lfs -text
+*.[uU][sS][dD][zZ] filter=lfs diff=lfs merge=lfs -text
+*.[pP][lL][yY] filter=lfs diff=lfs merge=lfs -text
+*.[uU][rR][dD][fF] filter=lfs diff=lfs merge=lfs -text
+*.[mM][jJ][cC][fF] filter=lfs diff=lfs merge=lfs -text
+*.[nN][pP][zZ] filter=lfs diff=lfs merge=lfs -text
+*.[nN][pP][yY] filter=lfs diff=lfs merge=lfs -text
+*.[eE][xX][rR] filter=lfs diff=lfs merge=lfs -text
+*.[hH][dD][rR] filter=lfs diff=lfs merge=lfs -text
+*.[kK][tT][xX] filter=lfs diff=lfs merge=lfs -text
+*.[kK][tT][xX]2 filter=lfs diff=lfs merge=lfs -text
+# Demo packs also contain textures, buffers and numeric inputs.
+data/runtime/** filter=lfs diff=lfs merge=lfs -text
+# Keep authoring code, licenses and maintained attribution readable.
+**/*.py !filter !diff !merge text
+**/*.mdl !filter !diff !merge text
+**/*.md !filter !diff !merge text
+**/LICENSE* !filter !diff !merge text
+**/NOTICE* !filter !diff !merge text
+**/manifest.json !filter !diff !merge text
+**/asset_manifest.json !filter !diff !merge text
+**/PROVENANCE.json !filter !diff !merge text

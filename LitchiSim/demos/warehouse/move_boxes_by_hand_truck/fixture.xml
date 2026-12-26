@@ -1,0 +1,51 @@
+<mujoco model="Move boxes by hand truck">
+  <compiler angle="degree" fusestatic="false"/>
+  <option gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" impratio="5"/>
+  <default>
+    <geom type="box" rgba=".45 .45 .40 1" friction=".76 .003 .0001" solref=".010 1" solimp=".93 .98 .001"/>
+    <default class="decor"><geom mass="0" contype="0" conaffinity="0"/></default>
+    <default class="tube"><geom rgba=".69 .22 .12 1"/></default>
+  </default>
+  <worldbody>
+    <geom name="floor" pos="0 0 -.021" size="3.4 2.8 .021" rgba=".45 .47 .45 1"/>
+    <geom name="wall" class="decor" pos="0 1.95 .53" size="3.4 .024 1.6" rgba=".73 .74 .67 1"/>
+    <geom name="end_wall" class="decor" pos="-3.378 0 .53" size=".022 1.926 1.6" rgba=".55 .59 .58 1"/>
+    <geom name="end_trim" class="decor" pos="-3.344 0 .046" size=".012 1.926 .046" rgba=".34 .38 .35 1"/>
+    <geom name="baseboard" class="decor" pos="0 1.916 .046" size="3.4 .012 .046" rgba=".34 .38 .35 1"/>
+    <body name="carriage" pos="-.57 0 .0796">
+      <freejoint/>
+      <geom name="axle_bar" type="cylinder" size=".014 .19" euler="90 0 0" mass=".72" rgba=".30 .32 .31 1"/>
+      <body name="near_wheel" pos="0 -0.203 0">
+        <joint name="near_axle" type="hinge" axis="0 1 0" damping=".070"/>
+        <geom name="near_tire" type="cylinder" size=".080 .019" euler="90 0 0" mass=".30" rgba=".062 .071 .07 1" condim="6" friction=".76 .003 .0020"/>
+        <geom name="near_hub" class="decor" type="cylinder" pos="0 -0.02 0" size=".043 .002" euler="90 0 0" rgba=".67 .67 .58 1"/>
+        <geom name="near_spoke" class="decor" pos="0 -0.023 0" size=".030 .002 .003" rgba=".21 .24 .22 1"/>
+      </body>
+      <body name="far_wheel" pos="0 0.203 0">
+        <joint name="far_axle" type="hinge" axis="0 1 0" damping=".070"/>
+        <geom name="far_tire" type="cylinder" size=".080 .019" euler="90 0 0" mass=".30" rgba=".062 .071 .07 1" condim="6" friction=".76 .003 .0020"/>
+        <geom name="far_hub" class="decor" type="cylinder" pos="0 0.02 0" size=".043 .002" euler="90 0 0" rgba=".67 .67 .58 1"/>
+        <geom name="far_spoke" class="decor" pos="0 0.023 0" size=".030 .002 .003" rgba=".21 .24 .22 1"/>
+      </body>
+      <body name="truck_frame">
+        <geom name="near_rail" class="tube" pos=".038 -.102 .285" size=".011 .011 .35" mass=".65"/>
+        <geom name="far_rail" class="tube" pos=".038 .102 .285" size=".011 .011 .35" mass=".65"/>
+        <geom name="low_crossbar" class="tube" pos=".046 0 .105" size=".007 .111 .017" mass=".23"/>
+        <geom name="high_crossbar" class="tube" pos=".046 0 .325" size=".007 .111 .014" mass=".22"/>
+        <geom name="handlebar" priority="2" condim="4" friction="1.1 .005 .00008" solref=".0045 1" type="capsule" pos=".033 0 .631" size=".016 .106" euler="90 0 0" mass=".30" rgba=".11 .14 .14 1"/>
+      </body>
+    </body>
+    <body name="lower" pos=".018 0 .1151">
+      <freejoint/>
+      <geom name="lower_box" size="0.13 0.155 0.115" mass="2.7" rgba=".70 .52 .34 1"/>
+      <geom name="lower_top" class="decor" pos="0 0 0.11520000000000001" size="0.13 0.155 .0002"/>
+      <geom name="lower_face" class="decor" pos="0 -0.1552 0" size="0.13 .0002 0.115"/>
+    </body>
+    <body name="upper" pos=".37 .015 .0921">
+      <freejoint/>
+      <geom name="upper_box" size="0.119 0.14 0.092" mass="1.6" rgba=".70 .52 .34 1"/>
+      <geom name="upper_top" class="decor" pos="0 0 0.0922" size="0.119 0.14 .0002"/>
+      <geom name="upper_face" class="decor" pos="0 -0.14020000000000002 0" size="0.119 .0002 0.092"/>
+    </body>
+  </worldbody>
+</mujoco>

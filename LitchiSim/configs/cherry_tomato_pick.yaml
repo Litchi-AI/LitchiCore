@@ -1,0 +1,335 @@
+# Behavior and split assets ported from cherry_tomato_sim revision
+# 43610761c4f667dc24ac6b5f7d66b71ebf72c1a1. The source repository has no
+# repository-level license. The project owner supplied the separately purchased
+# visual asset under this demo; compact Newton collision geometry remains local.
+
+sim:
+  # Update the bonds at every 2.5 ms Newton contact step.
+  dt: 0.0025
+  substeps: 1
+  # Stop while the detached fruit is visibly retained in the closed left hand.
+  duration: 5.80
+  gravity: [0.0, 0.0, -9.81]
+  device: cuda:0
+
+tactile_field:
+  enabled: true
+  width: 32
+  height: 32
+  rigid_contact_model: load_curvature
+  # Effective material priors for the simulated pad/object pair (SI).
+  contact_patch:
+    effective_modulus_pa: 4000000.0
+    pad_radius_m: 0.012
+    max_semiaxis_m: 0.005
+    sample_pairs: 32
+
+assets:
+  cache_dir: .cache/litchisim/cherry_tomato_pick
+  # Purchased source and prepared runtime visuals live with the demo.
+  target_visual_npz: data/runtime/cherry_tomato_pick/runtime/target_tomato_visual.npz
+  support_visual_npz: data/runtime/cherry_tomato_pick/runtime/support_tomato_visual.npz
+  cluster_visual_npz: data/runtime/cherry_tomato_pick/runtime/tomato_cluster_visual.npz
+  # Render stem and fruit separately so every tomato can use the fruit-only
+  # atlas without tinting the stem red.
+  fruit_visual_dir: data/runtime/cherry_tomato_pick/runtime
+  stem_visual_npz: data/runtime/cherry_tomato_pick/runtime/stem_visual.npz
+  fruit_albedo_texture: data/runtime/cherry_tomato_pick/runtime/tomato_fruit_basecolor.png
+  visual_metadata: data/runtime/cherry_tomato_pick/runtime/metadata.json
+  albedo_texture: data/runtime/cherry_tomato_pick/runtime/tomato_basecolor.png
+
+indoor_environment:
+  enabled: true
+  stem_fixture: true
+
+scene:
+  # Latest upstream assembled pose: 32.5 mm nominal bunch on the work surface.
+  # The runtime visual frame is centred on the selected tomato_10 mesh.
+  target_name: tomato_10
+  use_fruit_hull: true
+  interactive_cluster: true
+  cluster_quaternion_xyzw: [0.0, 0.0, 0.0, 1.0]
+  support_name: tomato_07
+  # Targets with explicit source anchors for controller retargeting.
+  detachable_targets: [tomato_07, tomato_02, tomato_10, tomato_09]
+  tomato_position: [0.37492, 0.08933, 0.08386]
+  tomato_radius_m: 0.0172
+  tomato_mass_kg: 0.020
+  tomato_friction: [4.0, 0.05, 0.005]
+  tomato_linear_damping: 5.0
+  tomato_angular_damping: 3.0
+  max_linear_velocity_m_s: 0.35
+  max_angular_velocity_rad_s: 8.0
+  stem_anchor: [0.37611, 0.09002, 0.07006]
+  branch_length_m: 0.205
+  branch_radius_m: 0.004
+  branch_collision_axis: [0.0, 1.0, 0.0]
+  branch_collision_center_offset_m: [0.0259, -0.105, -0.0151]
+  # tomato_07 relative to the selected tomato_10 after the upstream -90 deg X
+  # assembly transform. The right hand presses this opposite endpoint.
+  support_tomato_offset_m: [0.04673, -0.18492, 0.00068]
+  hand_friction: [6.0, 0.10, 0.01]
+
+robot:
+  # Keep FR3 IK, Wuji2 FK, feedback and policy signals on the Newton device.
+  device_control: true
+  finger_link_contacts: true
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  # Official Beta2 models include the physical arm-flange mount as their root.
+  wuji_left_mjcf: data/runtime/robots/wuji_hand2_beta2_official/mjcf/left_with_mount.xml
+  wuji_right_mjcf: data/runtime/robots/wuji_hand2_beta2_official/mjcf/right_with_mount.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  # Wuji2 mount-root pose relative to FR3 link8. The official with-mount model
+  # grows along its local -Z axis, so the 180-degree X rotation points the hand
+  # along link8 +Z (away from the forearm). The 1 mm offset leaves a visible
+  # flange clearance instead of placing coplanar meshes on top of each other.
+  # External quaternions are xyzw.
+  mount_offset_m: [0.0, 0.0, 0.001]
+  mount_quat_xyzw: [1.0, 0.0, 0.0, 0.0]
+  # Re-solved with the corrected link8 mounting axis while aligning the selected
+  # fingertip contact centres to the fruit and keeping both FR3 poses reachable.
+  left_harvest_quat_xyzw: [-0.144971941, 0.751711401, 0.202250542, 0.610743665]
+  right_support_quat_xyzw: [-0.327615695, -0.584974497, 0.204923095, -0.713077359]
+  # Set a light right-pad preload on the scanned support hull.
+  right_support_contact_offset_m: [0.0, 0.0, 0.0176]
+  left_harvest_depth_m: 0.005
+  left_pregrasp_offset_m: [0.0, 0.01, 0.11]
+  right_pregrasp_offset_m: [0.0, 0.0, 0.09]
+  left_workspace_min: [0.20, -0.20, 0.06]
+  left_workspace_max: [0.60, 0.60, 0.65]
+  right_workspace_min: [0.20, -0.60, 0.06]
+  right_workspace_max: [0.60, 0.20, 0.65]
+  left_harvest_hand:
+    # Maximum command for each finger. Contact feedback stops closure earlier.
+    joint_order: [thumb_cmc_flex, thumb_cmc_abd, thumb_mcp, thumb_ip, index_finger_mcp_flex, index_finger_mcp_abd, index_finger_pip, index_finger_dip, middle_finger_mcp_flex, middle_finger_mcp_abd, middle_finger_pip, middle_finger_dip, ring_finger_mcp_flex, ring_finger_mcp_abd, ring_finger_pip, ring_finger_dip, pinky_mcp_flex, pinky_mcp_abd, pinky_pip, pinky_dip]
+    positions: [0.509739021, -0.091648287, 0.512081777, 0.489129223, 0.626389994, 0.005305589, 0.412652401, 0.475593550, 0.754209300, -0.002037262, 0.960711247, 0.849978169, 1.2, 0.0, 1.5, 1.2, 1.2, 0.0, 1.5, 1.2]
+  right_support_hand:
+    # Index-led press: the index remains extended while thumb, middle, ring,
+    # and pinky fold away from the support tomato.
+    joint_order: [thumb_cmc_flex, thumb_cmc_abd, thumb_mcp, thumb_ip, index_finger_mcp_flex, index_finger_mcp_abd, index_finger_pip, index_finger_dip, middle_finger_mcp_flex, middle_finger_mcp_abd, middle_finger_pip, middle_finger_dip, ring_finger_mcp_flex, ring_finger_mcp_abd, ring_finger_pip, ring_finger_dip, pinky_mcp_flex, pinky_mcp_abd, pinky_pip, pinky_dip]
+    positions: [0.8, -0.6, 1.2, 1.2, 0.0, 0.0, 0.15, 0.15, 1.2, 0.0, 1.5, 1.2, 1.2, 0.0, 1.5, 1.2, 1.2, 0.0, 1.5, 1.2]
+
+# The same beam and junction model as the two-fruit harvest sequence.
+flexible_pedicel:
+  enabled: true
+  model: quasistatic_beam_with_abscission_junction
+  material_config: configs/stem_harvesting.yaml
+  # Provisional common radius for all spans, including the 14.17 mm shortest.
+  radius_m: 0.0014
+
+attachment:
+  # tomato_10 fixed-joint anchor transformed from the upstream split asset.
+  tomato_local_point: [0.00118861, 0.00068533, -0.01379979]
+  # Tension and lateral peel share the threshold. Compression shields shear.
+  compression_friction: 0.30
+  break_direction_world: [0.0, 0.0, 1.0]
+  rest_quaternion_xyzw: [0.0, 0.0, 0.0, 1.0]
+  # Six-axis short-pedicel compliance. Axial stretch remains firm while lower
+  # lateral and bending stiffness let the fruit deflect under incidental touch.
+  axial_stiffness_N_m: 1000.0
+  lateral_stiffness_N_m: 500.0
+  axial_damping_N_s_m: 3.0
+  lateral_damping_N_s_m: 2.0
+  bending_stiffness_Nm_rad: 0.15
+  torsional_stiffness_Nm_rad: 0.10
+  bending_damping_Nm_s_rad: 0.0003
+  torsional_damping_Nm_s_rad: 0.001
+  # Same break thresholds as the source detachment prototype.
+  break_force_N: 2.0
+  break_torque_Nm: 0.20
+  break_ema_time_constant_s: 0.030
+  minimum_break_overload_s: 0.080
+
+# Legacy support spring used only with interactive_cluster disabled.
+support_attachment:
+  linear_stiffness_N_m: 300.0
+  linear_damping_N_s_m: 4.0
+  torsional_stiffness_Nm_rad: 0.10
+  torsional_damping_Nm_s_rad: 0.001
+
+contact:
+  mu: 4.0
+  # A soft solver-only contact shell replaces hard authored overlap.
+  ke: 1.0e4
+  kd: 9.5e1
+  kh: 1.0e6
+  gap: 0.001
+  # Use a narrow shell at the actual scanned surface.
+  margin: 0.00070
+  is_hydroelastic: false
+
+solver:
+  backend: newton_mujoco_hydro
+  ground_z: 0.0
+  ground_friction: [1.0, 0.0, 0.0]
+  xpbd_iterations: 12
+  mujoco_iterations: 15
+  mujoco_ls_iterations: 40
+  # Also bounds MuJoCo constraint rows. One frictional contact uses multiple rows.
+  rigid_contact_max: 1024
+  broad_phase: sap
+  # Capture the alternating Newton state buffers on CUDA.
+  use_capture: true
+
+# Fixed Orbbec Gemini 435Le on the centre pedestal visible in the supplied
+# laboratory photographs. The approximate photo-derived world pose is kept
+# here so a measured hand-eye calibration can replace it without code changes.
+# Housing dimensions, stereo baseline and FoV follow Orbbec's published data.
+camera:
+  model: orbbec_gemini_435le
+  optical_position_m: [0.10, 0.0, 0.48]
+  # Midpoint of tomato_10 and the tomato_07 support target.
+  look_at_target_m: [0.398285, -0.00313, 0.08420]
+  world_up: [0.0, 0.0, 1.0]
+  housing_dimensions_m: [0.1385, 0.0405, 0.0700]
+  stereo_baseline_m: 0.095
+  frustum_length_m: 0.18
+  mount:
+    pedestal_size_m: [0.045, 0.055, 0.43]
+    pedestal_center_m: [0.075, 0.0, 0.215]
+    # Spans the pedestal top (z=0.430 m) to the tilted housing bottom
+    # (approximately z=0.472 m) while remaining behind the optical frustum.
+    bracket_size_m: [0.065, 0.050, 0.042]
+    bracket_center_m: [0.055, 0.0, 0.451]
+  sensor:
+    enabled: true
+    # 16:10 preview preserves the official 1280x800 image aspect ratio.
+    width: 320
+    height: 200
+    sample_hz: 10.0
+    horizontal_fov_deg: 94.0
+    vertical_fov_deg: 68.0
+    clipping_range_m: [0.31, 10.0]
+    channels: [color, forward_depth]
+    load_textures: true
+    textures: true
+    default_light: true
+    ambient_lighting: true
+    shadows: true
+    backface_culling: true
+    light_direction: [-1.0, 1.0, -1.0]
+
+# One Gemini 305 on each FR3/Wuji2 wrist, matching the supplied side-mounted
+# white brackets. These are photo-derived initial extrinsics in the Wuji2 root
+# frames; replace them with measured hand-eye calibrations for real-data use.
+# The optical convention is +X right, +Y up, -Z forward.
+wrist_cameras:
+  model: orbbec_gemini_305
+  housing_dimensions_m: [0.042, 0.042, 0.023]
+  stereo_baseline_m: 0.018
+  frustum_length_m: 0.15
+  mounts:
+    left:
+      # Extended 25 mm farther outboard to clear the FR3 flange/link housing.
+      optical_position_in_wrist_m: [0.0, -0.080, -0.025]
+      optical_quat_in_wrist_xyzw: [0.0, 0.0, 0.0, 1.0]
+      bracket_anchor_in_wrist_m: [0.0, -0.010, 0.0]
+    right:
+      optical_position_in_wrist_m: [0.080, 0.0, -0.025]
+      optical_quat_in_wrist_xyzw: [0.0, 0.0, 0.0, 1.0]
+      bracket_anchor_in_wrist_m: [0.010, 0.0, 0.0]
+  sensor:
+    enabled: true
+    width: 320
+    height: 200
+    sample_hz: 10.0
+    horizontal_fov_deg: 94.0
+    vertical_fov_deg: 68.0
+    clipping_range_m: [0.04, 1.0]
+    channels: [color, forward_depth]
+    load_textures: true
+    textures: true
+    default_light: true
+    ambient_lighting: true
+    shadows: true
+    backface_culling: true
+    light_direction: [-1.0, 1.0, -1.0]
+
+# Optional synchronized HDF5 collection for the two FR3 arms, both Wuji2
+# hands, and all three RGB-D cameras. Relative paths resolve from the repository
+# root. Existing episode numbers advance automatically instead of being replaced.
+recording:
+  enabled: false
+  output_path: outputs/cherry_tomato_pick/episode_000001.h5
+  sample_hz: 10.0
+  seed: 42
+  auto_increment: true
+  overwrite: false
+
+task:
+  minimum_grip: 0.72
+  minimum_support_grip: 0.72
+  maximum_support_distance_m: 0.030
+  maximum_grasp_distance_m: 0.032
+  minimum_support_contact_N: 0.005
+  harvest_contact_control: true
+  harvest_contact_target_N: 4.0
+  harvest_retention_contact_target_N: 3.0
+  minimum_bilateral_contact_N: 1.0
+  minimum_retention_bilateral_contact_N: 0.10
+  minimum_grasp_hold_s: 0.10
+  minimum_post_detach_hold_s: 0.10
+  minimum_harvest_command_motion_m: 0.005
+  minimum_harvest_command_rotation_rad: 0.08
+  minimum_harvest_distance_m: 0.020
+  minimum_post_detach_lift_m: 0.020
+  maximum_hold_distance_m: 0.075
+  # The latest bunch is laid on the work surface rather than hanging. Only a
+  # genuine fall below the board should terminate an episode as a drop.
+  drop_height_m: 0.025
+  unsafe_contact_force_N: 35.0
+
+script:
+  approach_end_s: 1.20
+  press_end_s: 1.80
+  reach_end_s: 2.45
+  close_end_s: 4.55
+  settle_end_s: 4.85
+  pull_end_s: 5.70
+  carry_end_s: 6.25
+  # Upstream pull_target raises the left harvesting TCP while the right hand
+  # keeps pressing the opposite endpoint.
+  pull_offset_m: [0.0, 0.0, 0.018]
+  post_detach_retreat_m: 0.036
+  post_detach_retreat_duration_s: 0.50
+  twist_rad: 0.0
+  carry_offset_m: [-0.030, 0.0, 0.030]
+
+rl:
+  decimation: 8
+  episode_length_s: 6.0
+  start_from_pregrasp: true
+  randomization:
+    position_xy_m: 0.015
+    break_force_fraction: 0.20
+    tomato_mass_fraction: 0.15
+
+render:
+  out_path: outputs/cherry_tomato_pick.rrd
+  fps: 50
+  every: 8
+  view_up: z
+  camera:
+    position: [0.88, -0.92, 0.62]
+    look_target: [0.40, 0.0, 0.18]
+  ovrtx:
+    light_scale: 7.0
+    overview_camera:
+      position: [1.75, 0.05, 1.15]
+      look_target: [0.18, 0.0, 0.32]
+      vertical_fov_deg: 42
+    closeup_camera:
+      position: [0.648, 0.088, 0.333]
+      look_target: [0.369, 0.074, 0.105]
+      vertical_fov_deg: 25

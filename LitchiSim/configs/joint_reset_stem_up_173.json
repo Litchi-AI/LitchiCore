@@ -1,0 +1,40 @@
+{
+  "schema": "tomato.joint_reset/v1",
+  "units": "radians",
+  "provenance": {
+    "dataset": "litchisim/cherry_tomato_stem_up_joint54_173",
+    "source_episode": "batch01_episode_000002.h5",
+    "source_episode_sha256": "862949f00af415da2c9c9463a16f1760f6d9abe726a820316102fff6319dcec6",
+    "source_manifest_sha256": "08cf0244659eb8fb4b91fe00b167068779a5f5faaaea38c6b13bfbe9a69247b4",
+    "audited_episodes": 173,
+    "maximum_initial_spread_rad": 1.1920928955078125e-7,
+    "note": "Recorded initial joint state after legacy TCP workspace clamping; restore directly with FK, never IK."
+  },
+  "joint_names": [
+    "left_fr3/left_fr3v2_joint1", "left_fr3/left_fr3v2_joint2", "left_fr3/left_fr3v2_joint3",
+    "left_fr3/left_fr3v2_joint4", "left_fr3/left_fr3v2_joint5", "left_fr3/left_fr3v2_joint6",
+    "left_fr3/left_fr3v2_joint7",
+    "left_wuji2/thumb_cmc_flex", "left_wuji2/thumb_cmc_abd", "left_wuji2/thumb_mcp", "left_wuji2/thumb_ip",
+    "left_wuji2/index_finger_mcp_flex", "left_wuji2/index_finger_mcp_abd", "left_wuji2/index_finger_pip", "left_wuji2/index_finger_dip",
+    "left_wuji2/middle_finger_mcp_flex", "left_wuji2/middle_finger_mcp_abd", "left_wuji2/middle_finger_pip", "left_wuji2/middle_finger_dip",
+    "left_wuji2/ring_finger_mcp_flex", "left_wuji2/ring_finger_mcp_abd", "left_wuji2/ring_finger_pip", "left_wuji2/ring_finger_dip",
+    "left_wuji2/pinky_mcp_flex", "left_wuji2/pinky_mcp_abd", "left_wuji2/pinky_pip", "left_wuji2/pinky_dip",
+    "right_fr3/right_fr3v2_joint1", "right_fr3/right_fr3v2_joint2", "right_fr3/right_fr3v2_joint3",
+    "right_fr3/right_fr3v2_joint4", "right_fr3/right_fr3v2_joint5", "right_fr3/right_fr3v2_joint6",
+    "right_fr3/right_fr3v2_joint7",
+    "right_wuji2/thumb_cmc_flex", "right_wuji2/thumb_cmc_abd", "right_wuji2/thumb_mcp", "right_wuji2/thumb_ip",
+    "right_wuji2/index_finger_mcp_flex", "right_wuji2/index_finger_mcp_abd", "right_wuji2/index_finger_pip", "right_wuji2/index_finger_dip",
+    "right_wuji2/middle_finger_mcp_flex", "right_wuji2/middle_finger_mcp_abd", "right_wuji2/middle_finger_pip", "right_wuji2/middle_finger_dip",
+    "right_wuji2/ring_finger_mcp_flex", "right_wuji2/ring_finger_mcp_abd", "right_wuji2/ring_finger_pip", "right_wuji2/ring_finger_dip",
+    "right_wuji2/pinky_mcp_flex", "right_wuji2/pinky_mcp_abd", "right_wuji2/pinky_pip", "right_wuji2/pinky_dip"
+  ],
+  "positions": [
+    0.036945391446352005, -0.5933440923690796, -0.28332459926605225, -2.9477241039276123,
+    0.01720825582742691, 3.037073850631714, 0.5093782544136047,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1.2000000476837158, 0, 1.5, 1.2000000476837158, 1.2000000476837158, 0, 1.5, 1.2000000476837158,
+    -0.036946676671504974, -0.5933402180671692, 0.2833156883716583, -2.9477145671844482,
+    -0.017208300530910492, 3.0370712280273438, 1.0506165027618408,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  ]
+}

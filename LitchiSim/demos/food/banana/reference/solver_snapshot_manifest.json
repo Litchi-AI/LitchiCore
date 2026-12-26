@@ -1,0 +1,8 @@
+{
+  "snapshot_name": "solver_snapshot.py",
+  "sha256": "700111cf944876394506b83da36958e1e8586af8d4f02f81910fd4da19dd2236",
+  "baseline_sha256": "fe5a1d8453bcfd9609c9cbcdcb2704e0ad747a8c5eec8137d56551d13c8e17c5",
+  "maintained_source_sha256": "dc75017ee6c3a562568ee88eb5f276d58846d34376827c9b235ff7d74d30fff1",
+  "basis": "Reviewed uniform-bound baseline plus opt-in native exclusion CSR replacement",
+  "digest_policy": "UTF-8 source bytes with CRLF normalized to LF"
+}

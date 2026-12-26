@@ -1,0 +1,147 @@
+# Independent whiteboard-wiping demo (board-wipe-whiteboard), with a black felt eraser and white handle.
+# Physics world: z up, the writing face the plane y = 0,
+# x to the right seen from the room; room_side -1 puts the room at y < 0, so the physics and render frames agree.
+medium: marker
+seed: 0
+
+sim:
+  duration: null            # null: the wipe plan's length plus tail_s (about 12.8 s); --duration for a smoke run
+  tail_s: 0.3
+  report: null              # a JSON path: verify's numbers and the board's means (start, end, once a second)
+  physics_hz: 240
+  control_hz: 48
+  device: cuda:0
+  iterations: 50
+  cone: elliptic            # impratio 100: the eraser does not creep into the grip
+  impratio: 100
+  nconmax: 4096
+  njmax: 16384
+  fixture_friction: 0.4
+
+world:
+  room_side: -1
+  face_origin: [-0.882, 0.0, 0.918]   # the writing face's lower left corner
+
+# A 1800 x 1200 mm board: writing face 1764 x 1164 mm inside an 18 mm frame, the frame's lower edge 0.90 m off the
+# floor; the face is 22 mm off the wall.
+board: {x: [-0.882, 0.882], z: [0.918, 2.082], depth: 0.022}
+frame: {width: 0.018, proud: 0.005}
+# Full-length pen tray below the bottom bar: floor top at 0.872 m, 68 mm out from the face, its lip up to 0.890 m.
+tray: {floor: 0.872, depth: 0.068, lip: 0.018, wall: 0.002}
+room: {x: [-2.5, 2.5], height: 2.8, depth: 2.5}
+podium: null
+# Capped markers in the tray (free bodies: they can roll): a barrel, a cap a little wider with a clip, 138 mm long
+# capped, 16 mm across, 16 g. x of the barrel's middle, the cap's side (+1: right).
+pieces:
+  radius: 0.0080
+  barrel: 0.096
+  cap_radius: 0.0085
+  cap: 0.042
+  mass: 0.016
+  friction: 0.4
+  clip: [0.003, 0.004, 0.030]
+  items:
+    - {color: black, x: -0.30, cap: 1}
+    - {color: blue, x: -0.16, cap: -1}
+    - {color: red, x: 0.02, cap: 1}
+    - {color: green, x: 0.25, cap: -1}
+# Eraser: a 150 x 55 x 25 mm plastic handle on a 148 x 50 x 15 mm felt, 65 g.
+eraser: {length: 0.150, width: 0.055, height: 0.040, felt_length: 0.148, felt_width: 0.050, felt: 0.015, mass: 0.065,
+         friction: 0.5}
+# Felt: nx x ny spheres, one contact each (one measured cell); its friction on the board is applied per cell.
+felt:
+  nx: 10
+  ny: 24
+  radius: 0.0024
+  friction_board: 0.35
+  v_eps: 0.02
+  solref: [0.0224, 1.0]
+  solimp: [0.3, 0.95, 0.002, 0.5, 2.0]
+  jitter: 0.04
+contact: {solref: [0.004, 1.0], gap: 0.0}
+# The ink field: 1.70 x 0.90 m of the face at 0.5 mm (3400 x 1800; the camera sees about 0.95 mm a pixel).
+field: {u: [0.0, 1.70], v: [0.264, 1.164], res: 0.0005}
+field_params: {}            # overrides of ink.PARAMS for today's wipe (the old board keeps them)
+# The felt stays inside the wiping area (the look arm reaches all of it); the notes' middle column, the block a
+# person wipes off whole, lies inside it, the rest of the notes outside.
+wipe_area: {u: [0.27, 1.00], v: [0.42, 1.00]}
+erase_block: {u: [0.40, 0.86], v: [0.57, 0.965]}
+grip: {palm_offset: 0.080, finger_length: 0.050, pad_z: [-0.047, -0.057], start_gap: 0.0548, pad_friction: 1.0,
+       grip_force: 40.0}
+gains:
+  bandwidth_hz: 6.0
+  joint_gains:
+    z: {bandwidth_hz: 4.0, effort_limit: 25.0, feedforward: 0.0}
+    r0: {bandwidth_hz: 12.0}
+    r1: {bandwidth_hz: 12.0}
+    r2: {bandwidth_hz: 12.0}
+# A person taking the block off whole (policy.py): four bands down it, alternately left and right.
+plan:
+  kind: block
+  bands: 4
+  force: 8.0
+  turn_force: 0.6
+  stroke_s: 1.1
+  shift_s: 1.0
+  hold_s: 0.4
+  approach_s: 0.5
+  touch_s: 0.35
+  retreat_s: 0.5
+# Today's notes, a lesson (title: text, u, v, cap height, slant deg; formula, footer and wet line: text, u, v, cap
+# height). The bullets and the wet line, written last, are the erase block. old: two days of an old meeting's
+# notes left for days (their ghosts), rows of (text, u, v, cap height, ink).
+text:
+  title: ["Control Loop Basics", 0.13, 1.045, 0.075, 4.0]
+  bullets: ["- P: u = Kp e", "- I: removes offset", "- D: less overshoot", "- tune P, then I, D"]
+  formula: ["u = Kp e + Kd de/dt", 1.10, 0.875, 0.050]
+  footer: ["Next: step response", 0.10, 0.33, 0.045]
+  wet: ["Quiz on Friday!", 0.43, 0.925, 0.040]
+  old:
+    - [["Q3 roadmap", 0.50, 0.97, 0.060, black], ["- beta by Oct 15", 0.52, 0.88, 0.042, black],
+       ["- fix login bug", 0.52, 0.80, 0.042, black], ["- docs + tests", 0.52, 0.72, 0.042, blue]]
+    - [["action items", 1.06, 0.45, 0.045, blue], ["1. API spec", 1.08, 0.38, 0.040, black],
+       ["2. review PR", 1.08, 0.31, 0.040, black], ["risks?", 0.14, 0.95, 0.045, red]]
+
+render:
+  out_path: outputs/board_wipe_whiteboard.rrd
+  fps: 24
+  view_up: z
+  # The locked-off camera: from the right, 25 deg off the normal, 2.3 m, 50 mm on a 36 mm sensor (as OVRTX's look-at
+  # camera takes it: the vertical field of view).
+  camera:
+    name: board_camera
+    position: [1.021, -2.082, 1.820]
+    look_target: [0.05, 0.0, 1.70]
+    horizontal_aperture: 36.0
+    vertical_fov_deg: 22.89519252737121
+    clipping_range_m: [0.05, 30.0]
+    width: 1920
+    height: 1080
+  # post.py on OVRTX's display RGB (its neutral studio rig): white balance and exposure (stops) fitted so the
+  # board's median colour matches the Isaac Sim reference, then a lens and a sensor: lateral colour at the corners
+  # (px), vignetting (stops), shot-noise-like grain (relative sigma at mid grey once softened; chroma share) and
+  # softening (Gaussian sigma, px), then Blender's AgX.
+  picture:
+    wb: [1.01, 1.0, 1.01]
+    exposure: 0.46
+    ca_px: 0.8
+    vignette: 0.6
+    grain: 0.06
+    chroma: 0.4
+    soften: 0.6
+
+look:
+  # A Franka Panda on a post left of the wipe; every joint stays 0.19 rad from its limit.
+  arm: {position: [-0.52, -0.55, 1.00], yaw: 20.0, elbow: [-0.95, -0.45, 1.50], margin_cap: 0.3,
+        shell: [0.60, 0.59, 0.55]}
+  post: {half: 0.04, plate: 0.15, floor: 0.0}
+  # The eraser as drawn: the felt flush with the handle's sides, a grip groove along each long side at the hand's
+  # height; black felt (a clean one, sRGB about 60) and a white handle, which the camera sees from above.
+  eraser: {felt: 0.015, backing: 0.025, felt_width: 0.0545, groove_w: 0.008, groove_d: 0.0025, grip_z: 0.0275,
+           handle_color: [0.78, 0.78, 0.76], felt_albedo: [0.045, 0.045, 0.048]}
+  colors: {frame: [0.60, 0.60, 0.60], tray: [0.60, 0.60, 0.60]}
+  piece_colors: {barrel: [0.85, 0.85, 0.83], black: [0.03, 0.03, 0.03], blue: [0.04, 0.10, 0.40],
+                 red: [0.55, 0.04, 0.03], green: [0.04, 0.32, 0.10]}
+  room: {x: [-3.0, 3.0], height: 2.70, paint: [0.50, 0.48, 0.44]}
+  cork: {x: [-1.88, -0.98], z: [1.20, 2.10], face: -0.008, frame: 0.015}   # the notice board left of the whiteboard
+  magnets: [[-0.815, 2.050, [0.55, 0.03, 0.03]], [-0.772, 2.058, [0.02, 0.06, 0.35]]]

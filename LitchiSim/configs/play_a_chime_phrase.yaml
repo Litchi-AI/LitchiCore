@@ -1,0 +1,16 @@
+sim:
+  dt: 0.001
+  duration: 7.0
+chime:
+  grip: 0.80
+  strike_clearance_m: 0.0
+  instrument_shift_m: 0.0
+render:
+  every: 40
+  fps: 25
+  view_up: z
+  ovrtx: {default: true}
+  camera:
+    position: [0.22, -0.44, 0.42]
+    look_target: [0.0, -0.065, 0.090]
+    vertical_fov_deg: 38

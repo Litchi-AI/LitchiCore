@@ -1,0 +1,62 @@
+{
+  "schema": "litchisim.digital-human-assets/v1",
+  "source": "NVIDIA Isaac Sim 4.5 People, F_Business_02 and Biped motion library",
+  "purpose": "Runtime inputs incorporated into the LitchiSim digital-human demo",
+  "coordinate_system": {
+    "length_unit": "metre",
+    "up_axis": "Z",
+    "quaternion_order": "xyzw"
+  },
+  "converter": "demos.special.digital_human.tools.prepare_character",
+  "inputs": [
+    {
+      "path": "Characters/F_Business_02/F_Business_02.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/People/Characters/F_Business_02/F_Business_02.usd",
+      "sha256": "014bf3ae35a4bdabfa2f316290fc3520b2c97f857c88161080aa41a3a2c36f8b"
+    },
+    {
+      "path": "Characters/biped_demo/biped_demo_meters.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/People/Characters/biped_demo/biped_demo_meters.usd",
+      "sha256": "5239b3524068015603ea25a7aa2c0b06e0d47ad7f5d609e92337e82b004b15d7"
+    },
+    {
+      "path": "Characters/F_Business_02/textures/female_adult_business_02_BaseColor.png",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/People/Characters/F_Business_02/textures/female_adult_business_02_BaseColor.png",
+      "sha256": "630dda3dbae04d00ff6a78cbf77d9098e78d08642c9035bcfbb7a073ef961695"
+    },
+    {
+      "path": "Animations/stand_walk_loop_in_place.skelanim.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/People/Animations/stand_walk_loop_in_place.skelanim.usd",
+      "sha256": "4b421557ed6d6e9c6dae5ee7a4046ca19b7dc301ca5a59ce3ee384c2c1795274"
+    },
+    {
+      "path": "Animations/stand_idle_loop.skelanim.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/People/Animations/stand_idle_loop.skelanim.usd",
+      "sha256": "eb85ccc5ade04f5a70f9f6bbbb98b5e36a252e3864aa0612e28a8a43c102ae6a"
+    },
+    {
+      "path": "Animations/stand_idle_wave_loop.skelanim.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/People/Animations/stand_idle_wave_loop.skelanim.usd",
+      "sha256": "d8bb94458df0831299a20e5d47f46f69c6583f7adabb57473ff0f51f6b6d17ab"
+    }
+  ],
+  "outputs": {
+    "character.npz": {
+      "sha256": "02d5860c9b15cbb8c112d7b83a97583da50f9bae4f70dd5ffd0d97ab2d0786c7",
+      "bytes": 881622
+    },
+    "albedo.png": {
+      "sha256": "e9f912d443d897a2f4b8641fef3766b269b6272bd01166cd51fdb937847c7ee4",
+      "bytes": 3018204
+    }
+  },
+  "conversion": [
+    "Preserve clothing and skin geometry, UVs, normals and material tints",
+    "Map helper, face and finger weights to 22 physical ancestors",
+    "Retarget idle/walk/wave clips to the same physical body frames",
+    "Store numeric arrays without pickle; resize albedo to at most 2048 pixels"
+  ],
+  "physical_body_joints": 22,
+  "independent_fingers": false,
+  "license_notice": "NOTICE.md"
+}

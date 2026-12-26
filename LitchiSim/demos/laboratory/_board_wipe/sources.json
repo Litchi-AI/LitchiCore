@@ -1,0 +1,149 @@
+{
+  "repository": "https://github.com/jedward225/ALE-R",
+  "references": [
+    {
+      "branch": "chalkboard-rt",
+      "revision": "5bfaf333f34aa50aadfbfed9f9f1783c67277e53",
+      "path": "examples/chalkboard/",
+      "files": [
+        {
+          "path": "aler/physics/contact_pairs.py",
+          "sha256": "e7785b67fecf5b1e25ff04f49124fdc97dde1b6e9091612d5587264725244755"
+        },
+        {
+          "path": "aler/robots/pd_gripper.py",
+          "sha256": "5ce4417aec46b3a57809a0a89e94df1d4c015b905d9f3d50827d765ad541fc41"
+        },
+        {
+          "path": "examples/chalkboard/README.md",
+          "sha256": "190c4062e2f375e9025d4eb0f37162d4c82872d1b947f92bb6a42f6e616a2d94"
+        },
+        {
+          "path": "examples/chalkboard/agx_lut.py",
+          "sha256": "b15ecfa1cc2bac2004af64557812716c1c09edfebd19d02a67958301ef94d1fd"
+        },
+        {
+          "path": "examples/chalkboard/arm.py",
+          "sha256": "e291c58022a962676200168205704bbab394152c81c381d50bfb344c9e560573"
+        },
+        {
+          "path": "examples/chalkboard/chalk.py",
+          "sha256": "9fa0edf5f70a33edebde314ae076aadb70a94a566fa878f6e8e9e4e07ad38b6c"
+        },
+        {
+          "path": "examples/chalkboard/channel.py",
+          "sha256": "5672fce63def2b769caef76fa7f51feaa90078802287e884cb836e8d694a355e"
+        },
+        {
+          "path": "examples/chalkboard/handwriting.py",
+          "sha256": "f9abfa74c58e62ab5a2319e0d4faf1229f8e5894265388032a6f617e163c52a9"
+        },
+        {
+          "path": "examples/chalkboard/layout.py",
+          "sha256": "b6f2c4dde58ee13edfe991da553e36a94c186e829cba9ed43a51f869a86876d7"
+        },
+        {
+          "path": "examples/chalkboard/pack.py",
+          "sha256": "a130fbd24d28301dcb090c2fd8769335bffe4374b61fa73ec94d61f161779246"
+        },
+        {
+          "path": "examples/chalkboard/physics.py",
+          "sha256": "ad38a03f7f01943563499c402b42bfca60234073719ca8faaeb084c4ab17c289"
+        },
+        {
+          "path": "examples/chalkboard/policy.py",
+          "sha256": "21edaec8aafb0e27297ea4f1e24ceee64fe7bfc72cb4beb58e32f2a44cfbe3d0"
+        },
+        {
+          "path": "examples/chalkboard/render.py",
+          "sha256": "78fd657ecfa2d232f93c177a10b5d93d06f31b56c37a3b75cde5b8d265e621f0"
+        },
+        {
+          "path": "examples/chalkboard/run.sh",
+          "sha256": "b213acbf894a889f14512a826293a5608ab806885c965853aaf03be1d43698f5"
+        },
+        {
+          "path": "examples/chalkboard/scene.py",
+          "sha256": "fea618b674cb69441cf335777fb21cbc38e339aabeedc10599ba3b765e7c2559"
+        },
+        {
+          "path": "examples/chalkboard/textures.py",
+          "sha256": "c815f1333984d9803d8cc89d75e1fd191f261268fb071fbf46ec273122656397"
+        }
+      ]
+    },
+    {
+      "branch": "whiteboard",
+      "revision": "957fd8065f628a0c9e40103fc93726cf0fcaa721",
+      "path": "examples/whiteboard/",
+      "files": [
+        {
+          "path": "aler/physics/contact_pairs.py",
+          "sha256": "e7785b67fecf5b1e25ff04f49124fdc97dde1b6e9091612d5587264725244755"
+        },
+        {
+          "path": "aler/robots/pd_gripper.py",
+          "sha256": "5ce4417aec46b3a57809a0a89e94df1d4c015b905d9f3d50827d765ad541fc41"
+        },
+        {
+          "path": "examples/whiteboard/README.md",
+          "sha256": "5ae0d739383a6c783b668ffe1dd7c140ccf8408b01ecb5006359ff8cd7fb1ec8"
+        },
+        {
+          "path": "examples/whiteboard/agx_lut.py",
+          "sha256": "def21a6feee9f7adea6825323d77c4677e37141e758c5233c27a183825f724c4"
+        },
+        {
+          "path": "examples/whiteboard/arm.py",
+          "sha256": "f9b50f2ac7f1f97e357becce403ec792a1579cf057d711b5bd800d600b258185"
+        },
+        {
+          "path": "examples/whiteboard/channel.py",
+          "sha256": "013b33e12bc9d822ea9d1948e7a795f2048f2c640fa9f690806cc15f8b605177"
+        },
+        {
+          "path": "examples/whiteboard/handwriting.py",
+          "sha256": "f712f041a307218deeb51ddbf1b8c1c075bedaa8cfdc23a1aa08db3dbf4c1560"
+        },
+        {
+          "path": "examples/whiteboard/ink.py",
+          "sha256": "4430292b03ed0ac716818fbe2b698af33b488a15d291c797cfeb9c69133cdf52"
+        },
+        {
+          "path": "examples/whiteboard/layout.py",
+          "sha256": "1527079b498b3b2c6362df3f4583de522543faf9905240e1151fece8192c2495"
+        },
+        {
+          "path": "examples/whiteboard/pack.py",
+          "sha256": "e8ea57c57a34aec90495c11c7719caa3569cb747de0535bf35a9fa73d1442783"
+        },
+        {
+          "path": "examples/whiteboard/physics.py",
+          "sha256": "3a2116f646eed044c581b739e9551c1d9c349d887b3edb13d3d07733ce3c5913"
+        },
+        {
+          "path": "examples/whiteboard/policy.py",
+          "sha256": "871c9c1ebd141121d4a9e225257ed29b83d81f5ad69891835cd55351a2e8e0a0"
+        },
+        {
+          "path": "examples/whiteboard/render.py",
+          "sha256": "e0e60470114b3cbbdf9d978f3c992ac74ae75b04300c1060282a4270dad2a306"
+        },
+        {
+          "path": "examples/whiteboard/run.sh",
+          "sha256": "19831ef5eb07c61dc408da1932225caa5ba74bd22bf5d8ec5dc0f5d1aa7136c5"
+        },
+        {
+          "path": "examples/whiteboard/scene.py",
+          "sha256": "361af8dee7720d661b84448b296f744343c31c72c6d58dbfb9ea3d9fd4bb46ce"
+        },
+        {
+          "path": "examples/whiteboard/textures.py",
+          "sha256": "79e852983fe4adb56ccd3aa810616a28516e0e262be82832509e6ae25c7b65a4"
+        }
+      ]
+    }
+  ],
+  "attribution": "ALE-R contributors; source reference commits authored by Scott Gao",
+  "permission": "The LitchiSim project maintainer confirmed permission to reuse the contributed demo code in LitchiSim. The referenced upstream trees contain no standalone license declaration. This records project-specific permission and does not assign a license to the rest of ALE-R."
+}

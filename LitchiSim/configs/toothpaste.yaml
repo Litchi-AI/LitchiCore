@@ -1,0 +1,8 @@
+# SI units. The shift is along the handle of the toothbrush.
+hz: 2500
+viscosity: 17.5
+shift_m: 0.0
+material_hz: 800
+cell_m: 0.0009
+young_pa: 1250000000.0
+cohesion_n_m: 0.055

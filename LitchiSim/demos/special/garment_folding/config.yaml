@@ -1,0 +1,22 @@
+# Seconds, servo frequency, VBD substeps and fabric discretization in SI.
+seconds: 16
+hz: 500
+substeps: 2
+cell: 0.0125
+iterations: 12
+ke: 285.0
+kb: 0.00014
+density: 0.18
+lift: 0.233
+pickup: 0.0145
+fine:
+  cell: 0.00625
+  iterations: 8
+  substeps: 4
+  pickup: 0.018
+  lift: 0.29
+insert:
+  lift: 0.25
+  pickup: 0.021  # Clear the folded layers before extending the needles.
+  card_kb: 2.0
+  card_ke: 4000.0

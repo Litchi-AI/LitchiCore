@@ -1,0 +1,10 @@
+hz: 500
+substeps: 8
+pitch: 0.0016
+young: 240000.0
+toughness: 38.0
+mu: 0.15
+hold: 0.0439
+depth: 0.00090
+radius: 0.0245
+turn: 71.0

@@ -1,0 +1,10 @@
+sim: {dt: 0.001, duration: 6.4}
+faucet: {closing_fraction: 1.0, supply_pressure_pa: 93000.0}
+render:
+  every: 40
+  fps: 25
+  view_up: z
+  camera:
+    position: [-0.265, -0.47, 0.185]
+    look_target: [-0.055, 0.018, 0.075]
+    vertical_fov_deg: 30.5

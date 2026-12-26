@@ -1,0 +1,102 @@
+# Clay previz of the courier-bag shot on the shared dual-arm workcell (tools/previz.py).
+# Workcell frame: SI units, Z-up, the carrier faces +x, its right arm is on -y; the table top is z = 0.
+# The bag is held up in front of the carrier: its near panel faces the robot, the far panel faces away, the tear
+# line runs level from the robot's right (the notch) to its left. Bag frame: u to the robot's left, v up, n away.
+
+robot:
+  # The same source-mounted dual FR3 carrier as hammer_nail and wax_apple_cut, with an independent official
+  # Sharpa Wave on each wrist (DualFr3SharpaKinematics; the asset bundle has the left Wave model only).
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  # Thumb-front hold on top of SLICE_GRASP: thumb and index pads face each other 14 mm apart along the palm
+  # normal, so the hand holds film with its palm (and body) behind it and the thumb in front.
+  hold_joints:
+    left_thumb_CMC_FE: 1.115
+    left_thumb_CMC_AA: 0.09
+    left_thumb_MCP_FE: -0.045
+    left_thumb_MCP_AA: -0.124
+    left_thumb_IP: 0.001
+    left_index_MCP_FE: 0.844
+    left_index_PIP: 0.802
+    left_index_DIP: 0.367
+    left_index_MCP_AA: -0.349
+    left_middle_MCP_FE: 0.844
+    left_middle_PIP: 0.802
+    left_middle_DIP: 0.367
+    # ring and pinky curled into the palm, clear of the film the hand holds
+    left_ring_MCP_FE: 1.2
+    left_ring_PIP: 1.2
+    left_ring_DIP: 0.8
+    left_pinky_MCP_FE: 1.2
+    left_pinky_PIP: 1.2
+    left_pinky_DIP: 0.8
+
+table:
+  center: [0.175, 0.0, -0.02]   # the workcell table, longer towards +x for the bag
+  size: [1.35, 1.20, 0.04]
+  height: 0.75                  # legs to the floor
+
+bag:
+  width: 0.300
+  body_length: 0.365   # bottom seam to the tear line
+  strip_width: 0.030   # the strip above the line (flap and top seal) that tears off
+  tab_length: 0.020    # the tab beyond the notch-side seam
+  height: 0.036        # pillow height over the folded T-shirt
+  shirt_size: [0.210, 0.270, 0.024]   # across, along, thick
+
+held:
+  origin: [0.37, -0.05, 0.03]      # bottom seam centre on the bag's mid-plane
+
+# Every palm faces the bag and the back of the hand faces away from it. The side hold, the tab and the far panel
+# are held from the far side like a newspaper (palm towards the robot, -n, the default; thumb on the face towards
+# the robot, fingers on the far face); the near panel from the robot's side (palm +n). Finger directions in the bag
+# frame (u, v, n), picked so only the thumb and index pads touch the film; offsets in metres in the bag frame.
+grips:
+  side: {fingers: [-0.707, -0.707, 0.0], at: [0.135, 0.30, 0.0], lift: [0.10, 0.12, 0.0]}
+  tab: {fingers: [-0.5, -0.866, 0.0], lead: [0.02, 0.04, 0.02], away: [-0.07, -0.01, 0.03]}
+  far: {fingers: [-0.5, -0.866, 0.0], at: [-0.11, 0.361], approach: [0.0, 0.06, 0.03], pull: [-0.02, 0.02, 0.10]}
+  near: {fingers: [-0.707, -0.707, 0.0], palm: [0.0, 0.0, 1.0], at: [0.11, 0.361], approach: [0.0, 0.07, -0.02],
+         pull: [0.03, 0.02, -0.05]}
+
+strip_drop:            # where the torn strip lands on the table: its tab end and its run
+  start: [0.56, 0.11]
+  run: [0.04, -0.28]
+
+timing:                # seconds
+  fps: 24
+  duration: 12.7
+  tear: [1.0, 5.0]
+  peel_front: [1.15, 4.35]   # the tear front runs the whole line at a steady pace
+  release: 4.75              # the right hand lets the strip fall
+  far: [5.0, 6.5]
+  near: [6.5, 9.9]
+  open: [9.9, 11.7]
+
+contact_offset: 0.0006           # film rests this far off the fingers it wraps
+pad_half_thickness: 0.0045       # Sharpa pad centre to its surface
+
+cameras:
+  wide: {position: [1.80, -1.30, 1.05], target: [0.16, 0.0, 0.25], focal_length_mm: 30.0}
+  # the far side, opposite the robot, a little to its left and about 35 deg above the bag top
+  main: {position: [1.18, 0.24, 0.97], target: [0.37, -0.05, 0.38], focal_length_mm: 28.0}
+
+colors:                # clay greys (sRGB)
+  bag: [0.82, 0.82, 0.81]
+  shirt: [0.70, 0.70, 0.70]
+  perforation: [0.30, 0.30, 0.30]
+  table: [0.46, 0.46, 0.46]
+  floor: [0.34, 0.34, 0.34]
+  robot: [0.62, 0.62, 0.63]
+  hand: [0.52, 0.52, 0.53]

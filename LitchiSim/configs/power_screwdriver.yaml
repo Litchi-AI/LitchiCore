@@ -1,0 +1,104 @@
+# Manual slotted driver. Only the robot receives torque commands. SI units.
+sim:
+  dt: 0.002
+  substeps: 6
+  duration: 70.4
+assets:
+  cache_dir: .cache/litchisim/power_screwdriver
+bodies:
+- name: fixed_nut
+  mesh: data/runtime/nut_bolt/factory_nut_m20_loose_subdiv_3x.obj
+  collision_meshes: [.cache/litchisim/power_screwdriver/nut_collision_v5_0.obj, .cache/litchisim/power_screwdriver/nut_collision_v5_1.obj,
+    .cache/litchisim/power_screwdriver/nut_collision_v5_2.obj, .cache/litchisim/power_screwdriver/nut_collision_v5_3.obj,
+    .cache/litchisim/power_screwdriver/nut_collision_v5_4.obj, .cache/litchisim/power_screwdriver/nut_collision_v5_5.obj,
+    .cache/litchisim/power_screwdriver/nut_collision_v5_6.obj, .cache/litchisim/power_screwdriver/nut_collision_v5_7.obj]
+  init_pos: [0.0, 0.0, 0.334]
+- name: screw
+  mesh: data/runtime/nut_bolt/factory_bolt_m20_loose.obj
+  init_pos: [0.0, 0.0, 0.372725]
+manual:
+  contact_impratio: 20.0
+  thread_pitch_m_per_rev: 0.0025
+  thread_friction_Nm: 0.03
+  tool_mass_kg: 0.125
+  tool_origin: [0.15, 0, 0.4781]
+  robot_base: [-0.25, 0, 0]
+  settle_s: 2.08
+  finger_kp: 12.0
+  finger_kd: 0.25
+  finger_torque_limit_Nm: 1.2
+  required_depth_m: 0.013
+  seat_trigger_N: 1.0
+  trigger_dwell_s: 0.006
+  maximum_tool_tilt_rad: 0.12
+  balance_gain: 2.0
+  balance_angle_limit_rad: 0.08
+  maximum_palm_rotation_rad: 0.12
+  grip_height_m: 0.06
+  initial_yaw_rad: 0.5235987755982988
+  axial_press_N: 10
+  initial_arm_q: [0.6116199906221166, -1.3131741071310452, -0.4312744885839347, -2.7253128810336165, -1.7366320965237023,
+    2.6854687557172165, -1.0664966510639353]
+  finger_preload_fraction: 0.08
+  initial_preload_fraction: 0.75
+  nut_bore_inset_m: 0.0039
+  palm_position_from_tool: [-0.157, 0.02, 0.14]
+  palm_quat_world_xyzw: [0.0, 0.7071067811865475, 0.0, 0.7071067811865477]
+  # Turn, release, reset and regrasp.
+  stroke_timing_s: [1.3, 0.26, 1.08, 0.36]
+  wrist_sweep_rad: 1.24
+  finger_roll_fraction: 0.58
+  impedance_scale: 4.5
+  release_lift_m: 0.002
+  follow_m: 0.0023
+  grip_enabled: true
+  widen: 0.45
+  # Reset pose of a hand already holding the driver above the workpiece.
+  insertion:
+    lift_m: 0.014
+    approach_offset_m: [-0.15257458064960586, 0.02182247531646091, 0.1470467765435046]
+    approach_rotation: [[-0.04547085884640578, -0.03425366093836631, 0.9983782287831029], [-0.07761676095391884, 0.9965118836607377, 0.03065459414096024], [-0.9959458014444303, -0.07609699360187767, -0.04797090941355321]]
+    grip_q: [1.417325987832881, -0.34927799839126156, 0.9446522463707927, 0.26771743053934405, -0.0016656527982344413, 0.6840422771533531, -0.04998370464918781, 0.4003590605667726, 0.5252527836854308, 0.7044411191004151, 0.027644762946767057, 0.6031658852492177, 0.07491116953106429, 1.2999990501290752, 0.15000026737627567, 1.5000007014210182, 1.0000001205685207, -1.596350753626346e-06, 1.2999993015437667, 0.15000009691674918, 1.5000007074633521, 1.000000118373354]
+    angle_bias_rad: [-0.07549945606611924, 0.045973406888926135, 0.03280943812945138]
+    center_bias_m: [0.0012509215930309977, 0.00022216050332460866]
+sharpa_hand:
+  left:
+    xml: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+    grasp_q: [1.342203238643276, -0.337326664037742, 1.0152316466223033, 0.19806815028829136, 0.00013653762627517516,
+      0.6978959298704116, -0.05118320210442708, 0.34592798188912227, 0.4861184606808483, 0.757397603805591,
+      0.0445631872263861, 0.473805213733781, 0.07914617216464889, 1.3, 0.15, 1.5, 1.0, 0.0, 1.3, 0.15, 1.5,
+      1.0]
+    initial_q: [1.248130658417157, -0.34909999999999997, 1.0861206782788986, 0.10888928792169697, 0.02808473394155517,
+      0.7145028486571757, -0.05271237905933925, 0.28034745229007973, 0.4389685834039521, 0.8096427849861348,
+      0.06842806566057623, 0.31308769830929417, 0.08424847245455366, 1.3, 0.15, 1.5, 1.0, 0.0, 1.3, 0.15, 1.5,
+      1.0]
+    turn_q: [1.5872390193529908, -0.28050052473026466, 0.868721662711148, 0.24084649595024238, 1.431034570094821e-13,
+      0.7412021110991635, -0.14855354146995628, 0.4202850490849758, 0.6016743149763418, 0.7447816613272396,
+      -0.07414971202140115, 0.29785348578585025, 0.3452029428771639, 1.3, 0.15, 1.5, 1.0, 0.0, 1.3, 0.15, 1.5,
+      1.0]
+    open_end_q: [1.5449660915458567, -0.3243889364021144, 0.9517942782776763, 0.18826800534503088, 0.030437525797012303,
+      0.7886431156783772, -0.17233206451335964, 0.33906865626255295, 0.516773097940547, 0.7990494089389192,
+      -0.0650320074475465, 0.10906418746693343, 0.40123819825217466, 1.3, 0.15, 1.5, 1.0, 0.0, 1.3, 0.15, 1.5,
+      1.0]
+    release_q: [1.14, -0.346, 1.09, 0.1, 0.025, 0.64, -0.21, 0.24, 0.34, 0.65, 0.21, 0.23, 0.32, 1.3, 0.15,
+      1.5, 1.0, 0.0, 1.3, 0.15, 1.5, 1.0]
+robots:
+- mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+render:
+  out_path: outputs/power_screwdriver.rrd
+  every: 20
+  view_up: z
+  camera:
+    position: [0.92, -0.84, 0.77]
+    look_target: [-0.065, 0.02, 0.365]
+    vertical_fov_deg: 38
+  ovrtx:
+    closeup_camera:
+      position: [0.246, -0.148, 0.473]
+      look_target: [0.15, 0, 0.369]
+      vertical_fov_deg: 19
+    grip_camera:
+      position: [0.14, -0.375, 0.52]
+      look_target: [0.125, 0, 0.544]
+      vertical_fov_deg: 33

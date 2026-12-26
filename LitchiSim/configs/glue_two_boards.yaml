@@ -1,0 +1,140 @@
+# Glue two boards. SI units, Z-up; bench top z=0.
+sim:
+  mj_dt: 0.0002
+  mpm_every: 10
+  ik_rate: 25
+  ik_margin: 0.17
+  right_ik_margin: 0.16
+robot:
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0, -0.48, 0, -2.55, 0, 2.75, 0.78]
+  left_arm_q: [-1.903471, 0.548580, 0.667448, -2.267818, 1.955884, 2.301293, -0.462168]
+  right_arm_q: [-0.059377, 0.752096, 0.389616, -1.817145, 0.206666, 1.499533, 1.773267]
+  source_mounts:
+    base_link:
+      pos: [0, 0, 0]
+      quat_xyzw: [0, 0, 0, 1]
+    left_base:
+      pos: [-0.162, 0.18, 0.304]
+      quat_xyzw: [-0.1084500086, 0.0626044073, 0.4102014889, 0.9033570846]
+    right_base:
+      pos: [0.038, -0.23, 0.304]
+      quat_xyzw: [0.2490192347, 0.2835160838, -0.0279147816, 0.9256504826]
+scene:
+  bench: {x: [-0.5, 1.35], y: [-0.6, 0.65]}
+  wood_density: 480
+  wood_friction: 0.45
+  board_a: {center: [0.50, 0.02, 0.265], size: [0.012, 0.300, 0.090]}
+  board_b: {center: [0.35, 0.02, 0.361], size: [0.012, 0.300, 0.090]}
+  vise:
+    base_z: 0.22
+    jaw_thickness: 0.045
+    jaw_height: 0.045
+    jaw_length: 0.44
+    screw_y: [-0.19, 0.19]
+    screw_radius: 0.008
+    screw_z: 0.2425
+    screw_overhang: 0.03
+  # Visible raised supports keep the small workpiece within a natural wrist workspace.
+  guides:
+    - {name: loading_shelf, center: [0.35, 0.02, 0.158], size: [0.07, 0.36, 0.316]}
+    - {name: vise_riser, center: [0.5, 0, 0.11], size: [0.09, 0.44, 0.22]}
+  bottle:
+    palm_position: [0.049, 0.040, 0.080]
+    palm_quat_wxyz: [0.7071067812, -0.7071067812, 0, 0]
+    radius: 0.0275
+    body_z: [-0.065, 0.065]
+    cap_radius: 0.012
+    tip_z: 0.12
+    mass: 0.26
+grasp:
+  preroll_s: 1.0
+  left_closure: 1.2
+  left_pinch_q: [1.0017, 0.09, -0.2426, -0.124, 0.001, 0.81232, -0.349, 0.75756, 0.35226, 1.57, 0, 1.74, 1.39, 1.57, 0, 1.74, 1.39, 0, 1.57, 0, 1.74, 1.39]
+  edge_angle_deg: -50
+  grip_depth: 0.01
+  right_preset: power_wrap
+  right_closure: 1.0
+shot:
+  duration: 17.4   # s; the delivered shot (435 frames)
+  t: {at_start: 1.2, bead_end: 5.6, bead_lift: 6.2, bottle_park: 7.0, board_start: 6.0, carry: 7.0, hover: 10.0, lower: 11.0, press: 13.0}
+  lift_height: 0.07
+  tilt_deg: 35
+  tool_roll_deg: -40
+  approach_height: 0.04
+  nozzle_height: 0.005
+  bead_y: [0.13, -0.11]
+  bead_ramp: 0.3
+  park_tip: [0.45, -0.22, 0.26]
+  squeeze_kpa: [[0, 0], [1.2, 0], [1.35, 40], [5.45, 40], [5.6, 0], [13, 0]]   # [t s, bottle overpressure kPa]
+  # Left arm while pressing: reference depth bound (m), gain ramp (s), PD gain and grip preload multipliers,
+  # target downward hand load (N) and admittance (m of reference per N of load error, per frame).
+  press_impedance: {offset: 0.008, ramp: 1.0, kp_scale: 10.0, grip_preload_scale: 4.0, force_n: 0.5, admittance: 0.0001}
+glue:
+  density: 1100.0
+  viscosity: 3.2
+  yield_stress: 40.0
+  tensile_strength: 30.0
+  wood_adhesion: 300.0
+  wood_friction: 0.5
+  voxel: 0.0005
+  spacing: 0.00025
+  capacity: 700000
+  max_iterations: 250
+  orifice_radius: 0.00125
+  nozzle_length: 0.012
+wetting:  # assumed coefficients for uncured PVA on planed pine
+  surface_tension: 0.05  # N/m
+  contact_angle_deg: 55.0
+  pinning_delta_cos: 0.75  # cos(receding angle) - cos(advancing angle)
+lift:
+  release_s: 0.20
+  rise_s: 0.84
+  hold_s: 0.40
+  height_m: 0.065
+  jaw_open_m: 0.032
+  opening_pressure_pa: 10000.0  # assumed upper bound on mean viscous suction in a wet strip
+verify:
+  min_joint_margin: 0.15
+  max_penetration_mm: 2.0
+  max_alignment_mm: 10.0
+  max_joint_gap_mm: 0.5
+  min_side_excess_fraction: 0.7
+  min_side_balance_fraction: 0.25
+  min_side_coverage_fraction: 0.7
+  max_joint_overpacking_ratio: 1.05
+render:
+  fps: 25
+  view_up: z
+  ovrtx:
+    environment: {layer: data/runtime/glue_two_boards/workshop.usda}
+  look:
+    samples: 32
+    bench_tile: 0.8
+    cameras:
+      main:
+        position: [1.10, -0.20, 0.64]
+        target: [0.52, 0.02, 0.36]
+        focal_length_mm: 36
+        f_stop: 16.0
+        close_start: 12.0
+        close_end: 12.0
+        close_position: [0.32, 0.46, 0.35]
+        close_target: [0.494, 0.02, 0.310]
+        close_focal_length_mm: 36
+        lift_position: [1.02, -0.22, 0.263]
+        lift_target: [0.50, 0.02, 0.347]
+        lift_focal_length_mm: 33
+    glue:
+      support: 0.0008
+      voxel: 0.0002
+      iso: 0.35
+      smooth: 12
+      workers: 12
+      color: [0.941176, 0.886275, 0.666667]
+      roughness: 0.28
+      clearcoat: 0.15
+output:
+  dir: outputs/glue_two_boards/latest

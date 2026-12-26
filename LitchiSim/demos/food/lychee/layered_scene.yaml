@@ -1,0 +1,60 @@
+model: layered_scene
+device: cuda:0
+sim:
+  dt: 0.0010416666666666667
+  duration: 8.041666666666666
+  substeps: 1
+  refined_substeps: 4
+  refined_start_s: 5.0
+  iterations: 512
+  preconditioner: column
+  conditional_graph: true
+  trust_regularization: true
+  rigid_coarse: true
+  nonlinear_tolerance_n: 0.0005
+  pcg_relative_tolerance: 0.01
+  absolute_tolerance_n: 0.000000001
+  pcg_iterations: 512
+  line_search_steps: 12
+  damage_rounds: 1
+render:
+  every: 40
+  fps: 24
+  auto_frame: false
+layered_scene:
+  asset_dir: data/runtime/local/lychee/food_lychee_01
+  subdivisions: 3
+  thickness_m: 0.0007
+  pad_radius_m: 0.0035
+  pad_inset_m: 0.00005
+  maximum_proxy_calibration_m: 0.003
+  capture_band_m: 0.0004
+  maximum_grip_slip_m: 0.01
+  grip_stiffness_n_m: 1500.0
+  support_force_limit_n: 4.0
+  peel_force_limit_n: 4.0
+  capture_until_s: 1.5
+  release_s: 6.666666666666667
+  release_ramp_s: 0.16666666666666667
+  closeup_distance_m: 0.09
+  flesh_contact: true
+  self_contact: true
+  environment_contact: true
+  static_collision_objects: [bowl.002, Extruded.001]
+  contact_margin_m: 0.00005
+  fragment_contact_stiffness_pa_m: 100000000000.0
+  gravity_m_s2: [0.0, 0.0, -9.81]
+  damping: 80.0
+  maximum_newton_step_m: 0.00005
+  contact_stiffness_pa_m: 2000000000.0
+  foundation_stiffness_pa_m: 1000000000.0
+  adhesion_stiffness_pa_m: 500000000.0
+  adhesion_peak_pa: 10000.0
+  adhesion_energy_j_m2: 2.0
+  materials:
+    - young_modulus_pa: 13000000.0
+      peak_traction_pa: 500000.0
+      fracture_energy_j_m2: 10.0
+    - young_modulus_pa: 5000000.0
+      peak_traction_pa: 400000.0
+      fracture_energy_j_m2: 30.0

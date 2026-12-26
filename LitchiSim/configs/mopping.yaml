@@ -1,0 +1,73 @@
+device: cuda:0
+sim:
+  dt: 0.005
+  substeps: 20
+  duration: 40.0
+assets:
+  robot: data/runtime/robots/franka_panda/panda.urdf
+robot:
+  base_position: [-0.28, 0.0, 0.35]
+  rest_q: [0, -0.5, 0, -2.1, 0, 1.6, 0.7]
+  finger_force_limit_N: 20.0
+  contact_friction: 0.8
+  rotation_torque_limit_Nm: 12.0
+mop:
+  width_m: 0.11
+  length_m: 0.30
+  nx: 6
+  ny: 16
+  cell_radius_m: 0.006
+  head_mass_kg: 0.38
+  shaft_length_m: 0.754
+  lean_deg: 21.8
+  lean_range_deg: [15.0, 35.0]
+  capacity_m3: 0.00020
+  initial_water_m3: 0.00001
+  dry_friction: 0.45
+  wet_friction: 0.20
+film:
+  x_m: [0.18, 0.98]
+  y_m: [-0.42, 0.42]
+  resolution_m: 0.005
+  density_kg_m3: 1000.0
+  viscosity_Pa_s: 0.006
+  pigment_kg_m3: 18.0
+  pressure_scale_Pa: 180.0
+  uptake_s_inv: 14.0
+  scrub_m_inv: 4.0
+  entrainment: 0.20
+  puddles:
+    - [0.56, -0.03, 0.095, 0.075, 0.00075]
+    - [0.70, 0.15, 0.065, 0.050, 0.00065]
+    - [0.41, -0.18, 0.060, 0.055, 0.00055]
+    - [0.77, -0.13, 0.026, 0.025, 0.0008]
+task:
+  x_m: [0.28, 0.85]
+  lanes_y_m: [-0.20, 0.0, 0.20]
+  passes: 3
+  approach_s: 1.2
+  stroke_s: 2.8
+  shift_s: 0.9
+  lift_s: 1.0
+  press_depth_m: 0.0105
+  hover_m: 0.04
+  contact_enabled: true
+  absorption_enabled: true
+  minimum_removed_fraction: 0.90
+render:
+  every: 8
+  fps: 25
+  ovrtx:
+    default: true
+    samples: 256
+    denoise: true
+    temporal_denoise: false
+    path_tracing_caches: false
+  room:
+    position: [2.30, -2.70, 1.85]
+    look_target: [0.35, 0.40, 0.45]
+    vertical_fov_deg: 48
+  closeup:
+    position: [1.24, -1.16, 0.96]
+    look_target: [0.55, 0.0, 0.06]
+    vertical_fov_deg: 48

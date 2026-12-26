@@ -1,0 +1,5 @@
+base_config: pipette_transfer.yaml
+paired: true
+tool_enable: 1.0
+sim: {duration: 28.8, dt: 0.004}
+render: {fps: 25, every: 10}

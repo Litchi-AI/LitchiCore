@@ -1,0 +1,242 @@
+# Dedicated refined OVRTX experiment; the finite-mass source cup follows a
+# compliant pose wrench and the robot remains a static background model.
+# 1 mm particles / 0.5 mm radius / 3 mm sparse Q1-P0 GIMP/PIC MPM; 37,222
+# particles and 37.222 g in the declared 20-44 mm occupied-cell envelope.
+# Newton 1.9 applies native GRID recovery with alpha 0.05 and critical packing
+# fraction 0.95. Zero history rates do not prove density or water quality.
+# Passive thermal support: 3.5 mm, neighbor capacity 2048, three thermal substeps
+# per MPM step. Complete numerical, mass, final-window and independent raw
+# spatial review remain required.
+# Official normalized-density display profile uses all ACTIVE recorded kernels;
+# display center coverage and volume are observations, not physical density.
+sim:
+  dt: 0.016666666666666666
+  substeps: 20
+  duration: 7.0
+mjcf:
+  enabled: true
+  path: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+motion:
+  path: demos/food/newton_mpm_pour/motion/pour_slow.yaml
+  offset_zup:
+  - 0.25
+  - -0.1
+  - 0.0
+cups:
+  visual:
+    asset: data/runtime/newton_mpm_pour/pint_glass.glb
+    color:
+    - 0.72
+    - 0.9
+    - 0.96
+    - 0.3
+  collision:
+    height: 0.14
+    radius_top: 0.03981
+    radius_bottom: 0.02654
+    inner_radius_top: 0.0377
+    inner_radius_bottom: 0.02338
+    bottom_thickness: 0.01665
+    particle_clearance: 0.002
+    corner_radius: 0.002
+    sdf_backing_thickness: 0.004
+    sections: 32
+  source:
+    dynamic: true
+    mass_kg: 0.2
+    init_pos_zup:
+    - 0.25
+    - -0.1
+    - 0.22
+    init_quat_xyzw:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+    mu: 0.35
+    motion_drive:
+      enabled: true
+      compensate_gravity: true
+      position_stiffness: 80.0
+      position_damping: 8.0
+      rotation_stiffness: 0.8
+      rotation_damping: 0.08
+  dest:
+    pos_zup:
+    - 0.405
+    - -0.1
+    - 0.0
+    mu: 0.35
+particles:
+  local_z_lo: 0.0205
+  local_z_hi: 0.0435
+  grid_spacing: 0.001
+  margin: 0.00075
+  density: 1000.0
+  radius: 0.0005
+  display_radius: 0.00165
+  color:
+  - 0.04
+  - 0.34
+  - 0.95
+  - 1.0
+  seed: 42
+fluid:
+  valid_csr_prefix: false
+  valid_csr_prefix_audit_directory: null
+  voxel_size: 0.003
+  grid_type: sparse
+  # PIC omits the affine particle slope on transfer to the grid.
+  # This reduces persistent circulation near the walls on Newton 1.9.
+  transfer_scheme: pic
+  integration_scheme: gimp
+  velocity_basis: Q1
+  strain_basis: P0
+  critical_fraction: 0.0
+  viscosity: 0.0
+  young_modulus: 1.0e15
+  poisson_ratio: 0.3
+  tensile_yield_ratio: 1.0
+  yield_stress: 0.0
+  mpm_friction: 0.0
+  collider_friction: 0.0
+  collider_velocity_mode: auto
+  project_outside: true
+  max_iterations: 500
+  tolerance: 1.0e-06
+  ground_mu: 0.005
+  ground_enabled: true
+  collider_basis: pic
+  # Storage only. A single overfull cell fails the complete recording.
+  pic_storage_per_cell: 384
+  warmstart_mode: particles
+  volume_recovery_fraction: 0.05
+  hardening_rate: 0.0
+  softening_rate: 0.0
+  critical_packing_fraction: 0.95
+sensors:
+  thermal:
+    enabled: true
+    cold_temperature_c: 20.0
+    hot_temperature_c: 80.0
+    hot_lower_fraction: 0.5
+    ambient_temperature_c: 20.0
+    diffusivity_m2_s: 2.0e-05
+    cooling_rate_per_s: 0.0
+    smoothing_length: 0.0035
+    max_neighbors: 2048
+    color_min_c: 20.0
+    color_max_c: 80.0
+    integration_substeps: 3
+verification:
+  min_destination_fraction: 0.9
+  water_equilibrium:
+    core_radius_m: 0.018
+    window_s: 0.5
+render:
+  out_path: outputs/newton_mpm_pour/slow.rrd
+  fps: 60
+  every: 1
+  view_up: z
+  camera:
+    position:
+    - 1.05
+    - 1.1
+    - 0.85
+    look_target:
+    - 0.35
+    - -0.08
+    - 0.2
+  surface:
+    mode: newton_particle_density
+    voxel_m: 0.00025
+    max_grid_cells: null
+  ovrtx_admission:
+    position_min_m:
+    - -0.45
+    - -0.55
+    - -0.015
+    position_max_m:
+    - 0.95
+    - 0.55
+    - 0.5
+    max_speed_m_s: 3.0
+    min_plastic_volume: 0.5
+    max_plastic_volume: 2.0
+    max_outside_fraction: 0.05
+  appearance:
+    mode: refractive_water
+  max_bounces: 12
+  denoise: false
+robot:
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q:
+  - 0.0
+  - -0.48
+  - 0.0
+  - -2.55
+  - 0.0
+  - 2.75
+  - 0.78
+  apply_source_mounts: true
+  particle_collision: false
+  remove_source_bodies:
+  - support_box
+  exact_robot_visual:
+    enabled: true
+  exact_sharpa_contact:
+    enabled: true
+    hand_only: true
+    mu: 1.0
+    gap: 0.0001
+  source_mounts:
+    base_link:
+      pos:
+      - 0.0
+      - 0.0
+      - 0.0
+      quat_xyzw:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+    left_base:
+      pos:
+      - 0.038
+      - 0.18
+      - 0.304
+      quat_xyzw:
+      - -0.3385606822175297
+      - 0.16663917149299404
+      - 0.3800209992006355
+      - 0.8445070107151746
+    right_base:
+      pos:
+      - 0.038
+      - -0.18
+      - 0.304
+      quat_xyzw:
+      - 0.3385606822175297
+      - 0.16663917149299404
+      - -0.3800209992006355
+      - 0.8445070107151746
+  motion:
+    path: null
+scene:
+  table:
+    enabled: true
+    center:
+    - 0.25
+    - 0.0
+    - -0.05
+    size:
+    - 1.4
+    - 1.15
+    - 0.1
+    mu: 0.8
+    color:
+    - 0.18
+    - 0.2
+    - 0.23

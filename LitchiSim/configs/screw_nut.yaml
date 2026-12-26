@@ -1,0 +1,36 @@
+# An already engaged nut is turned by a torque-controlled Panda gripper.
+sim:
+  dt: 0.004
+  substeps: 4
+  duration: 23.0
+assets:
+  cache_dir: outputs/screw_nut/runtime/assets
+  robot: data/runtime/robots/franka_panda/panda.urdf
+  bolt: data/runtime/nut_bolt/factory_bolt_m20_loose.obj
+  nut: data/runtime/nut_bolt/factory_nut_m20_loose_subdiv_3x.obj
+robot:
+  base_position: [0, 0, 0.035]
+  rest_q: [0, -0.5, 0, -2.1, 0, 1.6, 0.7]
+  finger_force_limit_N: 20
+  contact_friction: 0.9
+task:
+  bolt_origin: [0.48, 0, 0.135]
+  nut_center_z: 0.180
+  thread_pitch_m: 0.0025
+  thread_friction_Nm: 0.015
+  strokes: 3
+  stroke_duration_s: 7.0
+  stroke_angle_deg: 120
+  grip_enabled: true
+  turn_enabled: true
+render:
+  every: 10
+  fps: 25
+  camera:
+    position: [1.12, -1.12, 0.78]
+    look_target: [0.27, 0, 0.31]
+    vertical_fov_deg: 39
+  closeup:
+    position: [0.48, -0.38, 0.235]
+    look_target: [0.48, 0, 0.185]
+    vertical_fov_deg: 30

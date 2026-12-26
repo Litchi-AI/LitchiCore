@@ -1,0 +1,16 @@
+pitch: 0.002
+toughness: 24.0
+young: 96000.0
+mu: 0.68
+steel: 0.195
+tack: 20.0
+drag: 350.0
+substeps: 4
+juice_ml: 10.0
+nozzle: 0.005
+depth: 0.0001
+lift: 0.00034
+dump: -28.0
+push: 0.002
+pour: -107.
+feed: true

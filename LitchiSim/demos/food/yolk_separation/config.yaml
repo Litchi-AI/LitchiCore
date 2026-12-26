@@ -1,0 +1,4 @@
+trial: yolk
+render:
+  width: 960
+  samples: 16

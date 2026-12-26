@@ -1,0 +1,31 @@
+<mujoco model="Press a pot of coffee">
+  <compiler angle="radian" fusestatic="false"/>
+  <option integrator="implicitfast" cone="elliptic" iterations="60"/>
+  <default><geom friction=".68 .0012 .00004" solref=".004 1" solimp=".94 .995 .0004"/></default>
+  <worldbody>
+    <geom name="table" type="box" pos="0 0 -.022" size="1.05 .79 .022" rgba=".60 .46 .31 1"/>
+    <geom name="backsplash" type="box" pos="0 -.755 .34" size="3.35 .012 1.38" rgba=".53 .62 .61 1"/>
+    <body name="pot" pos="0 0 .0003">
+      <freejoint name="carafe"/>
+      <geom name="foot" type="cylinder" pos="0 0 .004" size=".043 .004" mass=".037" contype="0" conaffinity="0" rgba=".22 .21 .18 1" condim="4"/>
+      <geom name="lower_band" type="cylinder" pos="0 0 .014" size=".0425 .004" mass=".013" rgba=".19 .15 .11 1"/>
+      <geom name="brew" type="cylinder" pos="0 0 .0605" size=".0381 .0455" mass=".38" rgba=".060 .028 .013 0" contype="0" conaffinity="0"/>
+      <geom name="lid" type="cylinder" pos="0 0 .133" size=".0425 .005" mass=".024" rgba=".50 .33 .17 1"/>
+      <!-- The two sliders are coaxial and cannot tilt relative to one another.
+           Evaluate their exact axial face gap once, avoiding jitter from nearly
+           coincident circular rims in single-precision convex collision. -->
+      <body name="grounds" pos="0 0 .018">
+        <joint name="bed_compression" type="slide" axis="0 0 -1" range="0 .0055" stiffness="2400" damping="1.5"/>
+        <geom name="wet_bed" type="cylinder" size=".0376 .006" mass=".036" rgba=".074 .042 .025 1" contype="2" conaffinity="1"/>
+        <geom name="wet_bed_axial" type="box" size=".01 .01 .006" contype="4" conaffinity="8" mass="0" rgba="0 0 0 0"/>
+      </body>
+      <body name="plunger" pos="0 0 .120">
+        <joint name="piston" type="slide" axis="0 0 -1" range="-.001 .102" frictionloss="1.12" solreffriction=".003 1" damping=".10"/>
+        <geom name="screen" type="cylinder" size=".0377 .0014" mass=".029" rgba=".55 .50 .42 1" contype="2" conaffinity="1"/>
+        <geom name="screen_axial" type="sphere" size=".0014" contype="8" conaffinity="4" mass="0" rgba="0 0 0 0"/>
+        <geom name="shaft" type="cylinder" pos="0 0 .062" size=".002 .061" mass=".016" rgba=".66 .67 .62 1"/>
+        <geom name="knob" type="ellipsoid" pos="0 0 .130" size=".0175 .0175 .012" mass=".026" rgba=".55 .33 .19 1" condim="4"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,21 @@
+# Tracked geometry and repository-generated materials. SI units, Z-up.
+sim:
+  dt: 0.001
+  duration: 12.8
+pancake:
+  young_pa: 4200.0
+  damping_ratio: 0.6
+turner:
+  insertion_m: 0.195
+  roll_time_s: 0.26
+  pancake_offset_m: 0.0
+render:
+  every: 40
+  fps: 25
+  view_up: z
+  ovrtx:
+    default: true
+  camera:
+    position: [0.126, -0.763, 0.355]
+    look_target: [-0.008, -0.18, 0.128]
+    vertical_fov_deg: 29

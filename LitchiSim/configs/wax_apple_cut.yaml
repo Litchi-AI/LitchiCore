@@ -1,0 +1,280 @@
+# Cooperative wax-apple cutting in the lemon_slice_pick dual-FR3 environment.
+# Coordinates are metres, right-handed, and Z-up.
+
+sim:
+  dt: 0.005
+  substeps: 4
+  duration: 8.40
+  gravity: [0.0, 0.0, -9.81]
+
+assets:
+  wax_apple: data/runtime/wax_apple_cut/wax_apple.glb
+  knife: data/runtime/fruit_cut/knife_medium.glb
+  cutting_board_visual: data/runtime/workcell/cutting_board/cutting_board_visual.npz
+  cutting_board_texture: data/runtime/workcell/cutting_board/cutting_board_texture0.png
+  texture_maximum: 1024
+
+scene:
+  # Exact table and textured-board layout used by lemon_slice_pick.
+  board_center: [0.4026, 0.0, 0.0175]
+  board_size: [0.251, 0.443, 0.035]
+  table_center: [0.0025, 0.031, -0.05]
+  table_size: [1.0, 1.15, 0.10]
+
+fruit:
+  position: [0.4, 0.0, 0.070]
+  mesh_rotation_xyz_deg: [180.0, 0.0, 0.0]
+  voxel_pitch: 0.00075
+  runtime_voxel_size: 0.00075
+  padding_cells: 3
+  # The opened slot accommodates the blade's 3 mm body. Erosion is gated on
+  # actual visible-blade contact, so this width cannot trigger an early cut.
+  kerf_radius: 0.0018
+  sweep_samples: 8
+  connectivity_every: 6
+  min_component_voxels: 64
+  minimum_fragment_fraction: 0.05
+  # Legacy Warp-only integrator settings; the coupled Newton contact path
+  # does not use these velocities, damping, or board response parameters.
+  split_speed: 0.025
+  split_angular_speed: 0.70
+  restitution: 0.04
+  board_friction_rate: 7.0
+  linear_damping: 0.35
+  angular_damping: 0.55
+
+knife:
+  mesh_scale: [0.45, 0.85, 0.55]
+  # A chef-knife height keeps the real finger links above the cutting board.
+  aligned_mesh_scale: [1.0, 1.0, 2.0]
+  # Level the imported blade before centering it. The active segment follows
+  # the visible sharpened edge, rather than the bottom of the mesh AABB.
+  mesh_rotation_xyz_deg: [21.0, 0.0, 0.0]
+  cutting_edge_local:
+    - [0.0, -0.005, -0.02738]
+    - [0.0, 0.065, -0.0269]
+
+  # Samples of the visible blade's curved lower edge. The old straight
+  # proxy sat up to 1 mm above it and left a bridge when the tool hit the board.
+  cutting_edge_polyline_local:
+    - [0.0, -0.0089270558, -0.027457227200000003]
+    - [0.0, 0.017919116, -0.02884479]
+    - [0.0, 0.0361975224, -0.0290878154]
+    - [0.0, 0.0637182474, -0.027440036400000003]
+
+  # The rounded sleeve and the original blade share render/contact geometry.
+  grip_sleeve:
+    radius: 0.018
+    center_z: 0.018071680468035554
+    sections_y_radius:
+      - [-0.165, 0.25]
+      - [-0.155, 0.85]
+      - [-0.145, 1.0]
+      - [-0.07, 1.0]
+      - [-0.056, 0.7]
+
+robot:
+  # The same source-mounted dual FR3 carrier as lemon_slice_pick. Both wrists
+  # receive an independent complete Sharpa Wave hand in this scene.
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  source_camera:
+    parent_body: left_fr3v2_link0
+    frame_pos: [-0.202027, -0.192119, 0.0783112]
+    frame_quat_xyzw: [-0.2206401307573046, 0.8592835092346308, -0.13013307712037805, 0.4427359999999996]
+    optical_quat_xyzw: [1.0, 1.528992221938932e-8, -1.9596242420644515e-9, 1.2500563312426649e-8]
+    horizontal_aperture: 20.955
+    vertical_aperture: 13.096875
+    focal_length: 9.983
+
+task:
+  support_hand_profile: SLICE_GRASP
+  knife_hand_profile: SLICE_GRASP
+  # Palm-backed power grasp calibrated in the official Sharpa joint frames.
+  knife_joint_positions:
+    left_thumb_CMC_FE: -0.17349999999999996
+    left_thumb_CMC_AA: 0.317292911024032
+    left_thumb_MCP_FE: 0.9453832864351808
+    left_thumb_MCP_AA: -0.13656624146818924
+    left_thumb_IP: 1.527677809234796
+    left_index_MCP_FE: 1.2245196007508485
+    left_index_MCP_AA: -0.01295844856629081
+    left_index_PIP: 0.9408374616246377
+    left_index_DIP: 1.3952999999999998
+    left_middle_MCP_FE: 1.2917628861687478
+    left_middle_MCP_AA: -0.018312165489173412
+    left_middle_PIP: 0.8727436983496069
+    left_middle_DIP: 1.3953
+    left_ring_MCP_FE: 1.1607401683411736
+    left_ring_MCP_AA: -0.004646161755106603
+    left_ring_PIP: 0.988444619379722
+    left_ring_DIP: 1.3953
+    left_pinky_CMC: 0.001
+    left_pinky_MCP_FE: 1.0291386175061865
+    left_pinky_MCP_AA: 0.0009754079826896142
+    left_pinky_PIP: 1.0827216496263814
+    left_pinky_DIP: 1.3953
+  knife_open_joint_positions:
+    left_thumb_CMC_FE: -0.17349999999999996
+    left_thumb_CMC_AA: 0.317292911024032
+    left_thumb_MCP_FE: 0.9453832864351808
+    left_thumb_MCP_AA: -0.13656624146818924
+    left_thumb_IP: 1.527677809234796
+    left_index_MCP_FE: 0.7245196007508485
+    left_index_MCP_AA: -0.01295844856629081
+    left_index_PIP: 0.9408374616246377
+    left_index_DIP: 1.3952999999999998
+    left_middle_MCP_FE: 0.7917628861687478
+    left_middle_MCP_AA: -0.018312165489173412
+    left_middle_PIP: 0.8727436983496069
+    left_middle_DIP: 1.3953
+    left_ring_MCP_FE: 0.6607401683411736
+    left_ring_MCP_AA: -0.004646161755106603
+    left_ring_PIP: 0.988444619379722
+    left_ring_DIP: 1.3953
+    left_pinky_CMC: 0.001
+    left_pinky_MCP_FE: 0.5291386175061865
+    left_pinky_MCP_AA: 0.0009754079826896142
+    left_pinky_PIP: 1.0827216496263814
+    left_pinky_DIP: 1.3953
+  # Keep the folded thumb clear while the four wrapping fingers release.
+  knife_release_joint_positions:
+    left_thumb_CMC_FE: -0.17349999999999996
+    left_thumb_CMC_AA: 0.317292911024032
+    left_thumb_MCP_FE: 0.9453832864351808
+    left_thumb_MCP_AA: -0.13656624146818924
+    left_thumb_IP: 1.527677809234796
+  knife_tcp_position_in_knife: [-0.002828427124746194, -0.1, 0.0711046890570266]
+  # Pinch across Y from the rear: the palm and curled fingers stay behind
+  # the large side, leaving the complete blade and free positive-X cap clear.
+  support_target_offset: [-0.016, 0.0, -0.010]
+  support_world_rotation_xyz_deg: [-9.045749788460009, 20.471263471954753, 141.2922441100339]
+  # Seed the rear-facing IK branch; approach and closure remain continuous.
+  support_ik_seed: [-1.0969655988847569, 1.782717143092733, -0.34578318220138676, -1.477801035139884, 1.4015558461841522, 1.0773878313449405, 2.4459570638614974]
+  support_closure: 1.0
+  support_active_fingers: [thumb, index]
+  # Curl the remaining fingers behind the fruit and away from the blade.
+  support_joint_positions:
+    left_middle_MCP_FE: 1.5
+    left_middle_PIP: 1.65
+    left_middle_DIP: 1.0
+    left_middle_MCP_AA: -0.3
+    left_ring_MCP_FE: 1.5
+    left_ring_PIP: 1.65
+    left_ring_DIP: 1.0
+    left_ring_MCP_AA: -0.3
+    left_pinky_MCP_FE: 1.5
+    left_pinky_PIP: 1.65
+    left_pinky_DIP: 1.0
+    left_pinky_MCP_AA: -0.3
+  support_contact_threshold: 0.006
+  minimum_blade_hand_clearance: 0.003
+  # Four flexing fingers wrap the handle against the ulnar palm.
+  # The thumb folds over its side; the complete hand remains behind the blade.
+  # This is a nominal wrist target; Newton determines the free knife pose.
+  knife_hand_quat_xyzw: [0.9238795325112867, 2.3432602026631493e-17, -0.3826834323650898, 5.657130561438501e-17]
+  knife_ik_seed: [-1.58625940036238, -0.8381590451063055, 2.3001097741518968, -2.2962177893134554, -0.1029469121339403, 2.120830011143851, -2.9121188611183353]
+  knife_world_yaw_deg: 0.0
+  knife_handle_point_local: [0.009698694646337944, -0.09261575705921873, 0.0021755484214529214]
+  # Pick up on the inner table, behind the board. Lift before leaving the cradle.
+  knife_staging_xy_offset: [0.0, -0.34]
+  knife_outside_xy_offset: [0.075, 0.0]
+  # The origin lies 30 mm behind the fruit along the blade; its cutting edge
+  # spans the fruit while the handle remains outside it. XY follows the
+  # observed dynamic fruit position after grasping.
+  knife_center_xy_offset: [0.016, -0.030]
+  knife_center_heights: [0.15, 0.145, 0.0644]
+  times:
+    support_start: 0.20
+    support_reach: 1.35
+    support_close: 3.50
+    knife_start: 0.35
+    knife_staging: 1.95
+    knife_overhead: 3.30
+    knife_ready: 4.80
+    cut_start: 4.85
+    cut_finish: 6.15
+    clear_board: 7.0
+
+contact:
+  cache_dir: outputs/cache/wax_apple_contact
+  substeps: 4
+  fruit_mass_kg: 0.060
+  hand_friction: 1.0
+  pad_torsional_friction_m: 0.004
+  pad_rolling_friction_m: 0.002
+  knife_friction: 0.8
+  knife_mass_kg: 0.10
+  knife_target_force_N: 4.0
+  knife_thumb_target_force_N: 3.0
+  knife_pad_torsional_friction_m: 0.008
+  knife_pad_rolling_friction_m: 0.006
+  fruit_friction: 0.8
+  board_friction: 0.7
+  # Dissipate impact energy after severing, while retaining free gravity-driven motion.
+  fragment_contact_damping: 250.0
+  fragment_linear_damping: 0.6
+  fragment_angular_damping: 1.0
+  minimum_finger_force_N: 0.03
+  target_finger_force_N: 1.0
+  support_hold_seconds: 0.05
+
+tactile_sensor:
+  enabled: true
+  model: dual_sharpa_wave_five_finger
+  fingers: [thumb, index, middle, ring, pinky]
+  # Telemetry publishes solved hand-fruit and hand-knife forces, diagnostic
+  # pad distances, and observed multi-finger grip-to-handle displacement. The
+  # orange markers coincide with all ten official elastomer mesh frames.
+  contact_threshold_m: 0.006
+  # Geometry-only preview for custom mesh environments without contact-force
+  # export. The visualization script enables it in-memory; it is not a force
+  # or pressure measurement.
+  proximity_map:
+    enabled: false
+    width: 80
+    height: 60
+    uv_bounds_m: [-0.0085, 0.0085, -0.0130, 0.0115]
+    activation_distance_m: 0.003
+    contact_level: 5
+    smoothing_sigma_px: 1.0
+
+# The old voxel RL template does not include hand-fruit contact dynamics.
+# The coupled scene rejects rl.enabled until that backend is migrated.
+rl:
+  enabled: false
+  initial_knife_velocity: [0.0, 0.0, 0.0]
+  knife_workspace_lower: [0.30, -0.050, 0.0485]
+  knife_workspace_upper: [0.50, 0.020, 0.180]
+  hand_collision_spacing: 0.001
+  hand_collision_penalty_weight: 25.0
+  hand_penetration_scale: 0.005
+
+render:
+  out_path: outputs/wax_apple_cut.rrd
+  fps: 60
+  every: 2
+  view_up: z
+  camera:
+    position: [1.05, 1.10, 0.85]
+    look_target: [0.32, 0.0, 0.18]
+    vertical_fov_deg: 50
+  body_colors:
+    table_support: [0.16, 0.18, 0.20]
+  fruit_color: [0.72, 0.055, 0.085]
+  flesh_color: [1.0, 0.94, 0.68]
+
+diagnostics:
+  every: 60

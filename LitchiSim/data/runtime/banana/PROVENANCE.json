@@ -1,0 +1,33 @@
+{
+  "schema": "litchisim.native-scene/v1",
+  "name": "banana",
+  "ownership": "The project owner commissioned and owns the banana scenes and their derived assets.",
+  "license": "Apache-2.0",
+  "source": {
+    "path": "data/simulation/reference_results/banana/banana_peel_final.blend",
+    "sha256": "5fa27813b6021da49762f878963764189de96757664e90e847acbd4924edc45e",
+    "revision": "5ec0a43a164f12477070c4b85b4f3ade59c90e07",
+    "meters_per_source_unit": 1.0,
+    "origin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "blender_version": "5.0.1",
+  "inputs": "Initial metric geometry, material partitions, camera calibration and prescribed rigid controls. Deformable trajectories are solved by Newton.",
+  "payload_manifest": "data/asset_manifest.json",
+  "payload_group": "data/runtime/banana",
+  "additional_source": {
+    "path": "data/raw/banana/peel_banana.blend",
+    "released_path": "data/runtime/banana/source/peel_banana.blend",
+    "revision": "5ec0a43a164f12477070c4b85b4f3ade59c90e07",
+    "sha256": "23c18fbb64bf4f8ac85c9afd603b20468ffc2dfa8908c3350a58acd28b0629b9",
+    "released_sha256": "cd7776a41a892f0a02897929c45c4084ac9be3748114d22f28c7a9396ac77d69",
+    "change": "Replaced local file paths with Blender-relative paths.",
+    "use": "Rigid source constraint for the held banana core"
+  },
+  "native_visual_conversion": {
+    "rig_identity": "Source armature identity disambiguates both imported left_* hands. Only peeling-finger joint angles are held; wrists and the support hand retain their own controls."
+  }
+}

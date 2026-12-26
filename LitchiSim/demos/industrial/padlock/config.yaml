@@ -1,0 +1,9 @@
+turn: 0.84
+push: 0.00175
+seat: 0.0006
+shift: 0.038
+pull: 0.00565
+release: 1.0
+hold: 1.0
+pinch: 1.0
+tilt: 0.20

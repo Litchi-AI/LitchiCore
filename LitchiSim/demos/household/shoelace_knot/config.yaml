@@ -1,0 +1,4 @@
+trial: knot
+render:
+  width: 960
+  samples: 14

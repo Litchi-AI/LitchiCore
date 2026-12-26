@@ -1,0 +1,117 @@
+{
+  "schema": "litchi.thermal_sensor_profile/v1",
+  "source": {
+    "kind": "portable_demo_prior",
+    "description": "Aggregate response parameters for the fixed thermal pouring camera."
+  },
+  "thermal_stream": {
+    "topic": "/thermal0/temperature/image_raw",
+    "encoding": "32FC1",
+    "width": 640,
+    "height": 512
+  },
+  "radiometry": {
+    "unit": "degree_Celsius"
+  },
+  "validity": {
+    "meaning": "finite 32FC1 Celsius sample"
+  },
+  "calibration_scope": {
+    "absolute_accuracy": "unverified",
+    "material_parameters": "effective scene priors"
+  },
+  "simulation_adapter": {
+    "policy_width": 160,
+    "policy_height": 128,
+    "full_frame_aspect_preserved": true,
+    "method": "finite-aware area mean",
+    "sample_period_s": 0.099739671,
+    "measurement_noise_std_c": 0.082684689,
+    "episode_background_temperature_c": 23.535555,
+    "latency_s": 0.057652473,
+    "fixed_view_response": {
+      "model": "fixed_view_quadratic_v1",
+      "sample_hold": true,
+      "sample_period_s": 0.098301649,
+      "policy_noise_std_c": 0.027434681,
+      "uniform_control_c": 23.542449,
+      "background_coefficients_c": [
+        23.354485,
+        -0.096289937,
+        -0.19129637,
+        0.38521295,
+        0.020185692,
+        0.18620682
+      ]
+    }
+  },
+  "pour_surface_response": {
+    "scene_radiance": {
+      "schema": "litchisim.scene_thermal_prior/v1",
+      "ambient_c": 23.54,
+      "ambient_jitter_c": 0.0,
+      "seed": 1729,
+      "reflected_field_delta_c": [
+        -0.21831529,
+        -0.43994305,
+        -0.23530837,
+        0.3002594,
+        -0.006633134,
+        0.34544146
+      ],
+      "table": {
+        "emissivity": 0.35,
+        "strip_emissivity": 0.72,
+        "strip_delta_c": 0.30806218,
+        "strip_center_m": -0.099329801,
+        "strip_sigma_m": 0.0081542897,
+        "slope": -0.011692306,
+        "slot_period_m": 0.067,
+        "slot_cos_sin_c": [
+          -0.026064421,
+          0.0029950119
+        ],
+        "finish_rms_refl_c": 0.044105558,
+        "finish_along_m": 0.011,
+        "finish_across_m": 0.006,
+        "specular_mesh_fraction": 0.35
+      },
+      "default_mesh": {
+        "emissivity": 0.9,
+        "initial_delta_c": 0.0,
+        "steady_delta_c": 0.0,
+        "tau_s": 180.0
+      },
+      "meshes": [
+        {
+          "pattern": "*fr3_link*",
+          "emissivity": 0.88,
+          "initial_delta_c": 0.5,
+          "steady_delta_c": 3.0,
+          "tau_s": 240.0
+        },
+        {
+          "pattern": "*o30i*",
+          "emissivity": 0.92,
+          "initial_delta_c": 0.6,
+          "steady_delta_c": 1.5,
+          "tau_s": 180.0
+        },
+        {
+          "pattern": "*thermal_gun*",
+          "emissivity": 0.92,
+          "initial_delta_c": 1.0,
+          "steady_delta_c": 3.0,
+          "tau_s": 180.0
+        }
+      ]
+    },
+    "cup_wall_response": {
+      "ambient_c": 23.54,
+      "emissivity": 0.25,
+      "wet_time_constant_s": 2.0,
+      "dry_time_constant_s": 20.0,
+      "water_contact_band_m": 0.008
+    }
+  }
+}

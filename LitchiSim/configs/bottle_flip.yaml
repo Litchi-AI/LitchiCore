@@ -1,0 +1,35 @@
+# One Panda with a left Sharpa Wave. SI units, +x is forward and +z is up.
+# Rigid steps per second, duration, initial water spacing, SPH steps per
+# rigid step, viscosity term, arm base offsets, and desk friction.
+hz: 3600
+end: 3.87
+spacing: 0.00175
+substeps: 5
+mu: 0.083
+base:
+- 0.2734
+- 0.432
+grip: 0.25
+action:
+  back: 0.094
+  lift: 0.3182
+  up: -0.0231
+  wind: 0.5851
+  dx: 0.0152
+  dy: -0.034
+  speed: 0.7555
+  speed3: 0.5524
+  side: 0.4675
+  jump: 0.8029
+  shake: 0.3827
+  extra: 0.0676
+  roll: 0.769
+  brake: 0.1643
+  push: 0.1859
+  cruise: 0.0134
+  lag: 0.1506
+  kick: 0.1519
+  release: 0.3905
+  yaw: 1.3289
+  pressure: 16.8464
+  spread: 0.055

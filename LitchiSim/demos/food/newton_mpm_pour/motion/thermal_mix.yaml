@@ -1,0 +1,28 @@
+# Compact Y-up motion for visualizing thermal mixing in the MPM cup.
+# A short hold exposes the initial red/lower and blue/upper layers. The cup
+# then follows a gentle horizontal orbit and rocks by two degrees. These
+# amplitudes were run for the full seven seconds on the MPM solver: they create
+# visible reordering without letting particles tunnel through the thin cup.
+
+duration: 7.0
+fps: 60
+interpolation: smooth
+
+keyframes:
+  - {t: 0.0, pos: [0.000, 0.300,  0.000], euler_deg: [ 0.0, 0.0,  0.0]}
+  - {t: 0.4, pos: [0.000, 0.300,  0.000], euler_deg: [ 0.0, 0.0,  0.0]}
+
+  - {t: 0.9, pos: [ 0.012, 0.300, -0.012], euler_deg: [ 2.0, 0.0, -2.0]}
+  - {t: 1.4, pos: [-0.012, 0.300,  0.012], euler_deg: [-2.0, 0.0,  2.0]}
+  - {t: 1.9, pos: [ 0.012, 0.300,  0.012], euler_deg: [-2.0, 0.0, -2.0]}
+  - {t: 2.4, pos: [-0.012, 0.300, -0.012], euler_deg: [ 2.0, 0.0,  2.0]}
+  - {t: 2.9, pos: [ 0.012, 0.300, -0.012], euler_deg: [ 2.0, 0.0, -2.0]}
+  - {t: 3.4, pos: [-0.012, 0.300,  0.012], euler_deg: [-2.0, 0.0,  2.0]}
+  - {t: 3.9, pos: [ 0.012, 0.300,  0.012], euler_deg: [-2.0, 0.0, -2.0]}
+  - {t: 4.4, pos: [-0.012, 0.300, -0.012], euler_deg: [ 2.0, 0.0,  2.0]}
+  - {t: 4.9, pos: [ 0.012, 0.300, -0.012], euler_deg: [ 2.0, 0.0, -2.0]}
+  - {t: 5.4, pos: [-0.012, 0.300,  0.012], euler_deg: [-2.0, 0.0,  2.0]}
+  - {t: 5.9, pos: [ 0.012, 0.300,  0.012], euler_deg: [-2.0, 0.0, -2.0]}
+
+  - {t: 6.4, pos: [0.000, 0.300, 0.000], euler_deg: [0.0, 0.0, 0.0]}
+  - {t: 7.0, pos: [0.000, 0.300, 0.000], euler_deg: [0.0, 0.0, 0.0]}

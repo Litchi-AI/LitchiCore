@@ -1,0 +1,119 @@
+# Pick up a sheet of paper: the right Sharpa Wave of the dual-FR3 workcell slides one A4 sheet of 80 g/m2 copy paper
+# to the desk's edge with its fingertips, pinches the overhang (thumb above, index below) and lifts it.
+# Workcell frame: SI units, Z-up, the carrier faces +x, its right arm on -y; the desk top is z = 0.
+# Parameter sources and the physics model: demos/household/pick_up_a_sheet_of_paper/README.md
+
+paper:                     # sheet.py PaperSpec (sources in the README)
+  length_m: 0.297          # machine direction (long grain A4)
+  width_m: 0.210
+  cell_m: 0.0105           # physics mesh; the bending length (6-8 cm) spans several cells, see README
+  fine_box: [-0.03, 0.03, -0.02, 0.02]   # 3.5 mm patch under the fingertips (sheet frame); the overhang stays coarse
+  fine_cell_m: 0.0035
+  areal_density_kg_m2: 0.080
+  caliper_m: 1.0e-4
+  tensile_md_n_m: 4.0e+4   # numerical approximation of paper's 6e5 / 2.4e5 N/m, see README
+  tensile_cd_n_m: 1.6e+4
+  bending_md_n_m: 4.0e-4   # N m, from L&W bending resistance
+  bending_cd_n_m: 1.8e-4
+  hinge_scale: 1.3         # calibrated: tools/cantilever.py against the heavy elastica
+  compression: 0.1
+  air_drag_kg_m3: 0.72     # 0.5 rho C_d: rho 1.2 kg/m3, C_d 1.2 (flat plate face-on)
+  air_drag_linear_n_s_m3: 0.10  # viscous strip estimate near 4 Hz; see README (Sader 1998)
+  bending_kd_s: 0.003      # Kelvin-Voigt kd/ke; loss factor 0.075 at 4 Hz
+
+contact:
+  contact_radius_m: 3.0e-4
+  contact_ke: 4000.0
+  desk_friction: 0.4       # copy paper on lacquered oak
+  hand_friction: 0.9       # copy paper on the Sharpa elastomer pads
+  hand_margin_m: 5.0e-4    # the pads' elastomer skin
+
+solver:
+  fps: 24.0
+  substeps: 100
+  iterations: 60
+
+robot:
+  # The courier bag's dual FR3 carrier with the official left / right Sharpa Wave (courier_bag/tools/previz.Workcell).
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link: {pos: [0.0, 0.0, 0.0], quat_xyzw: [0.0, 0.0, 0.0, 1.0]}
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  hold_joints: {}          # Workcell's grip posture: SLICE_GRASP as is (the postures below set the pinch)
+  limit_margin: 0.15       # IK stays this fraction of each joint's range inside its limits
+  # hand postures, left-model joint values (the right hand mirrors them), over OPEN or SLICE_GRASP (base: grip)
+  postures:
+    slide:                 # index and middle fingertips down on the sheet, ring and little curled, thumb high
+      joints: {left_index_MCP_FE: 0.3, left_index_PIP: 0.5, left_index_DIP: 0.3,
+               left_middle_MCP_FE: 0.3, left_middle_PIP: 0.5, left_middle_DIP: 0.3,
+               left_ring_MCP_FE: 1.4, left_ring_PIP: 1.5, left_ring_DIP: 1.0,
+               left_pinky_MCP_FE: 1.4, left_pinky_PIP: 1.5, left_pinky_DIP: 1.0,
+               left_thumb_CMC_FE: 0.3, left_thumb_CMC_AA: 0.3, left_thumb_MCP_FE: 0.0}
+    pinch:                 # thumb pad on index pad (the courier bag's tab pinch), middle, ring, little curled away
+      base: grip
+      joints: {left_thumb_CMC_FE: 1.115, left_thumb_CMC_AA: 0.09, left_thumb_MCP_FE: -0.17, left_thumb_MCP_AA: -0.124,
+               left_thumb_IP: 0.001, left_index_MCP_FE: 0.844, left_index_PIP: 0.802, left_index_DIP: 0.367,
+               left_index_MCP_AA: -0.349, left_middle_MCP_FE: 1.57, left_middle_PIP: 1.74, left_middle_DIP: 1.39,
+               left_ring_MCP_FE: 1.57, left_ring_PIP: 1.74, left_ring_DIP: 1.39,
+               left_pinky_MCP_FE: 1.57, left_pinky_PIP: 1.74, left_pinky_DIP: 1.39}
+    open:                  # the pinch with the thumb swung open
+      base: grip
+      joints: {left_thumb_CMC_FE: 0.6, left_thumb_CMC_AA: 0.09, left_thumb_MCP_FE: -0.5, left_thumb_MCP_AA: -0.124,
+               left_thumb_IP: 0.001, left_index_MCP_FE: 0.7, left_index_PIP: 0.6, left_index_DIP: 0.3,
+               left_index_MCP_AA: -0.349, left_middle_MCP_FE: 1.57, left_middle_PIP: 1.74, left_middle_DIP: 1.39,
+               left_ring_MCP_FE: 1.57, left_ring_PIP: 1.74, left_ring_DIP: 1.39,
+               left_pinky_MCP_FE: 1.57, left_pinky_PIP: 1.74, left_pinky_DIP: 1.39}
+
+shot:
+  desk: {x0: -0.50, x1: 0.85, y0: -0.52, y1: 0.60}   # the desk top (z = 0); its right edge at y = -0.52
+  sheet: {centre: [0.62, -0.375], yaw_deg: 0.0}       # u (297 mm, MD) along x; its right edge 4 cm from the desk's
+  slide:
+    fingers: [0.0, 0.93, -0.37]       # palm down, the fingers point inwards: they rake the sheet outwards
+    palm: [0.0, 0.0, -1.0]
+    press_at: [0.62, -0.375]         # the fingertips' midpoint: the sheet's centre (its fine patch)
+    direction: [0.0, -1.0]           # towards the desk's edge
+    distance_m: 0.11
+    start_offset: [0.0, 0.06, 0.12]
+    hover_m: 0.015
+    touch_z: 0.0014                  # fingertips' lowest point: the sheet's top (0.6 mm) + the skin (0.5 mm) + 0.3
+    press_z: 0.0006                  # pressed into the skin: a few newtons over the fingertips
+    lift_m: 0.025
+  pinch:
+    x: 0.62
+    nominal_edge_y: -0.58            # replaced by the measured edge at the look
+    normal: [0.0, -0.35, -0.94]      # squeeze axis: thumb above, index under the overhang
+    edge: [0.0, -1.0, 0.0]           # the hand's body lies outside the sheet's edge
+    inboard_m: 0.022
+    out_m: 0.06
+    above_m: 0.04
+    lift: [0.0, -0.06, 0.27]
+    sway: [[10.1, [0.012, -0.004, 0.006]], [11.0, [-0.006, 0.002, 0.0]]]
+  timing: {approach: 1.1, touch: 1.5, press: 1.8, slide: 4.0, lift: 4.4, look: 4.4, out: 5.9, under: 6.3,
+           in: 6.8, close: 7.3, lifted: 9.2, end: 11.4}
+
+sim:
+  out: outputs/pick_up_a_sheet_of_paper/latest   # record.npz and simulation.json
+
+render:
+  look:                    # render_ovrtx.py
+    samples: 64
+    grain: 4
+    font: data/runtime/courier_bag/fonts/DejaVuSansMono.ttf
+    cameras:
+      # main: the shot (low, edge-side: the contact region dominates). wide: the desk and the robot (--views wide).
+      main: {position: [1.50, -0.86, 0.24], target: [0.50, -0.58, 0.14], focal_length_mm: 40.0}
+      wide: {position: [1.70, -1.45, 0.85], target: [0.40, -0.30, 0.10], focal_length_mm: 22.0}
+    props:                 # x, y (m), yaw (deg) on the desk, clear of the hand's path
+      notebook: [0.72, 0.02, -10.0]
+      pen: [0.70, -0.17, 75.0]
+      mug: [0.36, -0.44]
+  ovrtx:
+    environment: {layer: data/runtime/sets/home_rooms/courier_bag.usda, studio_lights: false}

@@ -1,0 +1,54 @@
+<mujoco model="Flip a pancake">
+  <compiler angle="degree" fusestatic="false"/>
+  <option gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" impratio="5"/>
+  <default>
+    <geom type="box" friction=".58 .002 .0001" solref=".008 1" solimp=".93 .98 .0004"/>
+    <default class="decor"><geom contype="0" conaffinity="0" mass="0"/></default>
+    <default class="polymer"><geom rgba=".24 .32 .33 1" priority="1" friction=".17 .0003 .00002"/></default>
+  </default>
+  <worldbody>
+    <geom name="counter" pos="-.01 .028 .006" size=".84 .36 .018" rgba=".58 .42 .29 1"/>
+    <geom name="cabinet" class="decor" pos="0 .018 -.110" size=".82 .33 .098" rgba=".25 .36 .32 1"/>
+    <geom name="backsplash" class="decor" pos="0 .392 .31" size="2.65 .014 .89" rgba=".68 .72 .67 1"/>
+    <geom name="base" pos="-.098 0 .0294" size=".511 .333 .0054" rgba=".085 .099 .104 1"/>
+    <geom name="cooking_face" type="box" pos=".025 0 .0473" size=".209 .311 .0127" friction=".81 .001 .0001" rgba=".135 .16 .15 1"/>
+    <geom name="griddle_handle_near" type="capsule" fromto="-.070 -.329 .062 .070 -.329 .062" size=".008" rgba=".19 .21 .20 1"/>
+    <geom name="griddle_handle_far" type="capsule" fromto="-.070 .329 .062 .070 .329 .062" size=".008" rgba=".19 .21 .20 1"/>
+    <geom name="handle_lug_front_0" fromto="-0.064 -0.303 .051 -0.064 -0.327 .062" type="capsule" size=".008" rgba=".17 .19 .18 1"/>
+    <geom name="handle_lug_front_1" fromto="0.064 -0.303 .051 0.064 -0.327 .062" type="capsule" size=".008" rgba=".17 .19 .18 1"/>
+    <geom name="handle_lug_back_0" fromto="-0.064 0.303 .051 -0.064 0.327 .062" type="capsule" size=".008" rgba=".17 .19 .18 1"/>
+    <geom name="handle_lug_back_1" fromto="0.064 0.303 .051 0.064 0.327 .062" type="capsule" size=".008" rgba=".17 .19 .18 1"/>
+    <body name="cake" pos=".011 -0.15 .0675">
+      <freejoint/>
+      <geom name="cake_edge" type="ellipsoid" size=".039 .039 .0064" mass=".0092" rgba="0 0 0 0"/>
+      <geom name="first_face" type="ellipsoid" pos="0 0 -.0042" size=".034 .034 .0032" mass=".004" rgba="0 0 0 0"/>
+      <geom name="second_face" type="cylinder" pos="0 0 .0056" size=".034 .0014" mass=".004" rgba="0 0 0 0"/>
+    </body>
+    <body name="cake_2" pos=".011 0.015 .0675">
+      <freejoint/>
+      <geom name="cake_edge_2" type="ellipsoid" size=".039 .039 .0064" mass=".0092" rgba="0 0 0 0"/>
+      <geom name="first_face_2" type="ellipsoid" pos="0 0 -.0042" size=".034 .034 .0032" mass=".004" rgba="0 0 0 0"/>
+      <geom name="second_face_2" type="cylinder" pos="0 0 .0056" size=".034 .0014" mass=".004" rgba="0 0 0 0"/>
+    </body>
+    <body name="cake_3" pos=".011 0.18 .0675">
+      <freejoint/>
+      <geom name="cake_edge_3" type="ellipsoid" size=".039 .039 .0064" mass=".0092" rgba="0 0 0 0"/>
+      <geom name="first_face_3" type="ellipsoid" pos="0 0 -.0042" size=".034 .034 .0032" mass=".004" rgba="0 0 0 0"/>
+      <geom name="second_face_3" type="cylinder" pos="0 0 .0056" size=".034 .0014" mass=".004" rgba="0 0 0 0"/>
+    </body>
+    <body name="turner" pos="-.188 -.154 .0607">
+      <freejoint/>
+      <geom name="blade" class="polymer" pos="-.007 0 .00145" size=".045 .050 .0013" mass=".032"/>
+      <geom name="bevel" class="polymer" pos=".043 0 .00090" size=".006 .048 .00080" mass=".005"/>
+      <geom name="leading_edge" class="polymer" pos=".054 0 .00040" size=".006 .046 .00034" mass=".0025"/>
+      <geom name="shank" mass=".012" pos="-.085 0 .010" size=".039 .008 .0028" euler="0 12 0" rgba=".24 .32 .33 1"/>
+      <geom name="grip" friction=".9 .009 .00005" condim="4" priority="1" mass=".033" type="ellipsoid" pos="-.160 0 .025" size=".057 .016 .012" euler="0 12 0" rgba=".21 .37 .33 1"/>
+    </body>
+  </worldbody>
+  <!-- A soft cooked face dissipates spin and rolling over a finite contact patch. -->
+  <contact>
+    <pair geom1="cooking_face" geom2="second_face" condim="6" friction=".81 .81 .002 .003 .003" solref=".009 1" solimp=".93 .98 .0004 .5 2"/>
+    <pair geom1="cooking_face" geom2="second_face_2" condim="6" friction=".81 .81 .002 .003 .003" solref=".009 1" solimp=".93 .98 .0004 .5 2"/>
+    <pair geom1="cooking_face" geom2="second_face_3" condim="6" friction=".81 .81 .002 .003 .003" solref=".009 1" solimp=".93 .98 .0004 .5 2"/>
+  </contact>
+</mujoco>

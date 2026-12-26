@@ -1,0 +1,58 @@
+{
+  "schema": "litchisim.native-source-records/v1",
+  "source_revision": "5ec0a43a164f12477070c4b85b4f3ade59c90e07",
+  "source_files": {
+    "data/raw/banana/peel_banana.blend": {
+      "sha256": "23c18fbb64bf4f8ac85c9afd603b20468ffc2dfa8908c3350a58acd28b0629b9",
+      "bytes": 15299346,
+      "use": "geometry, materials, camera and rigid control extraction"
+    },
+    "data/simulation/reference_results/banana/banana_peel_final.blend": {
+      "sha256": "5fa27813b6021da49762f878963764189de96757664e90e847acbd4924edc45e",
+      "bytes": 18048802,
+      "use": "geometry, materials, camera and rigid control extraction"
+    },
+    "data/simulation/reference_results/banana/banana_peel_motion.abc": {
+      "sha256": "4118563c148331ff9ad30a3671fd9ad2ef282856ddfe287403e099e5314e8fbe",
+      "bytes": 13497456,
+      "use": "historical deformable animation cache"
+    },
+    "data/simulation/reference_results/granular_bag/granular_bag_final.blend": {
+      "sha256": "d9363189bc09921259e197dc4f65dfd3b917636522fbc286578cfb002b8d3938",
+      "bytes": 39001802,
+      "use": "geometry, materials, camera and rigid control extraction"
+    },
+    "data/simulation/reference_results/lychee/lychee_final_closeup.blend": {
+      "sha256": "1827773c5da9a396346fee3f9247043b60155f0a5a95d6bc1acc39e1ea37d545",
+      "bytes": 263126740,
+      "use": "unused complete authoring variant"
+    },
+    "data/simulation/reference_results/lychee/lychee_final_main.blend": {
+      "sha256": "2f44c7398353b911dd2e7ad202d1fd9e3b8000d052e047089f7397fd4bee0d43",
+      "bytes": 262911158,
+      "use": "geometry, materials, camera and rigid control extraction"
+    },
+    "data/simulation/reference_results/tea/cloth.mdd": {
+      "sha256": "6247929d0182fd1ce1a62c356faf3e416c7b4233befb7d39cbece3a53e263eb4",
+      "bytes": 31536504,
+      "use": "cuff boundary rigid-frame fitting only; deformable vertex trajectories are not runtime inputs"
+    },
+    "data/simulation/reference_results/tea/pour_tea_final.blend": {
+      "sha256": "91f0ae0888b5f5ae6c125f361358b2b67b59e358f6c578dbec96162aa765e665",
+      "bytes": 135260287,
+      "use": "geometry, materials, camera and rigid control extraction"
+    },
+    "data/simulation/reference_results/tea/wp1_handoff_final.mdd": {
+      "sha256": "09011bafffbea84174e9c9418dd9d2e17b9a2a69f3186fdb6a21f25237ac2e16",
+      "bytes": 1209848,
+      "use": "cuff boundary rigid-frame fitting only; deformable vertex trajectories are not runtime inputs"
+    },
+    "data/simulation/reference_results/tea/wp1_sim_final.mdd": {
+      "sha256": "d0043c0c47eb3d2023250f6cfa38bcbff0deffaad2736e21f3b610bc4955f73e",
+      "bytes": 29923384,
+      "use": "cuff boundary rigid-frame fitting only; deformable vertex trajectories are not runtime inputs"
+    }
+  },
+  "terms": "Conversion preserves the original source and asset terms; it grants no additional redistribution rights.",
+  "runtime_payload_manifest": "data/asset_manifest.json"
+}

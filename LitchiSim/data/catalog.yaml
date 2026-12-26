@@ -1,0 +1,125 @@
+schema_version: "litchisim.data.catalog/v1"
+initialized_at: "2026-07-23"
+
+# Authoring sources and terms for the released banana and trash-bag demos.
+# Repository-owned runtime payloads use asset_manifest.json and Git LFS.
+paths:
+  raw: "raw"
+  intermediate: "intermediate"
+  scenes: "scenes"
+  simulation: "simulation"
+
+policy:
+  default_redistribution: "restricted"
+  require_sha256: true
+  require_license_or_terms: true
+  raw_is_immutable: true
+  intermediate_is_regenerable: true
+  use_si_units: true
+  absolute_paths_allowed: false
+  tracked_payloads_default: false
+
+datasets:
+  - id: "blender_manipulation_demos"
+    version: "unversioned-20260921"
+    source: "Banana Blender scene commissioned by and owned by the project owner"
+    materialized_at: "2026-09-21"
+    terms: "Company-owned commissioned artwork, released under Apache-2.0"
+    redistribution: "allowed"
+    availability: "git_lfs_source"
+    source_revision: "5ec0a43a164f12477070c4b85b4f3ade59c90e07"
+    runtime_replacement: "runtime/banana"
+    expected_root: "runtime/banana/source"
+    scenes:
+      - id: "peel_banana"
+        path: "runtime/banana/source"
+        historical_path: "raw/banana"
+        files:
+          - name: "peel_banana.blend"
+            bytes: 15228051
+            sha256: "cd7776a41a892f0a02897929c45c4084ac9be3748114d22f28c7a9396ac77d69"
+            source_sha256: "23c18fbb64bf4f8ac85c9afd603b20468ffc2dfa8908c3350a58acd28b0629b9"
+            change: "Replaced local file paths with Blender-relative paths"
+        animation:
+          frame_start: 0
+          frame_end: 354
+          fps: 24
+
+  - id: "banana_peel_final"
+    version: "polished-20261009"
+    source: "render-only derivative of the accepted banana physical reference"
+    derived_from: "blender_manipulation_demos/peel_banana"
+    source_scene_sha256: "87bf15ce524246f21be0f34c7e86a58f6a8ae1fa711a32130e8dc7ddf4e23077"
+    terms: "Company-owned commissioned artwork, released under Apache-2.0"
+    redistribution: "allowed"
+    availability: "historical_source"
+    source_revision: "5ec0a43a164f12477070c4b85b4f3ade59c90e07"
+    runtime_replacement: "runtime/banana"
+    expected_root: "simulation/reference_results/banana"
+    files:
+      - name: "banana_peel_final.blend"
+        bytes: 18048802
+        sha256: "5fa27813b6021da49762f878963764189de96757664e90e847acbd4924edc45e"
+      - name: "banana_peel_motion.abc"
+        bytes: 13497456
+        sha256: "4118563c148331ff9ad30a3671fd9ad2ef282856ddfe287403e099e5314e8fbe"
+    textures: "seven images packed into banana_peel_final.blend"
+    blender_version: "5.0.1"
+    animation:
+      frame_start: 180
+      frame_end: 402
+      fps: 24
+      video_frame_origin: 180
+    rendering:
+      engine: "BLENDER_EEVEE"
+      resolution: [1280, 720]
+      samples: 128
+      shadow_rays: 4
+      shadow_steps: 16
+      view_transform: "AgX"
+      look: "AgX - Medium High Contrast"
+      exposure: -3
+    solve_inputs: "banana_reference_v1 is supplied separately; not included or uploaded in this release"
+
+  # Historical authored shot. The default Newton demo generates its geometry.
+  - id: "trash_bag_shot"
+    version: "p2.4-motion-p3r3-x3-look-20261019"
+    source: "LitchiHarness trash-bag shot (route B motion, cache A6); assembled Blender scene and its linked set"
+    terms: "no redistribution terms stated; local project use only"
+    redistribution: "restricted"
+    availability: "external_local_only"
+    expected_root: "runtime/local/trash_bag"
+    historical_path: "raw/trash_bag"
+    layout: "the source output tree: trash_bag/look, trash_bag/motion/cache/A6, shared/set_lab and shared/robot_materials/textures (the shot links them by relative path)"
+    files:
+      - name: "trash_bag/look/shots/shot_trash_bag_20261019-200458.blend"
+        bytes: 16500513
+        sha256: "416fc436e653d844a933f16e652c532bd846f5c636f44e8ff25d0639d7c455f6"
+      - name: "shared/set_lab/set_lab.blend"
+        bytes: 68358008
+        sha256: "a8754720921f466bc7a91342f81959f607e1f43a2869c42ea3cd30fefc79e57e"
+      - name: "trash_bag/motion/cache/A6/bag.pc2"
+        bytes: 54999680
+        sha256: "cb73ce46406db68cae6ae234cafe14087554188f956ea5249e7e493036bef229"
+      - name: "trash_bag/motion/cache/A6/string_L.pc2"
+        bytes: 2084000
+        sha256: "0caf1e5e3f50e57358b55642bdd94bdec6c7b4057266fb63400eafd83894bd85"
+      - name: "trash_bag/motion/cache/A6/string_R.pc2"
+        bytes: 2084000
+        sha256: "bdab692672fbbedc645031fe3d69c3fc6d484200519a51ffb6a06c4f64e1f593"
+    tracked_inputs:
+      - path: "data/runtime/trash_bag/kin_p24.json"
+        sha256: "83f5b9c4704ecd6e8a2ec5317cef5c6ac0bff469bd805c87caf73ac16b0cce65"
+        source_sha256: "e173ea3e3380f38ce2d0a8879e06872e0f9c3cbc1818e6f2c60e157b866b6c12"
+        change: "args.out reduced to the file name"
+    derived:
+      - path: "simulation/reference_results/trash_bag/shot_geometry.npz"
+        tool: "demos/laboratory/trash_bag/tools/blend_export_geometry.py"
+      - path: "simulation/reference_results/trash_bag/material_albedo.json"
+        tool: "demos/laboratory/trash_bag/tools/blend_material_albedo.py"
+    animation:
+      frame_start: 1
+      frame_end: 216
+      fps: 24
+
+scenes: []

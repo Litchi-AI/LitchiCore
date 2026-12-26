@@ -1,0 +1,168 @@
+# Shovel snow: the dual FR3 + Sharpa Wave robot slides an 18-inch poly combo shovel under one bite of
+# cold wind-packed snow on a paved walk, lifts it, swings aside and flings it off onto the snow beside the
+# lane (demos/household/shovel_snow). The snow is Newton implicit MPM with Newton's snow rheology
+# (Drucker-Prager yield with cohesion and compaction hardening) plus irreversible sinter-bond damage; the
+# paving is the MPM ground plane; the shovel is a kinematic MPM boundary placed from the right hand's
+# forward kinematics. World: z up, paving at z = 0; carrier yaw is -45 degrees.
+
+sim:
+  dt: 0.0166667          # public step (1/60 s); the render samples every second step
+  substeps: 20           # 1/1200 s MPM substeps: stiff hard snow and the fast fling's rotating thin-wall contact
+  duration: 10.4
+  warmup_seconds: 0.5    # the snow settles under gravity with the shovel resting at the edge
+
+snow:
+  # The driveway's snow cover starts at the cleared edge x = 0 (a vertical face left by earlier passes).
+  # The MPM patch is the part within x_range x y_range (the shovel's start frame: origin at the lip, x along
+  # motion.yaw_deg); it holds the push lane and the dump spot. Beyond it the same cover (snowpack.py) is
+  # static, render-only snow. Units: m, kg/m3, Pa.
+  x_range: [0.004, 0.62]
+  y_range: [-0.88, 0.30]
+  cleared_right: -0.24      # the strip right of the lane was shovelled on an earlier pass (bare paving)
+  pile:                     # windrow of those earlier shovelfuls on the cleared strip, the throw target
+    x: [0.02, 0.62]
+    y: -0.66
+    height: 0.10
+    half_width: 0.09
+  depth: 0.065              # wind-packed cover; one 18-inch bite of ~1.5-2 kg
+  surface_noise: 0.006      # drift undulation: thickness varies about +-1 cm
+  jitter: 0.3               # particle jitter, fraction of the particle spacing
+  density: 375.0            # cold, dry, wind-packed / ploughed-edge snow (350-400)
+  young_modulus: 5.0e7      # E = 0.1873 exp(0.0149 rho) MPa at 375 kg/m3 (Scapozza 2004); Sigrist 2006 20-70 MPa
+  poisson_ratio: 0.2        # Stomakhin et al. 2013
+  friction: 0.70            # internal friction of dry snow, tan(35 deg) (30-40 deg; Mellor 1975)
+  # Strength at the start = parameter x hardening(Jp0) = x 0.256:
+  #   tensile 9.41 kPa = 79.7 (375/917)^2.39 kPa (Jamieson & Johnston 1990);
+  #   shear (cohesion) 5.38 kPa, tensile/shear 1.75;
+  #   compressive cap 26.9 kPa (~3x tensile, Mellor 1975 review).
+  yield_pressure: 1.05e5
+  tensile_yield_ratio: 0.35
+  yield_stress: 2.10e4
+  fracture_strain: 0.003    # brittle: sinter necks break at ~0.1-0.5 % strain above ~1e-4 1/s (Narita 1980;
+                            # Schweizer 1999); broken snow keeps friction only (SinterBondDamage)
+  strength_cov: 0.2         # spatial scatter of strength (Jamieson & Johnston: CoV 15-20 %), log-normal field
+  density_cov: 0.15         # density scatter on the same field (layered / wind-packed snow, ~+-15 %)
+  strength_length: 0.03     # their correlation length (m)
+  basal_layer: 0.010        # bottom 1 cm: cohesionless faceted grains (temperature-gradient metamorphism over
+                            # the paving in a thin cover; Sturm & Benson 1997)
+  ground_adhesion: 1200.0   # those grains frozen to the paving (Pa, ~ the snow's tensile strength), so the
+                            # narrow patch cannot slide on the paving as one plate under the push
+  shovel_adhesion: 0.0      # polyethylene blade: friction only
+  hardening: 10.0           # Stomakhin xi = 10
+  dilatancy: 1.0            # Newton snow example
+  viscosity: 0.0
+  damping: 0.0
+  initial_jp: 0.975         # initial plastic compaction (Newton snow example); hardening(Jp0) = sinh(10*0.0253) = 0.256
+
+solver:
+  projection_iterations: 3   # converge Newton's own contact projection at blade/rib corners
+  voxel_size: 0.010
+  particles_per_cell: 2.0     # per axis: 8 particles per cell
+  max_iterations: 60
+  tolerance: 1.0e-5
+  gravity: [0.0, 0.0, -9.81]
+  ground_friction: 0.5        # snow on concrete pavers
+  shovel_friction: 0.15       # polyethylene on cold dry snow, kinetic 0.05-0.2 (Colbeck 1992)
+  grid_padding: 96           # leave room for flying snow past the windrow
+  max_active_cell_count: 262144
+
+shovel:
+  blade_width: 0.46
+  blade_length: 0.34
+  back_height: 0.11
+  rim_height: 0.045
+  thickness: 0.005
+  shaft_angle_deg: 35.0
+  shaft_radius: 0.015
+  shaft_length: 0.80
+  dgrip_length: 0.13
+  dgrip_width: 0.125
+  dgrip_radius: 0.014
+  lower_grip_s: 0.42
+
+grip:
+  # Calibrated power grasp (tools/design_grip.py): 10 visual surfaces within 2.5 mm of the 30 mm bar, max overlap 0.9 mm.
+  axis_in_tcp: [0.082, 0.0, 0.058]
+  joints: {MCP_FE: 1.0, PIP: 1.5, DIP: 0.8, thumb_CMC_FE: 1.45, thumb_CMC_AA: -0.25, thumb_MCP_FE: 0.3, thumb_IP: 0.3}
+  right: {roll_deg: 315.0, flip: true}  # on the shaft (tools/design_motion.py)
+  left: {roll_deg: -20.0, flip: true}   # wrap the D-grip from the side of the rotated carrier (wrist range for the fling)
+
+motion:
+  lip_start: [1.10, -0.60]  # blade lip on the paving at the snow's near face (tools/design_motion.py)
+  blade_gap: 0.002
+  yaw_deg: -50.0           # driveway push heading in world coordinates
+  ik_rate: 30.0
+  beats:                   # offsets of the shovel from the start pose (m, deg); smootherstep between beats
+    - {t: 0.0}
+    - {t: 1.0}
+    - {t: 3.0, dx: 0.20}                                                    # slide the lip under one bite (<= flat blade)
+    - {t: 4.0, dx: 0.21, dy: 0.02, dz: 0.22, yaw_deg: 4.5, pitch_deg: -6.7, roll_deg: -8.7}  # lift and break the bite free
+    - {t: 5.8, dx: 0.125, dy: -0.295, dz: 0.242, yaw_deg: -10.0, pitch_deg: -7, roll_deg: -6.0}  # swing toward the windrow
+    - {t: 6.5, dx: 0.025, dy: -0.68, dz: 0.12, yaw_deg: -32, pitch_deg: 7, roll_deg: -11}  # lower the lip and tip the blade
+    - {t: 7.2, dx: 0.025, dy: -0.68, dz: 0.12, yaw_deg: -32, pitch_deg: 7, roll_deg: -11}  # hold while the load slides off
+    - {t: 8.2, dx: 0.12, dy: -0.20, dz: 0.20, yaw_deg: -8.0}
+    - {t: 9.4, dx: 0.05, dz: 0.04}
+    - {t: 10.4, dx: 0.05, dz: 0.04}
+
+verify:                    # throw checks (scene.verify), times in s from the start of the motion
+  carry_t: 5.8             # snow on the blade before the fling
+  after_t: 7.8             # snow still on the blade after the fling
+  band_half_width: 0.23    # cleared lane = blade width; landing distance is measured from its edge
+
+robot:
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link:
+      pos: [0.40, 0.25, 0.18]    # shifted stance; carrier 18 cm above paving
+      quat_xyzw: [0.0, 0.0, -0.3826834323650898, 0.9238795325112867]  # clockwise 45 degrees
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+
+# Render-only front yard (data/runtime/shovel_snow/set/build_set.py), laid out in the shovel's start frame.
+set:
+  paving: {tile: 1.5, tint: 0.85, film: 0.62}    # film: snow the shovel left on the stones
+  hdri: clear_morning.hdr   # written by build_set.py from the sun direction below
+  sky_intensity: 320.0
+  sky_color: [1.0, 1.0, 1.0]
+  sky_rotate_deg: 0.0
+  sun_intensity: 1600.0
+  sun_angle_deg: 0.9        # the sun through a little haze
+  sun_color: [1.0, 0.77, 0.52]
+  sun_azimuth_deg: 230.0    # from the push direction, counter-clockwise: behind the robot, off its right shoulder
+  sun_elevation_deg: 22.0
+  window_glow: 160.0
+  lamp_glow: 700.0
+  status_glow: 300.0
+
+render:
+  fps: 30
+  every: 2
+  camera: {position: [2.616, -1.939, 1.0]}     # opening view of the Rerun viewer
+  shots:                    # cameras in the shovel's start frame (u, v, z)
+    - {name: wide, frames: [0, 95], position: [2.9, -1.9, 1.15], target: [-0.25, -0.05, 0.55], focus: [0.0, -0.1, 0.2],
+       focal_mm: 35.0, f_stop: 4.0}
+    - {name: close, frames: [96, 312], position: [1.25, -2.0, 0.84], target: [0.07, -0.17, 0.30], focus: [0.05, -0.15, 0.2],
+       focal_mm: 50.0, f_stop: 4.0}
+  shutter: {open: 0.5, moments: 4}    # fraction of a frame the shutter is open; moments of it that are recorded and averaged
+  grade: {gain: 1.04, contrast: 0.45, vignette: 0.14, grain: 0.010}
+  ovrtx:
+    environment: {layer: data/runtime/shovel_snow/set/shovel_snow.usdc, studio_lights: false}
+  look:
+    snow_surface: {voxel: 0.0025, h_factor: 2.6, iso: 0.15}
+    materials:              # data/runtime/shovel_snow/set/looks.mdl; presentation only. The yard's snow is the same material.
+      snow: {mdl: Snow, params: {tint: [0.94, 0.945, 0.95], grain: 0.8, glint: 0.6, shade: 0.12}}
+      blade: {mdl: Blade, params: {tint: [0.62, 0.13, 0.04], frost: 0.45}}
+      wear_strip: {mdl: Shell, params: {tint: [0.62, 0.62, 0.62], metalness: 1.0, roughness: 0.36, wear: 1.0, grime: 0.3}}
+      shaft: {mdl: Handle, params: {tint: [0.50, 0.31, 0.15]}}
+      collar: {mdl: Shell, params: {tint: [0.02, 0.02, 0.021], roughness: 0.45, wear: 0.6, grime: 0.3, scuff: [0.2, 0.2, 0.2]}}
+      grip: {mdl: Shell, params: {tint: [0.62, 0.085, 0.025], roughness: 0.42, wear: 0.6, grime: 0.2, scuff: [0.8, 0.5, 0.4]}}
+      arm: {mdl: Shell, params: {vertex_color: true, tint: [0.84, 0.83, 0.81], roughness: 0.38, wear: 0.35, grime: 0.2}}
+      hand: {mdl: Shell, params: {vertex_color: true, tint: [0.80, 0.77, 0.70], roughness: 0.34, wear: 0.4, grime: 0.2}}
+      fingertip: {mdl: Shell, params: {tint: [0.05, 0.05, 0.053], roughness: 0.75, wear: 0.2, grime: 0.3, scuff: [0.15, 0.15, 0.15]}}

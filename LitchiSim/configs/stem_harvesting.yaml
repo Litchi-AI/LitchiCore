@@ -1,0 +1,12 @@
+# Provisional harvesting beam material, NOT measured tomato tissue.
+# Ten times the isolated probe modulus to stay closer to small deformation
+# under harvesting loads. TargetPedicel fits length to the actual target span.
+length_m: 0.030
+radius_m: 0.0015
+young_modulus_pa: 1000000000.0
+poisson_ratio: 0.35
+density_kg_m3: 1000.0
+bend_relaxation_s: 0.005
+segments: 8
+iterations: 384
+dt: 0.002

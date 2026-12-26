@@ -1,0 +1,67 @@
+# A torque-driven Panda and Wuji2 manipulate the free source. One-way rigid-to-MPM transfer.
+sim: {dt: 0.016666666666666666, substeps: 10, duration: 15.6}
+mjcf: {enabled: false, path: null}
+robot: {enabled: false}
+motion:
+  cradle:
+    grip_height: 0.067
+    shaft_height: 0.224
+    strokes:
+    - [2.1, 1.65, 0.54, 1.25, 74]
+    - [7.28, 1.9, 0.55, 1.4, 87.0]
+  hand:
+    grasp: body
+    base: [0.38, 0.365, 0.0]
+    yaw: -112
+    adapter: 90
+    center: [0, 0.0, 0.078]
+    opening: 0.086
+    closing: 0.049
+    power: 0.82
+    azimuth: 0
+    roll: 2
+    approach: 0.095
+    raise: 0.032
+    transfer: [0.0, -0.122]
+    shift: [-0.191, 0]
+    speed: 4.8
+    extra: 0.039
+  offset_zup: [0.25, -0.1, 0.0]
+cups:
+  visual:
+    asset: data/runtime/newton_mpm_pour/pint_glass.glb
+    color: [0.72, 0.9, 0.96, 0.3]
+  collision: {height: 0.14, radius_top: 0.03981, radius_bottom: 0.02654, inner_radius_top: 0.0377, inner_radius_bottom: 0.02338,
+    bottom_thickness: 0.01665, particle_clearance: 0.00075, corner_radius: 0.002, sdf_backing_thickness: 0.00275,
+    sections: 64}
+  source:
+    dynamic: false
+    mu: 0.35
+    motion_drive: {enabled: false}
+  dest:
+    pos_zup: [0.356, -0.214, 0.0]
+    mu: 0.35
+  second: [0.165, -0.214, 0]
+particles:
+  local_z_lo: 0.021
+  local_z_hi: 0.084
+  grid_spacing: 0.0015
+  margin: 0.00075
+  density: 1000.0
+  radius: 0.00075
+  display_radius: 0.000675
+  color: [0.04, 0.34, 0.95, 1.0]
+  seed: 42
+fluid: {voxel_size: 0.0035, grid_type: sparse, transfer_scheme: apic, integration_scheme: gimp, velocity_basis: Q1,
+  strain_basis: P1d, critical_fraction: 0.35, viscosity: 0.001, young_modulus: 1.0e15, poisson_ratio: 0.3, tensile_yield_ratio: 0.0,
+  yield_stress: 0.0, mpm_friction: 0.0, collider_friction: 0.0, collider_velocity_mode: auto, project_outside: true,
+  max_iterations: 110, tolerance: 1.0e-06, ground_mu: 0.005, ground_enabled: true}
+verification: {min_destination_fraction: 0.35}
+render: {fps: 60, every: 1}
+scene:
+  table:
+    enabled: true
+    center: [0.0025, 0.031, -0.05]
+    size: [1.0, 1.15, 0.1]
+    mu: 0.8
+    color: [0.18, 0.2, 0.23]

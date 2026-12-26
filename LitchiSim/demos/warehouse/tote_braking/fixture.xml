@@ -1,0 +1,62 @@
+<mujoco model="Tote braking">
+  <compiler angle="degree" fusestatic="false"/>
+  <option gravity="0 0 -9.81" integrator="implicitfast"/>
+  <default>
+    <geom type="box" contype="0" conaffinity="0" mass="0"/>
+    <default class="frame"><geom rgba=".105 .19 .22 1"/></default>
+    <default class="metal"><geom rgba=".60 .68 .70 1"/></default>
+    <default class="rubber"><geom rgba=".043 .058 .061 1"/></default>
+    <default class="tote"><geom rgba=".045 .36 .39 1"/></default>
+    <default class="lip"><geom rgba=".075 .49 .49 1"/></default>
+    <default class="magnet"><geom rgba=".66 .18 .065 1"/></default>
+  </default>
+  <worldbody>
+    <geom name="floor" pos="0 0 -.022" size="2.6 1.6 .022" rgba=".347 .396 .402 1"/>
+    <geom name="leg_0_near" class="frame" pos="-0.58 -0.121 0.1093" size=".018 .015 0.1093"/>
+    <geom name="leg_0_far" class="frame" pos="-0.58 0.121 0.1093" size=".018 .015 0.1093"/>
+    <geom name="leg_1_near" class="frame" pos="-0.13 -0.121 0.0857" size=".018 .015 0.0857"/>
+    <geom name="leg_1_far" class="frame" pos="-0.13 0.121 0.0857" size=".018 .015 0.0857"/>
+    <geom name="leg_2_near" class="frame" pos="0.31 -0.121 0.0626" size=".018 .015 0.0626"/>
+    <geom name="leg_2_far" class="frame" pos="0.31 0.121 0.0626" size=".018 .015 0.0626"/>
+    <geom name="leg_3_near" class="frame" pos="0.71 -0.121 0.0416" size=".018 .015 0.0416"/>
+    <geom name="leg_3_far" class="frame" pos="0.71 0.121 0.0416" size=".018 .015 0.0416"/>
+    <body name="rack" pos="-.64 0 .245" euler="0 6 0">
+      <geom name="left_rail" class="metal" pos=".61 -.109 .018" size=".79 .014 .015"/>
+      <geom name="right_rail" class="metal" pos=".61 .109 .018" size=".79 .014 .015"/>
+      <geom name="near_stringer" class="frame" pos=".61 -.108 -.006" size=".79 .019 .010"/>
+      <geom name="far_stringer" class="frame" pos=".61 .108 -.006" size=".79 .019 .010"/>
+      <geom name="brake_base" class="frame" pos=".86 0 -.012" size=".46 .106 .010"/>
+      <geom name="front_pole" class="magnet" pos=".86 -.023 .024" size=".45 .014 .020"/>
+      <geom name="rear_pole" class="magnet" pos=".86 .023 .024" size=".45 .014 .020"/>
+      <geom name="front_pole_shoe" class="metal" pos=".86 -.010 .023" size=".45 .002 .014"/>
+      <geom name="rear_pole_shoe" class="metal" pos=".86 .010 .023" size=".45 .002 .014"/>
+      <geom name="end_plate" class="magnet" pos="1.392 0 .057" size=".012 .137 .060"/>
+      <geom name="stop" class="rubber" pos="1.368 0 .087" size=".012 .099 .021" contype="1" conaffinity="1"/>
+      <body name="carriage">
+        <joint name="travel" type="slide" axis="1 0 0" damping=".12"/>
+        <geom name="tote_base" class="tote" pos="0 0 .095" size=".15 .134 .012" mass="2.4"/>
+        <geom name="nose" class="rubber" pos=".155 0 .085" size=".005 .09 .017" contype="1" conaffinity="1"/>
+        <geom name="conductor" pos="0 0 .045" size=".085 .003 .031" rgba=".73 .32 .14 1"/>
+        <geom name="near_wall" class="tote" pos="0 -.124 .148" size=".15 .009 .044"/>
+        <geom name="far_wall" class="tote" pos="0 .124 .148" size=".15 .009 .044"/>
+        <geom name="back_wall" class="tote" pos="-.143 0 .148" size=".007 .12 .044"/>
+        <geom name="front_wall" class="tote" pos=".143 0 .148" size=".007 .12 .044"/>
+        <geom name="near_rim" class="lip" pos="0 -.126 .192" size=".153 .011 .005"/>
+        <geom name="far_rim" class="lip" pos="0 .126 .192" size=".153 .011 .005"/>
+        <geom name="back_rim" class="lip" pos="-.148 0 .192" size=".005 .126 .005"/>
+        <geom name="front_rim" class="lip" pos=".148 0 .192" size=".005 .126 .005"/>
+        <geom name="near_handhold" class="frame" pos="0 -.134 .168" size=".035 .001 .007"/>
+        <geom name="parcel" pos="-.006 .012 .166" size=".099 .084 .059" rgba=".72 .50 .27 1"/>
+        <geom name="parcel_tape" pos="-.006 .012 .2255" size=".014 .084 .0007" rgba=".86 .70 .44 1"/>
+        <geom name="rear_near_roller" class="rubber" type="cylinder" pos="-0.105 -0.109 .063" euler="90 0 0" size=".03 .013"/>
+        <geom name="rear_near_hub" class="metal" type="cylinder" pos="-0.105 -0.123 .063" euler="90 0 0" size=".013 .002"/>
+        <geom name="rear_far_roller" class="rubber" type="cylinder" pos="-0.105 0.109 .063" euler="90 0 0" size=".03 .013"/>
+        <geom name="rear_far_hub" class="metal" type="cylinder" pos="-0.105 0.123 .063" euler="90 0 0" size=".013 .002"/>
+        <geom name="front_near_roller" class="rubber" type="cylinder" pos="0.105 -0.109 .063" euler="90 0 0" size=".03 .013"/>
+        <geom name="front_near_hub" class="metal" type="cylinder" pos="0.105 -0.123 .063" euler="90 0 0" size=".013 .002"/>
+        <geom name="front_far_roller" class="rubber" type="cylinder" pos="0.105 0.109 .063" euler="90 0 0" size=".03 .013"/>
+        <geom name="front_far_hub" class="metal" type="cylinder" pos="0.105 0.123 .063" euler="90 0 0" size=".013 .002"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,49 @@
+{
+  "schema_version": "c391_optical_isp_v1",
+  "sources": {
+    "real_a198_npz": "pi05_eval_pack_v2.npz",
+    "geom_masks_npz": "a198_pi05_geom_masks.npz",
+    "raw_workcell_zip": "media_1796911677715_5f6054de.zip"
+  },
+  "isp_params": {
+    "cam0": {
+      "role": "main_head",
+      "psf_sigma_px": 0.0,
+      "unsharp_amount": 0.0,
+      "noise_read_lin": 0.00095,
+      "noise_shot_lin": 1.194e-05,
+      "noise_chroma_scale": 0.617,
+      "noise_srgb_cap": 2.6,
+      "vignette_v2": 0.03,
+      "tone_black_floor": 11.2,
+      "tone_shoulder_start": 230.8,
+      "tone_shoulder_max": 250.8
+    },
+    "cam1": {
+      "role": "right_wrist",
+      "psf_sigma_px": 0.38,
+      "unsharp_amount": 0.0,
+      "noise_read_lin": 0.00095,
+      "noise_shot_lin": 1.849e-05,
+      "noise_chroma_scale": 0.625,
+      "noise_srgb_cap": 2.6,
+      "vignette_v2": 0.1,
+      "tone_black_floor": 8.1,
+      "tone_shoulder_start": 225.0,
+      "tone_shoulder_max": 245.0
+    },
+    "cam2": {
+      "role": "left_wrist",
+      "psf_sigma_px": 0.557,
+      "unsharp_amount": 0.0,
+      "noise_read_lin": 0.00179,
+      "noise_shot_lin": 5.589e-06,
+      "noise_chroma_scale": 0.682,
+      "noise_srgb_cap": 2.6,
+      "vignette_v2": 0.06,
+      "tone_black_floor": 9.4,
+      "tone_shoulder_start": 215.0,
+      "tone_shoulder_max": 236.0
+    }
+  }
+}

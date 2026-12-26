@@ -1,0 +1,16 @@
+sim:
+  dt: 0.002
+  duration: 5.8
+pump:
+  stroke_m: 0.018
+  receiver_offset_m: 0.0
+render:
+  every: 20
+  fps: 25
+  view_up: z
+  ovrtx:
+    default: true
+  camera:
+    position: [.10,-.49,.245]
+    look_target: [-.007,.012,.123]
+    vertical_fov_deg: 34

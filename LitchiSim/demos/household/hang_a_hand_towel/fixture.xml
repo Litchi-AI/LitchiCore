@@ -1,0 +1,25 @@
+<mujoco model="Hang a hand towel">
+  <compiler angle="radian" fusestatic="false"/>
+  <option integrator="discrete" solver="Newton" cone="elliptic" iterations="85" tolerance="3e-7"/>
+  <default>
+    <geom type="box" friction=".70 .002 .0001" solref=".005 1" solimp=".96 .995 .0003"/>
+    <default class="finish"><geom contype="0" conaffinity="0" mass="0"/></default>
+  </default>
+  <worldbody>
+    <geom name="floor" pos="0 0 -.020" size="2.2 1.65 .020" rgba=".71 .68 .60 1"/>
+    <geom name="tile_wall" pos="0 .170 .54" size="2.0 .012 .85" rgba=".82 .83 .75 1"/>
+    <geom name="skirting" class="finish" pos="0 .151 .026" size="2.0 .004 .026" rgba=".68 .69 .64 1"/>
+    <body name="fitting" pos="0 0 .37">
+      <geom name="rail" type="capsule" fromto="-.192 0 0 .192 0 0" size=".012" rgba=".58 .63 .61 1" friction=".83 .002 .0001"/>
+      <geom name="left_standoff" type="capsule" fromto="-.192 0 0 -.192 .157 0" size=".010" rgba=".55 .60 .59 1"/>
+      <geom name="right_standoff" type="capsule" fromto=".192 0 0 .192 .157 0" size=".010" rgba=".55 .60 .59 1"/>
+      <geom name="screw_plate_l" class="finish" type="cylinder" size=".023 .004" pos="-.192 .152 0" euler="1.570796 0 0" rgba=".63 .65 .61 1"/>
+      <geom name="screw_plate_r" class="finish" type="cylinder" size=".023 .004" pos=".192 .152 0" euler="1.570796 0 0" rgba=".63 .65 .61 1"/>
+    </body>
+    <flexcomp name="terry" type="grid" dim="2" count="11 25 1" spacing=".024 .018 1" mass=".052"
+              pos="0 -.135 .324" euler="1.5707963268 0 0" radius=".0021" rgba=".30 .57 .55 1">
+      <elasticity young="210000" poisson=".24" thickness=".0012" damping=".011" elastic2d="both"/>
+      <contact selfcollide="auto" friction=".88 .001 .0001" solref=".005 1" solimp=".96 .995 .0003"/>
+    </flexcomp>
+  </worldbody>
+</mujoco>

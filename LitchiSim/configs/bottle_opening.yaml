@@ -1,0 +1,61 @@
+# Illustrative twist-off closure, not a calibrated commercial bottle.
+sim:
+  dt: 0.004
+  substeps: 16
+  duration: 27.0
+assets:
+  robot: data/runtime/robots/franka_panda/panda.urdf
+  bottle: data/runtime/bottle_opening/innerscene/bottle-opening.glb
+robot:
+  enabled: true
+  base_position: [0, 0, 0.035]
+  rest_q: [0, -0.5, 0, -2.1, 0, 1.6, 0.7]
+  finger_force_limit_N: 35.0
+  contact_friction: 1.1
+  rotation_torque_limit_Nm: 5.0
+bottle:
+  position_xy_m: [0.48, 0.0]
+  cap_center_z_m: 0.2326
+  cap_radius_m: 0.01545
+  cap_height_m: 0.0148
+  cap_wall_m: 0.0008
+  cap_lid_m: 0.001
+  neck_radius_m: 0.0138
+  neck_bottom_z_m: 0.219
+  neck_top_z_m: 0.237
+  cap_mass_kg: 0.020
+bridges:
+  count: 12
+  radius_m: 0.0146
+  rest_length_m: 0.0012
+  stiffness_N_m: 2500.0
+  peak_force_N: 2.5
+  fracture_energy_J: 0.003
+seal:
+  compression_m: 0.00025
+  stiffness_N_m: 80000.0
+  friction_coefficient: 0.6
+  effective_radius_m: 0.013
+task:
+  thread_pitch_m: 0.004
+  engaged_turns: 1.2
+  running_friction_Nm: 0.04
+  strokes: 5
+  stroke_duration_s: 4.8
+  stroke_angle_deg: 120
+  grip_enabled: true
+  turn_enabled: true
+  final_lift_m: 0.065
+render:
+  every: 10
+  fps: 25
+  ovrtx:
+    default: true
+  camera:
+    position: [1.10, -1.05, 0.72]
+    look_target: [0.30, 0, 0.29]
+    vertical_fov_deg: 39
+  closeup:
+    position: [0.68, -0.43, 0.28]
+    look_target: [0.48, 0, 0.19]
+    vertical_fov_deg: 34

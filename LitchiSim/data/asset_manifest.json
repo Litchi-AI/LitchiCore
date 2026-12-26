@@ -1,0 +1,3793 @@
+{
+  "schema": "litchisim.assets/v1",
+  "files": {
+    "data/runtime/glue_two_boards/bottle_label.png": {
+      "sha256": "014200fff6d645e08308af3a0bc9b32ee005a3f3153ccf23f0f02667254afa09",
+      "bytes": 288415,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/textures/coated_pine/planed_pine_diff_2k.jpg": {
+      "sha256": "b48e53b91eea4bf4a106ff8db8d62f3bdb2e25a4a6c4355736d99ad6ad7bab90",
+      "bytes": 1121298,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/workshop.usda": {
+      "sha256": "2329b6d7a6773445570a2474c953b11101216d3e00674e70e5c4f19d7a2d405b",
+      "bytes": 103901,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/hdri/carpentry_shop_01_2k.hdr": {
+      "sha256": "8fc6951c325b01b09b0ee368982b4e6e2d4b463d296f486e0ffa8945019db176",
+      "bytes": 6735426,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/textures/coated_pine/coated_pine_diff_2k.jpg": {
+      "sha256": "377fa07523a1d2a52fb4a3b099eba0e81a6167038210cdd9791c07a0f1d39497",
+      "bytes": 2993766,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/textures/coated_pine/coated_pine_nor_gl_2k.jpg": {
+      "sha256": "ff84c4c858c54074eba887aaf2213a1f57c0e34ec3548693792dbd0b7a3f3f6b",
+      "bytes": 2446492,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/textures/plywood/plywood_diff_2k.jpg": {
+      "sha256": "050a15a796413b91c9cd5ca026dd3c4df83746bb1103ae14ae91503577dead8c",
+      "bytes": 4009658,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/textures/plywood/plywood_rough_2k.jpg": {
+      "sha256": "bfd6947bca45a306f8c29add227c5eb9c7903d0cf1e72ce114483eb75305aa74",
+      "bytes": 3316046,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/glue_two_boards/textures/plywood/plywood_nor_gl_2k.jpg": {
+      "sha256": "2391dbe49aaecd6584d12731d4470bf91ba33b5c7f05c78ec5900fcae28f0310",
+      "bytes": 2836023,
+      "group": "data/runtime/glue_two_boards",
+      "role": "runtime"
+    },
+    "data/runtime/banana/physics.npz": {
+      "sha256": "f8341e2930f916dcbe3ab67aa5257abce259846067ba793ca6430692c0460fd1",
+      "bytes": 13111,
+      "group": "data/runtime/banana",
+      "role": "runtime"
+    },
+    "data/runtime/banana/scene.npz": {
+      "sha256": "12f2bc12be860d455f336854700988c70f4f1af57cb2ce83c2a94ef74eae2bf0",
+      "bytes": 7412408,
+      "group": "data/runtime/banana",
+      "role": "runtime"
+    },
+    "data/runtime/banana/source/peel_banana.blend": {
+      "sha256": "cd7776a41a892f0a02897929c45c4084ac9be3748114d22f28c7a9396ac77d69",
+      "bytes": 15228051,
+      "group": "data/runtime/banana",
+      "role": "source"
+    },
+    "data/runtime/banana/textures/6693ab9067ca5d58.png": {
+      "sha256": "c2935a0708b9f25cfe22d4597e3632bf7d1fb4f896328c28a82cbcddfc8cbc0b",
+      "bytes": 1469587,
+      "group": "data/runtime/banana",
+      "role": "runtime"
+    },
+    "data/runtime/bottle_opening/innerscene/bottle-opening.glb": {
+      "sha256": "99fb4f298811913091db98695caf9326ae1887a475f54ec2bf6726ba35fa2552",
+      "bytes": 548600,
+      "group": "data/runtime/bottle_opening/innerscene",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/robot_actuators.xml": {
+      "sha256": "ab8c1b121ecf0c04f1a78be4f9aebf1dbe659dbe2586da64a305480111da54a0",
+      "bytes": 520,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/metadata.json": {
+      "sha256": "3d1cf5f3f6512f8eff84a0e519cbfcf8c927de5d29a5b14719cebfcd4d781e41",
+      "bytes": 8799,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/stem_visual.npz": {
+      "sha256": "e73017b6b88b88988f2c7f191a8b4ebe1e39bc08056248da2d85363d77cc706c",
+      "bytes": 2919305,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/support_tomato_visual.npz": {
+      "sha256": "ccf3506aeec32c5ff23d7043e795e150f03cb3963f5589ecdc6189b3ddc7f82c",
+      "bytes": 44223,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/target_tomato_visual.npz": {
+      "sha256": "d25a4f53391bcf2cf146da0336c5fc3ddde06aa92adf212a06e72c1c5a89810a",
+      "bytes": 44168,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_00_visual.npz": {
+      "sha256": "0035117a5396c5e1f882eee358caba30aec23b2f53c7ae0f4d4d022b947a6ce8",
+      "bytes": 47719,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_01_visual.npz": {
+      "sha256": "9f8c70a4c29a0036f599bd002921a95d555216d10d18ebec155b6ce918b87829",
+      "bytes": 45791,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_02_visual.npz": {
+      "sha256": "139698f4853ab592a37cdad1c1776afcdfb029c2d791746553bf1ff7727572c5",
+      "bytes": 47693,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_03_visual.npz": {
+      "sha256": "9a78560110bc5b833e1233797e4ddcd29e5d7a3d5b2bec06f45d9a61b033e745",
+      "bytes": 46261,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_04_visual.npz": {
+      "sha256": "0de13d9cc3a49c09bd963dc83e85803e550f164882499640450b0467a25741f9",
+      "bytes": 46022,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_05_visual.npz": {
+      "sha256": "21b21b6cfbfde0365c6ae1cd772139b7e0b10f2658732805b295a1ce2f4d5627",
+      "bytes": 45136,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_06_visual.npz": {
+      "sha256": "c6628bb2d17929343d57afc0787d0917f6f0234da8194ea106a6a09d8b76bade",
+      "bytes": 45794,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_07_visual.npz": {
+      "sha256": "ccf3506aeec32c5ff23d7043e795e150f03cb3963f5589ecdc6189b3ddc7f82c",
+      "bytes": 44223,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_08_visual.npz": {
+      "sha256": "672b2d120e842f1a7433de99ac5feb93d67c9d854275c7b600a233370e4952ea",
+      "bytes": 45162,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_09_visual.npz": {
+      "sha256": "acb72c9657e794cca2b2fdb03bce61bce4e7a248c42c7dd967e01e71ed32afbf",
+      "bytes": 44468,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_10_visual.npz": {
+      "sha256": "d25a4f53391bcf2cf146da0336c5fc3ddde06aa92adf212a06e72c1c5a89810a",
+      "bytes": 44168,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_11_visual.npz": {
+      "sha256": "2387963a8ac72690ac3cc8fd66b440dec37c80f47acb3ba2559331821a4efb78",
+      "bytes": 44587,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_basecolor.png": {
+      "sha256": "7d6fb17a9f1f3c4a97922e421d3019eecdced0693e4e132b5a372b8356fceca3",
+      "bytes": 4878988,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_cluster_visual.npz": {
+      "sha256": "fc78e943e9295dea43abb8d0085c608c574adb68a959a656d5b71022ab309747",
+      "bytes": 3370647,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/runtime/tomato_fruit_basecolor.png": {
+      "sha256": "81f9be99e06e51a58844b6f251de783b81bb80f4c31d84420dc659ad774d0ff4",
+      "bytes": 3902420,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "runtime"
+    },
+    "data/runtime/cherry_tomato_pick/source/cherry_tomato_branch_02.fbx": {
+      "sha256": "c3f1fe40789d10c09f8f3bf017193617b54541175b718d8d1cf53c0c2f71c3a9",
+      "bytes": 5644188,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/textures/tomato_Mat_AO.png": {
+      "sha256": "a7565d70acd4ebfa75c0141dfc96304374d29fdeef209c18f417d453f0b955a1",
+      "bytes": 27024,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/textures/tomato_Mat_Normal.png": {
+      "sha256": "1d44baefd10b32f0a56f7a18136df1d26ced65163a3e254f802f12c67830a929",
+      "bytes": 4977561,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/textures/tomato_Mat_baseColor.png": {
+      "sha256": "9cb3da64efbe107855626eaa40fb53662d04f2b067b32026ab5f4948922185c2",
+      "bytes": 13106902,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/textures/tomato_Mat_metallic.png": {
+      "sha256": "f790625c24510389aba626a3b4ea80806ad5012b1f838bfbee3b69dd87e3a70e",
+      "bytes": 16411,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/textures/tomato_Mat_roughness.png": {
+      "sha256": "9c95b35f6c0bcf49441f70100507316050d7c73356300511ea7310b1dad53820",
+      "bytes": 59158,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/cherry_tomato_branch_02.mtl": {
+      "sha256": "75b5e34b0ab4d6e4ea2650c070651500dcc70413ae543318da2971fb142d99df",
+      "bytes": 419,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/stem.obj": {
+      "sha256": "da42850b7a2ca1676e8c8829d4c8a72495be910282977cfd63d693dc555c7779",
+      "bytes": 12460905,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_00.obj": {
+      "sha256": "7da2a854e1e0d5413ed0323afc3da959baef31a6b546eb4a1854eeae89693dee",
+      "bytes": 199866,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_01.obj": {
+      "sha256": "97ce8c7379659345735a600f587fafe1415313fb4d6770d68c8e33b310e30aec",
+      "bytes": 197533,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_02.obj": {
+      "sha256": "2d4afce1c6cd0e950ca223125c9273b7603f682d0ed9d6df04b8144a9d3920dd",
+      "bytes": 200271,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_03.obj": {
+      "sha256": "99aafac8b3bd43f7c072b498aa0f6727cef61d87f604c4f72bf6153966b6027c",
+      "bytes": 198560,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_04.obj": {
+      "sha256": "d167ea266f55e9033e58aa67f644054f0f399e4a9015aa080e34d2c29debaf7f",
+      "bytes": 199914,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_05.obj": {
+      "sha256": "0259c0701cee143dd2c11f89b5d941690cb41b38426489a4c0a353a1026773b8",
+      "bytes": 198551,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_06.obj": {
+      "sha256": "774612584e1506638ca832af93bb442825f10efac9708cd78f10bd4aa76621b9",
+      "bytes": 198520,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_07.obj": {
+      "sha256": "43746bc1e6a25ec57d7b362913b97b8badc396bbe5cda6d78ef8411b4a40cfb0",
+      "bytes": 199668,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_08.obj": {
+      "sha256": "3a2c682e4f715b7cc72a78cdde60cabbab3c7096f041f46c627271e2dcaddc36",
+      "bytes": 198493,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_09.obj": {
+      "sha256": "18ca269816b6ad2a41fb0ce72dc78d4b2e7e65f537255075caa6872396927006",
+      "bytes": 197430,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_10.obj": {
+      "sha256": "2fa9d61e5f263a110c74d36c121d2cb4dc8708e073e181a912134a1a3b848939",
+      "bytes": 199402,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cherry_tomato_pick/source/upstream_split_obj/tomato_11.obj": {
+      "sha256": "5a9bbf4a28640d0dbc1bdb64190de5905d92f78a5d33841574df2a3751b6163a",
+      "bytes": 197212,
+      "group": "data/runtime/cherry_tomato_pick",
+      "role": "source"
+    },
+    "data/runtime/cocktail-shaker-open/textures/CocktailShakerOpenAlbedo.png": {
+      "sha256": "8437fc44cc99c5f542793a8e69056838fe940618d9234e64f3f26173d3917551",
+      "bytes": 626,
+      "group": "data/runtime/cocktail-shaker-open",
+      "role": "runtime"
+    },
+    "data/runtime/cocktail-shaker-open/textures/CocktailShakerOpenMetal.png": {
+      "sha256": "09feb366145b93c0306088030b48e6edf016a68cd70a6c74880dfe3bb2880025",
+      "bytes": 626,
+      "group": "data/runtime/cocktail-shaker-open",
+      "role": "runtime"
+    },
+    "data/runtime/cocktail-shaker-open/textures/CocktailShakerOpenRough.png": {
+      "sha256": "2c4341d986dbf4b5f092138abede0e3df254c557668be737b0bcad88cff563dd",
+      "bytes": 1227530,
+      "group": "data/runtime/cocktail-shaker-open",
+      "role": "runtime"
+    },
+    "data/runtime/cocktail-shaker-open/textures/Cocktail_Shaker_Open_BaseNormal.png": {
+      "sha256": "e5bb936601642a62b3303c30c6602f6a15cd3cbe712937349e56e946911ab56a",
+      "bytes": 183222,
+      "group": "data/runtime/cocktail-shaker-open",
+      "role": "runtime"
+    },
+    "data/runtime/courier_bag/anim.npz": {
+      "sha256": "6d1322640051cb2b1d8fe6c31dc33f75664e0ea9acfe503d363e86e26c94ff72",
+      "bytes": 20945621,
+      "group": "data/runtime/courier_bag",
+      "role": "runtime"
+    },
+    "data/runtime/courier_bag/fonts/DejaVuSansMono.ttf": {
+      "sha256": "c805f9436dbc268644c1d9584f01a601a653e028e08fd74b9b949f6cf8304d88",
+      "bytes": 343140,
+      "group": "data/runtime/courier_bag",
+      "role": "runtime"
+    },
+    "data/runtime/courier_bag/fonts/NotoSansCJK-Regular-subset.otf": {
+      "sha256": "2a163a6b5018cb2b6b202349107f8b699063220012b2a95f2a120978f90f0cf1",
+      "bytes": 65540,
+      "group": "data/runtime/courier_bag",
+      "role": "runtime"
+    },
+    "data/runtime/courier_bag/keyframes.json": {
+      "sha256": "bee727fb023cebddb7614f8e1d4c34406ef47773ea4d4b0755f24623ed8a92df",
+      "bytes": 7966,
+      "group": "data/runtime/courier_bag",
+      "role": "runtime"
+    },
+    "data/runtime/courier_bag/record_q2.npz": {
+      "sha256": "b236e5d24a291bf757a43fb7dec779608830068eca809378194236aa604df603",
+      "bytes": 11830111,
+      "group": "data/runtime/courier_bag",
+      "role": "runtime"
+    },
+    "data/runtime/courier_bag/record_q2.simulation.json": {
+      "sha256": "f2a1f5743cff69c1495fbd4d24a873de62a8be8403a7c8479ba5bf4cf2e83f48",
+      "bytes": 439,
+      "group": "data/runtime/courier_bag",
+      "role": "runtime"
+    },
+    "data/runtime/digital_human/albedo.png": {
+      "sha256": "e9f912d443d897a2f4b8641fef3766b269b6272bd01166cd51fdb937847c7ee4",
+      "bytes": 3018204,
+      "group": "data/runtime/digital_human",
+      "role": "runtime"
+    },
+    "data/runtime/digital_human/character.npz": {
+      "sha256": "02d5860c9b15cbb8c112d7b83a97583da50f9bae4f70dd5ffd0d97ab2d0786c7",
+      "bytes": 881622,
+      "group": "data/runtime/digital_human",
+      "role": "runtime"
+    },
+    "data/runtime/fruit_cut/cutting_board.glb": {
+      "sha256": "e42ae249ae626379b62350faa7e3a683c26fb7882ff454e70d034fe4bdb6e74e",
+      "bytes": 4221664,
+      "group": "data/runtime/fruit_cut",
+      "role": "runtime"
+    },
+    "data/runtime/fruit_cut/knife_medium.glb": {
+      "sha256": "b6cdc7bf6899b22c0862d9e358cdddfd6d0c9bd3257a07bfa57c219505984443",
+      "bytes": 184168,
+      "group": "data/runtime/fruit_cut",
+      "role": "runtime"
+    },
+    "data/runtime/fruit_cut/lemon.glb": {
+      "sha256": "3da9c3ccc10b90d89c390a7573960b97492697452e5bf93258fce9ab5bc5a465",
+      "bytes": 3050840,
+      "group": "data/runtime/fruit_cut",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/grain_textures/soybean_basecolor.png": {
+      "sha256": "ddbce824e26dd0edbaa2ff86c7c3ffd78bdd5122a19719ac03837bb35fb6bb7c",
+      "bytes": 72377,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/grain_textures/soybean_roughness.png": {
+      "sha256": "150328ee8244b43e9606784376bc4e090cef93dd1b3c8ecc275220796fd8bdfa",
+      "bytes": 66777,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/scene.npz": {
+      "sha256": "b14cdc5968b8d2b2682218dcc6da295b00e1758d2c31e362c2795a3d329e735a",
+      "bytes": 291938,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/soybeans.npz": {
+      "sha256": "1dd708043cfc68dee5dbac835a8ff640225fcdd004250e659f4e6e07023606c8",
+      "bytes": 119215,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/textures/5be91247f27986ab.png": {
+      "sha256": "813bd4070bcd425994d4c30b9e17cc8fb7c2646328aa093e3b1af7c55b703d48",
+      "bytes": 50515,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/WPR_CanvasBody_base_color.png": {
+      "sha256": "813bd4070bcd425994d4c30b9e17cc8fb7c2646328aa093e3b1af7c55b703d48",
+      "bytes": 50515,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/WPR_CanvasBody_normal.png": {
+      "sha256": "a9c00577497e878a212540a55543496b10123dc7944fe14ae8951005ceadb6a7",
+      "bytes": 55607,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/WPR_CanvasBody_roughness.png": {
+      "sha256": "a97fb2d9be350dfb57668cf20bf3cf254a24082c52372a6b586a0fefeba2f24c",
+      "bytes": 35368,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/WPR_CanvasFoldedHem_base_color.png": {
+      "sha256": "266819f1891eb1a8871516fd08f5a1926cdc854ebcbfb6571518c0aa5eb40f97",
+      "bytes": 18862,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/WPR_CanvasFoldedHem_normal.png": {
+      "sha256": "12463c7f27847d0a53ae20a302b5214bb0c8c8180b91f67f94f6f1bcdb4d0362",
+      "bytes": 15887,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/WPR_CanvasFoldedHem_roughness.png": {
+      "sha256": "b53860a30b5c785979a640754abadae7348b0ccdea82847b7892d0f35d09b49d",
+      "bytes": 14554,
+      "group": "data/runtime/granular_bag",
+      "role": "source"
+    },
+    "data/runtime/granular_bag/textures/native_ClothBag_0_diffuse.png": {
+      "sha256": "05b350d05ccd0559710cf3e923f7427777ab19229aeec1ee40a072f7167eb09e",
+      "bytes": 2718303,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/textures/native_ClothBag_0_normal.png": {
+      "sha256": "0a6998c4862837fdf1c4e74bef02062d9c3dc7ea547284de9643c0769c535184",
+      "bytes": 2002109,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/textures/native_ClothBag_0_roughness.png": {
+      "sha256": "90b3e88d01b90d403591aa25a170411fae29bf94e2992822dadbe48a3838e12e",
+      "bytes": 1182613,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/textures/native_ClothBag_1_diffuse.png": {
+      "sha256": "4ab62540901e4b424b006e6ce29b731de36d6b892242cbd3fd65329111d783a6",
+      "bytes": 250330,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/textures/native_ClothBag_1_normal.png": {
+      "sha256": "226ddc6368b88ea3e0013e5f344e7eeb4e969852018f17a4a7b25c9aa827e672",
+      "bytes": 236979,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/granular_bag/textures/native_ClothBag_1_roughness.png": {
+      "sha256": "edb4971023cf0151c892f1537549ffada34c8146b09ff6cac7d58ca2fde047a9",
+      "bytes": 144884,
+      "group": "data/runtime/granular_bag",
+      "role": "runtime"
+    },
+    "data/runtime/hammer_nail/hammer_basecolor.png": {
+      "sha256": "d3c42cab4c315ea721c7874f245cfac617f58bed39cc3a87019dbab5355f250e",
+      "bytes": 724619,
+      "group": "data/runtime/hammer_nail",
+      "role": "runtime"
+    },
+    "data/runtime/hammer_nail/hammer_visual.npz": {
+      "sha256": "aa7891b68e34e15c1af9fcd6744649b3cf0fd2f9ab823e53d0ef7f7c2d619de2",
+      "bytes": 410620,
+      "group": "data/runtime/hammer_nail",
+      "role": "runtime"
+    },
+    "data/runtime/hammer_nail/nail_visual.npz": {
+      "sha256": "e2d6de557bb0033463ff5ea307c48d7ed413f274cf4d1d5cd8c1be16c919162a",
+      "bytes": 10659,
+      "group": "data/runtime/hammer_nail",
+      "role": "runtime"
+    },
+    "data/runtime/hammer_nail/source/Hammer.fbx": {
+      "sha256": "ae8b8993e8504e25c65d27300dd3772d657887731c03cc9abb9eee611d40ab0f",
+      "bytes": 174288,
+      "group": "data/runtime/hammer_nail",
+      "role": "source"
+    },
+    "data/runtime/hammer_nail/source/claw-hammer-measured.glb": {
+      "sha256": "e5459cdcaac5a3041d9f18d727a1dfbee72f990f6954fa6adc8a4e4029784134",
+      "bytes": 706388,
+      "group": "data/runtime/hammer_nail",
+      "role": "source"
+    },
+    "data/runtime/hammer_nail/source/nail.fbx": {
+      "sha256": "5a0e7021480a2881d24fb2645bae079972f6d60c658f9e7742a839d7cb6fba91",
+      "bytes": 30892,
+      "group": "data/runtime/hammer_nail",
+      "role": "source"
+    },
+    "data/runtime/lychee/scene.npz": {
+      "sha256": "3e5aecba0f7847e23eae65c7a9bf1e517e15591ca12e4d715126e46026a65894",
+      "bytes": 9875313,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/1a22992ebccdbfc3.png": {
+      "sha256": "f7dc8e156cfc01fc03ef55c734c441b4a4d5b2179c7fa6a445599434448e49ac",
+      "bytes": 30130,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/2c3395a2899bffa6.png": {
+      "sha256": "cc3ce673a85b6b785c8754fb94e35fb78114e0b98f21d8c811fb9e2c22edcdeb",
+      "bytes": 435332,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/3a190aa12e5e9f32.png": {
+      "sha256": "6a51073366fccfdaeee5eca3f993d626caf6f684bd985c7949feeb0e4f21ef3a",
+      "bytes": 933650,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/d2adec7dba831b99.png": {
+      "sha256": "0fd8729a1553c662c3f14d6d0a60dacd34ff83e5ccad1bba86729045698f56b2",
+      "bytes": 603456,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/d4f5ee475912e6e3.png": {
+      "sha256": "8112f6954676e53d7e02085639c6a8106177fcdef59803cdfb989df77a5c9828",
+      "bytes": 18527139,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_001_0_diffuse.png": {
+      "sha256": "fdddaab4af4abedf3bd89732c280bf09c3dee2c473b6d8048b76b4b7e8869457",
+      "bytes": 503773,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_001_0_normal.png": {
+      "sha256": "0c4838a10f3204e98ee3028ae55716079d1f04256869cf49a77bff94f87d7398",
+      "bytes": 1006146,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_001_0_roughness.png": {
+      "sha256": "3efabfed2836dfa8e0f80300939e5e3f2d16fe1f77d6212d86c206a453258947",
+      "bytes": 431403,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_001_1_diffuse.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_001_1_normal.png": {
+      "sha256": "12463c7f27847d0a53ae20a302b5214bb0c8c8180b91f67f94f6f1bcdb4d0362",
+      "bytes": 15887,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_001_1_roughness.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_001_2_diffuse.png": {
+      "sha256": "199ea4f4cbcd894376647446b90f63d0148988e805112715b67f85f76555ae23",
+      "bytes": 19095,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_001_2_normal.png": {
+      "sha256": "8d785c79dd1a2d93d52e1faea47e908224dc5d0ace86f08a13e3adf60d6688c4",
+      "bytes": 452283,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_001_2_roughness.png": {
+      "sha256": "eaed6cadab90339f9aab98b9eaac0b88e979460f9505454b9a6808bec21cc7c0",
+      "bytes": 18898,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_0_diffuse.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_0_normal.png": {
+      "sha256": "12463c7f27847d0a53ae20a302b5214bb0c8c8180b91f67f94f6f1bcdb4d0362",
+      "bytes": 15887,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_0_roughness.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_1_diffuse.png": {
+      "sha256": "7968a851aa7eb558cb026086b5d4835505ca9ba243dc514efa8a91b6f5305b2e",
+      "bytes": 493543,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_1_normal.png": {
+      "sha256": "5600a494521080ce618e930a428c738399203be38d52a2b932860b4b802ed23c",
+      "bytes": 822877,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_1_roughness.png": {
+      "sha256": "3f811ff71d6b0418810ff9df1dbead1599bf0affae8e58632c5627d05959171d",
+      "bytes": 24872,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_2_diffuse.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_2_normal.png": {
+      "sha256": "12463c7f27847d0a53ae20a302b5214bb0c8c8180b91f67f94f6f1bcdb4d0362",
+      "bytes": 15887,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_2_roughness.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/native_ke_3_diffuse.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_3_normal.png": {
+      "sha256": "e6ec970ba77e2e2cf24fc0edfd70b14568c28c75abfbab818d53bc6f403d653e",
+      "bytes": 16478,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_ke_3_roughness.png": {
+      "sha256": "6dc277ac7171be615c76ca0ffe7a721b2f0692c07b51120a0e28824da4c685ad",
+      "bytes": 13922,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_lychee_015_0_diffuse.png": {
+      "sha256": "0ebd74a19ea2a8986347630c6c7bcc057101c1679ed2dad10706556e016da2a9",
+      "bytes": 892361,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_lychee_015_0_normal.png": {
+      "sha256": "ec74fe99a58d2ef0fd0794a491316d6f872b598b4634c3e19972cde1187cfce9",
+      "bytes": 1779502,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/native_lychee_015_0_roughness.png": {
+      "sha256": "a891bb7afd26e974567f1feed8fff9a08a3473d5903c79d3a95923aab3204cd1",
+      "bytes": 763981,
+      "group": "data/runtime/lychee",
+      "role": "runtime"
+    },
+    "data/runtime/lychee/textures/wp3_flesh_base_color.png": {
+      "sha256": "0fd8729a1553c662c3f14d6d0a60dacd34ff83e5ccad1bba86729045698f56b2",
+      "bytes": 603456,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/wp3_flesh_normal.png": {
+      "sha256": "8ec642ae76dd1ce6264ffd42d4214bb2f70ad068a094a19c4d763b6e1b60b8f2",
+      "bytes": 1787497,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/wp3_flesh_roughness.png": {
+      "sha256": "8fea11e52220678a6c5394a1b8ba79976eb62aea629cb112b34bb150ab1516b4",
+      "bytes": 796776,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/wp6_matched_rind_base_color.png": {
+      "sha256": "cc3ce673a85b6b785c8754fb94e35fb78114e0b98f21d8c811fb9e2c22edcdeb",
+      "bytes": 435332,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/wp6_matched_rind_normal.png": {
+      "sha256": "d69f36eae5bd97d645a0090b07ae9dd329b48b613cbcb30caabe0eabac222202",
+      "bytes": 1047021,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/lychee/textures/wp6_matched_rind_roughness.png": {
+      "sha256": "75d64e6aa93373f301ed871527b3de3697bc6a4a6d0a536d8595e6ac80b1fa5b",
+      "bytes": 390540,
+      "group": "data/runtime/lychee",
+      "role": "source"
+    },
+    "data/runtime/newton_mpm_pour/pint_glass.glb": {
+      "sha256": "bd5ccd125a8337445ab28512d1ff58e6b024c7b6362c667594b0ffe9fd548899",
+      "bytes": 11960,
+      "group": "data/runtime/newton_mpm_pour",
+      "role": "runtime"
+    },
+    "data/runtime/nut_bolt/factory_bolt_m20_loose.obj": {
+      "sha256": "83915bb229635c4e822fc45d721f502b54cbfbe6c76736e5fd4cfb53a24f572a",
+      "bytes": 3550732,
+      "group": "data/runtime/nut_bolt",
+      "role": "runtime"
+    },
+    "data/runtime/nut_bolt/factory_nut_m20_loose_subdiv_3x.obj": {
+      "sha256": "ed64a5f282c4abe680ef112c6085704ee7ba0637a2cda0659fd1f1025fa8ab94",
+      "bytes": 1129307,
+      "group": "data/runtime/nut_bolt",
+      "role": "runtime"
+    },
+    "data/runtime/nut_bolt/fingertip_r12mm.obj": {
+      "sha256": "7dc00d61f4034e3638c7711c19e3166835d4af5a11405b4db9209cad80a0ee9d",
+      "bytes": 9779,
+      "group": "data/runtime/nut_bolt",
+      "role": "runtime"
+    },
+    "data/runtime/plants/potted_plant_02/broad.png": {
+      "sha256": "fad79028345ea91282698d4517034b55d593e17b646204132e971f72a15f659e",
+      "bytes": 234843,
+      "group": "data/runtime/plants/potted_plant_02",
+      "role": "runtime"
+    },
+    "data/runtime/plants/potted_plant_02/young.png": {
+      "sha256": "d839bec73adf4a0180fab63732a40e268944be73edfc2c097747ba729f2c3490",
+      "bytes": 173374,
+      "group": "data/runtime/plants/potted_plant_02",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/adapters/L20_FR3_adapter.stl": {
+      "sha256": "ea07354fff92f5deb811fae8a296a11389c0eee639dec1b2b78f77debb25015f",
+      "bytes": 7546284,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/base_link.STL": {
+      "sha256": "04dc1de44145b4da8b27b265a2b8a9733663907f6cc4b6744c8f0ff47af02e6f",
+      "bytes": 489384,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link0.stl": {
+      "sha256": "b15c1ad04c251323e010641599d539d2569f91299195a90a7be1fd3ef501d093",
+      "bytes": 13884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link1.stl": {
+      "sha256": "7205ad2ebf6d2ad1755e13d0e9d56eaa66c5e534266ab6c0e54decde43d0cd89",
+      "bytes": 9784,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link2.stl": {
+      "sha256": "633d6ecf3aaffc78cb2e1682885ef2a1b3fd53e54dfa5df08da1cda9d719e52b",
+      "bytes": 9784,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link3.stl": {
+      "sha256": "f3d7b5c02d088fbd9b6be771c678132d957ca509c306058f1c14b6fbb6dfc119",
+      "bytes": 10184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link4.stl": {
+      "sha256": "501b122a84a96217c7d4246d2bfb72b3a65907ca8d908fbe3c11887f06beaa8b",
+      "bytes": 10284,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link5.stl": {
+      "sha256": "293d21d6cfabd24f4855bf18313877d7b10cb957a8874952c2270f654dfd4867",
+      "bytes": 8884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link6.stl": {
+      "sha256": "26e9536ba35f18534dbf9d9d0a345182b8bf4b42db66aa0c5e6c776747baadee",
+      "bytes": 13184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/collision/link7.stl": {
+      "sha256": "f0001986a733293afb0a8142eadf5adc582397cfc05e538e60963fc3bb2b6e41",
+      "bytes": 16434,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link0.dae": {
+      "sha256": "2942c6609deb1412eacaebdaef5674b8a370caeb13d39bc34dc7d4604b5dc1c0",
+      "bytes": 8284033,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link1.dae": {
+      "sha256": "0017ad393987fe989aae6cd8a86f501ee928801d81084dd9c7435aa7ada5fed8",
+      "bytes": 1126308,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link2.dae": {
+      "sha256": "69075fd922c83532ecd1b566dba5a6da22253378b32cc98dc83ab6f16092c2bd",
+      "bytes": 1201051,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link3.dae": {
+      "sha256": "f60d3f5bbe778355ed3572ae934c3cf646d997e5c3677ec963257a095d94cc66",
+      "bytes": 1124234,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link4.dae": {
+      "sha256": "cde9c576ddd543e2abbf18f9e70cdf2a3407640cf4a52ba503ccdde6a8f5aeab",
+      "bytes": 1211177,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link5.dae": {
+      "sha256": "73ca429bff20d4f1e500837b6602ba4cba5d99b0896108c462c3404d12342c6c",
+      "bytes": 1447173,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link6.dae": {
+      "sha256": "f362b51dd85a03efb2e0e4d542c535ef52975019d22ca20d79255a676fd3d1fb",
+      "bytes": 9441719,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual/link7.dae": {
+      "sha256": "bbbf2024a9501df643273b7696dc4da8e007bbfef51299586e82e67e7e54eefd",
+      "bytes": 4772089,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/index_distal.STL": {
+      "sha256": "4bcc9c4dd677ca22c3a43caa648574ff38ab96efffa0cb8888e3e16f7328f357",
+      "bytes": 882184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/index_metacarpals.STL": {
+      "sha256": "db1a723a38902cc02d57e894bf7d216751638bc1ee33034ebb54cf1f54996313",
+      "bytes": 62884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/index_middle.STL": {
+      "sha256": "a7f415cea841919e9655bb85c0102ab4772a571ca11effd66e31f8b7017ca042",
+      "bytes": 389884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/index_proximal.STL": {
+      "sha256": "809d9ef675961b3460b34cfe225bbf3bb4ddc81c1cd7c318a4d01cd0c2345c32",
+      "bytes": 392584,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/middle_distal.STL": {
+      "sha256": "ec66e2fbd489d76ddfa8ef4de7beba4e9e801009b3540501a91d958b2b1a8ea3",
+      "bytes": 882184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/middle_metacarpals.STL": {
+      "sha256": "db1a723a38902cc02d57e894bf7d216751638bc1ee33034ebb54cf1f54996313",
+      "bytes": 62884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/middle_middle.STL": {
+      "sha256": "f71bb3fd3fb8d2cb5316e58ad2a3eaa3e4a6542635091e1c0715decd576045a5",
+      "bytes": 389884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/middle_proximal.STL": {
+      "sha256": "170476b81ce0d0f6c1999fc7c6928958509b1ac7380e79e0f3394fceb331ad43",
+      "bytes": 392584,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/pinky_distal.STL": {
+      "sha256": "ec66e2fbd489d76ddfa8ef4de7beba4e9e801009b3540501a91d958b2b1a8ea3",
+      "bytes": 882184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/pinky_metacarpals.STL": {
+      "sha256": "db1a723a38902cc02d57e894bf7d216751638bc1ee33034ebb54cf1f54996313",
+      "bytes": 62884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/pinky_middle.STL": {
+      "sha256": "f71bb3fd3fb8d2cb5316e58ad2a3eaa3e4a6542635091e1c0715decd576045a5",
+      "bytes": 389884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/pinky_proximal.STL": {
+      "sha256": "df168a6f3d033d57a7eb5db83dfe0b4e310f51adf1643e912daf0463a82d5f61",
+      "bytes": 392584,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/ring_distal.STL": {
+      "sha256": "793d907c11bf6837e29766a3ff4dd162a94a0ccb0f1e2917f79277d39b885564",
+      "bytes": 882184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/ring_metacarpals.STL": {
+      "sha256": "db1a723a38902cc02d57e894bf7d216751638bc1ee33034ebb54cf1f54996313",
+      "bytes": 62884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/ring_middle.STL": {
+      "sha256": "a4150d1491c526e854f3d15ba004a623276a588e02b7a3ec10ddaacbc0bb278e",
+      "bytes": 389884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/ring_proximal.STL": {
+      "sha256": "b87afd96cfda84d09c698a4fa2d10b4d1d5ce7edfd6f30b85d2e848341ab7c0f",
+      "bytes": 392584,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/thumb_distal.STL": {
+      "sha256": "e963b0adb3b6b5bdae2441b46b8e3fb975efc0431d41719c005553c0e5f9df0f",
+      "bytes": 1063884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/thumb_metacarpals.STL": {
+      "sha256": "5a9e327caec88510731160c14df13c88fccc38467aa031bc4aae9dc53d79df19",
+      "bytes": 1342384,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/thumb_metacarpals_base1.STL": {
+      "sha256": "c0b95b991748552e95cd5752dfeeb3e6e95b924dbf0c2b47ff6cd6efe492b786",
+      "bytes": 632484,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/thumb_metacarpals_base2.STL": {
+      "sha256": "69b857b11b4d215d2b0d52b438b9343f9edf93a64af44992c97064a582c2d27e",
+      "bytes": 84284,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/thumb_proximal.STL": {
+      "sha256": "1116db3168db537dd3eac5d7eed7781351e734a3be01ea070220319215a3b042",
+      "bytes": 973084,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/left_hand/wrist_base_link.STL": {
+      "sha256": "9043a8e91490d95b1441cfebbf571e291d261b16d76783790b84c31f8e528759",
+      "bytes": 2799484,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/base_link.STL": {
+      "sha256": "c88945666e18039034e27b4d467cfe1b9f8fbeba8438fd36b607da6b40551cad",
+      "bytes": 1626734,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/index_distal.STL": {
+      "sha256": "210af01a029f75ffde0c499625f016ef70456cc1ec38512e4adf7894a2651f38",
+      "bytes": 1094684,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/index_metacarpals.STL": {
+      "sha256": "3013904f60d862f276896cab53e4d832492c356cd7c3199b9f202bf6728280cb",
+      "bytes": 77584,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/index_middle.STL": {
+      "sha256": "c039cd062cd90c83e86073df2866567bedadb957d25cc08d02e03a175ef40e8c",
+      "bytes": 619834,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/index_proximal.STL": {
+      "sha256": "9a0051e37740f5af4ba7d6cb611d3f13bfb13c56059b31462f663e8e1fec7f8f",
+      "bytes": 591734,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/middle_distal.STL": {
+      "sha256": "91f29181d53ece7ee834eac6680e42e26a20c6a59de639e843fa1fd6f4eac8ec",
+      "bytes": 1094684,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/middle_metacarpals.STL": {
+      "sha256": "6484fee0ef998e3a1238eeafc4db291d13228705a739fc0c8c2da797f8948509",
+      "bytes": 77884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/middle_middle.STL": {
+      "sha256": "b85741e0aad79ce29c12bd663c8afdbd7704af49df784b65d5f01d16dd222a34",
+      "bytes": 618984,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/middle_proximal.STL": {
+      "sha256": "b512ccbcfdbd1bfd442c951870d023c8c3354e9e845efe7bcca55e2c815bdd0b",
+      "bytes": 592584,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/pinky_distal.STL": {
+      "sha256": "d95a73221c74714683c61504f9675f637813c7b4f614d0a261fced555b39018c",
+      "bytes": 1094684,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/pinky_metacarpals.STL": {
+      "sha256": "6b1490b25ef65630bc732770204294be5fd75918fb4c10b1a992c831745c9471",
+      "bytes": 76184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/pinky_middle.STL": {
+      "sha256": "6c9b04a6b90cd37d60b29f46aacf9b2c4277fe6fcdda4d61525a5b335305cc1e",
+      "bytes": 620184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/pinky_proximal.STL": {
+      "sha256": "467d255df1d187da9fb8f8142f2c1075870fbbba90309a6d9a28f27c98b1d631",
+      "bytes": 592884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/ring_distal.STL": {
+      "sha256": "35db4e0b73cde36e870e7e257b375ca316791574e62d0734d727eaac21d169b7",
+      "bytes": 1094684,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/ring_metacarpals.STL": {
+      "sha256": "9c43743c0755d9dca92b60b3de1dd3f867ba2cd67a5d3ceb6cc6b928731523b3",
+      "bytes": 76184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/ring_middle.STL": {
+      "sha256": "8efb81a789c0d70c23abad92ea1297e48a486e3a693320b0120a79f799ae999e",
+      "bytes": 619184,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/ring_proximal.STL": {
+      "sha256": "8df9452f1e207faba96c8bdad97d806a7f7b904a7b05390cf9dbc6296137c5fd",
+      "bytes": 592984,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/thumb_distal.STL": {
+      "sha256": "b5d92be89e83e1cbc9e5ca4bff596bb440ba9576fce1b0b97cafd2e0ce8270ba",
+      "bytes": 1151334,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/thumb_metacarpals.STL": {
+      "sha256": "6a028d07e9e1cc430812d928546183453f1695069044b4bdc138480212a3f085",
+      "bytes": 448884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/thumb_metacarpals_base1.STL": {
+      "sha256": "d870a706762ec607eb777c92c17dbc06ccf174fd8b80e72b9cf3b976ee05afc7",
+      "bytes": 256534,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/thumb_metacarpals_base2.STL": {
+      "sha256": "7a1c0322b5b83c3daf4fbca283c935dcd46f77cce00a28299fa63a78cd211c7b",
+      "bytes": 67884,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/meshes/right_hand/thumb_proximal.STL": {
+      "sha256": "64bceaa2841c44985b940a628efdae29ebd6ad9c26574eac3335f4e929ef7e3b",
+      "bytes": 464634,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/model.collision.xml": {
+      "sha256": "4c70fa78c05a85b7227525d345863610e6f9de93201accf60f3bb062e691623e",
+      "bytes": 65508,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/dual_fr3_linker_l20/model.source.xml": {
+      "sha256": "8e9d257314c75361b575d9189aeeade303e9571cfaf2cba72691a416f2e04f93",
+      "bytes": 57169,
+      "group": "data/runtime/robots/dual_fr3_linker_l20",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/finger.obj": {
+      "sha256": "c05dee2e2770ac3d45a097cec4a9d758e279ebdb7dc550eb249571c4690a6476",
+      "bytes": 7603,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/hand.obj": {
+      "sha256": "a216bedc742a736f2c6cab010c6014475fe5f7b5ed53e371509adf885df618a2",
+      "bytes": 15247,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link0.obj": {
+      "sha256": "d29233f03537b6ee92a6861d4139290960325c2bacf9a640ab7935a5539c653f",
+      "bytes": 14925,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link1.obj": {
+      "sha256": "0879335b20930eccccdc7d2565553895589f9125d4c8c0d462ad0f74f17e7472",
+      "bytes": 22976,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link2.obj": {
+      "sha256": "cfca62e5846d3ba6db8be3740fc2219454401f1048db11a78bd9ec8f30cdc128",
+      "bytes": 22688,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link3.obj": {
+      "sha256": "22235fb3676b5cb45a2f512065fab94fecf052a767cddfaed62cbb6d1efcf1f8",
+      "bytes": 22870,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link4.obj": {
+      "sha256": "64b5914ef159149f87b767ff0eae4db41b9c267aecdddf2816ff25726fa0e6f2",
+      "bytes": 68016,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link5.obj": {
+      "sha256": "ff8d4bb5ab506b8cf621f44b928be7714dff86b669a92909b8d4f71c5b01597e",
+      "bytes": 67745,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link6.mtl": {
+      "sha256": "35c06973ee4c57a419cf57eaeab9b85f3b571e8dcb14bc20a1c10aac73161767",
+      "bytes": 3602,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link6.obj": {
+      "sha256": "e1dc8bbca8690944e6331f5a108d49c363eeec179b56a9f913541a541e6a2cfc",
+      "bytes": 140218,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/collision/link7.obj": {
+      "sha256": "675a784e949b2b47894f1965016bd56b992b136bd90e1a62e832f49b4a55b240",
+      "bytes": 45132,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/colors.png": {
+      "sha256": "bc8c81d8e9723de374dd718a1ddcd91dfe6dfe1e371b18383f6d084a13fe525b",
+      "bytes": 33337,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/finger.mtl": {
+      "sha256": "525d16f9a1338ebc2f3c062b30e462a279356aa4fe242617d39e05fa6926c27b",
+      "bytes": 481,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/finger.obj": {
+      "sha256": "c6959401c281e6d5b4486f08072140b6fdb3461678face301ac448cec06322d3",
+      "bytes": 65359,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/hand.mtl": {
+      "sha256": "da2fb08fb2efec231cfd38b710e657b3ef04d3d3cf18082d3d043080dd6c79df",
+      "bytes": 1132,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/hand.obj": {
+      "sha256": "3c95c6f99024842a8b9e73629dacc30ac5ee459feb0dbcc16df765fd27620584",
+      "bytes": 713204,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link1.mtl": {
+      "sha256": "8c6e1b7fe3a382b872c986cfb3601e79b701afb7b4bfc72dcd6abd4b31f9d0f5",
+      "bytes": 262,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link1.obj": {
+      "sha256": "e0ec1bec9432a46f797e912cd8165798e62ebfd85c0807dce142bd6b9a768cd7",
+      "bytes": 1070650,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link2.mtl": {
+      "sha256": "e7821edf4876534ddeb9cdc789453e6473e2f1b9d33747f036005788b83199da",
+      "bytes": 261,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link2.obj": {
+      "sha256": "a1a41ada6d6cb8c51a8d0d19db9cadea101493842a52db75529e7ba0d4592904",
+      "bytes": 1084458,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link3.mtl": {
+      "sha256": "c2648eae04bf57f48100234ada9400156b1867d0fc2dbda2606bb786d6cfec51",
+      "bytes": 931,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link3.obj": {
+      "sha256": "82f81c15c236a41918dade0241ce40e59c4a0ee7fb08985f3a934380a8f7f594",
+      "bytes": 1237175,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link4.mtl": {
+      "sha256": "aa5e228aca4026e34e69dc9eb80bed96cc7d81dae5595984c16b464de5ba5963",
+      "bytes": 925,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link4.obj": {
+      "sha256": "91f36ecba40ecce6c169ede6d152a6c8853ee886e2b145ef6c5865cc9d5516b8",
+      "bytes": 1272305,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link5.mtl": {
+      "sha256": "1d44e731edacef0b66d7813468107877d05a12893f363ce3a0985c8305f404f3",
+      "bytes": 676,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link5.obj": {
+      "sha256": "10d084e6f728af7d291403f0359373c121e87785b177e5c6df8a7e1e88077f11",
+      "bytes": 1582192,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link6.mtl": {
+      "sha256": "78299752f3c28e87c19f5456e851423de647fbb065f8d88332c1f72ba5729b4c",
+      "bytes": 3552,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/meshes/visual/link6.obj": {
+      "sha256": "7d6c29421e8066761c993a519474eb58f851885387cc2ad5a606f96eb428f059",
+      "bytes": 2236857,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/franka_panda/panda.urdf": {
+      "sha256": "9c27cf846302e26a1d3a44ccfd4dd2dbba89cccc9f17b96b6bd1f8bceedd1ff0",
+      "bytes": 11263,
+      "group": "data/runtime/robots/franka_panda",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/tactile/wave_01/tactileSensor_4F.obj": {
+      "sha256": "1cf26d71cdb2648512261ca003c7b10cf9bdbe51edb7572400edd7a1ca744eb2",
+      "bytes": 298693,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/tactile/wave_01/tactileSensor_TH.obj": {
+      "sha256": "1ca40b0fc5def64199f6e11b0b548e8c8413f500aa68d74ffe88f5b2c5ac8f43",
+      "bytes": 392531,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml": {
+      "sha256": "8041d8ec725ad0aad0c14fc92b34641d4c0168e5a32833d53dc6dd34570fc62e",
+      "bytes": 24161,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/DP_HB1_4F.STL": {
+      "sha256": "b28a529aadb4a084912f3697b117ba43fd13c6f3136e48166b5dd1616d9f3eef",
+      "bytes": 191684,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/DP_HB1_TH.STL": {
+      "sha256": "df2dcfc770ecf81e893a65d28994ff608556156f4e9a0b447086ab6de485cd75",
+      "bytes": 189684,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/DP_Visual_HB1_TH.STL": {
+      "sha256": "16584576da037618d311cee65a7a459adeae36ae854d0c974c225ceb3c0f145a",
+      "bytes": 336184,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/DP_visual_HB1_4F.STL": {
+      "sha256": "5123fd1776cfc82895f9f0b6ba4098522baaad9ebaaa3110ff1246775cfbd737",
+      "bytes": 398784,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/MCP_VL.STL": {
+      "sha256": "587e34505de3b4f5b7131e6554e0ab92a18a3c28d250ea46eaf728c4539bf77d",
+      "bytes": 75184,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/elastomer_HB1_4F.STL": {
+      "sha256": "88b214c5c614b4b5f0c7cf195a90825b41e20745b1b65442854b371ff065e858",
+      "bytes": 149884,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/elastomer_HB1_TH.STL": {
+      "sha256": "437f363ca7a40b6e9b9152ebb81db249c51de71565cdb44b7df6e2cdf0da3312",
+      "bytes": 211384,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/elastomer_surface.STL": {
+      "sha256": "7f88a20e862895e3bf97d35c600b9eb5c2f2e49f8918ef9fe07bd82e6572fae8",
+      "bytes": 362534,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/flange_B.STL": {
+      "sha256": "c5051bf5e1ee87cdecc061326d4413b9e6232fe07777e5b3437f4a459a9280bc",
+      "bytes": 249784,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_MCP_VL_visual.STL": {
+      "sha256": "0e8b15c4d8426a26cb222b8c1592f5e913c079aebdc0abaecda273b7d8ed0f3a",
+      "bytes": 322584,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_MP.STL": {
+      "sha256": "1f0a96877af9ec35f20941ae696e9e22cedc6e341703657b0c6d0ebc982897a9",
+      "bytes": 37084,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_MP_visual.STL": {
+      "sha256": "0e9ac7a8208ab2478cdff8ae40036b93e040a05f89ae0c43ece83a62fdf15293",
+      "bytes": 369384,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_PP.STL": {
+      "sha256": "6e4434712a5c668dbeda169e727629e95d4a9492fca431126543109451e2484f",
+      "bytes": 82484,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_PP_visual.STL": {
+      "sha256": "881e6eeeaecbf0a8bd6b11fa7f41a5aa139900635fe82b765586460c9a9c1580",
+      "bytes": 559934,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_hand_C_MC.STL": {
+      "sha256": "01e17ed8392d99e76d1c00a849749610c3f7715f18ea12b107ba56eba3541fee",
+      "bytes": 174184,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_hand_C_MC_visual_.STL": {
+      "sha256": "41301682f7da6d9b9f16d2c9248169a8d257c3c816d4ae8df0258187d06fa54b",
+      "bytes": 689384,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_pinky_MC.STL": {
+      "sha256": "f7a7192ae246a6b88f9096332216013c8f6be507ee0dc9bfd4444518453b0c13",
+      "bytes": 41984,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_pinky_MC_visual.STL": {
+      "sha256": "d49c63f5adeca6b1f6e329d7e541b09fdc48259d88aec3ff4c5ac371648cb881",
+      "bytes": 193684,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_thumb_CMC_VL.STL": {
+      "sha256": "9c862ce10c4958ef967ed46fed837fafb20dd2c84a23ef9ee4f793576ef1fb93",
+      "bytes": 317984,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_thumb_MC.STL": {
+      "sha256": "3f15b81f22feec350ae2f60a7c69ca36028bd580d6cf4722d4f759d401ea02f9",
+      "bytes": 171084,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_thumb_MCP_VL_visual.STL": {
+      "sha256": "47f990c04f09174666773687f9e4e1b4031dd150481c1d26719bbba874ae0709",
+      "bytes": 300784,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_thumb_MC_visual.STL": {
+      "sha256": "da4fb47f6126ca3b653689aea6d958e08dde7d0c232a3043773e18f447aa121a",
+      "bytes": 580084,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_thumb_PP.STL": {
+      "sha256": "2847673ad531a6d1fe3d12b3433d080358727def9acade9f0319c18579676b13",
+      "bytes": 83784,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/left_thumb_PP_visual.STL": {
+      "sha256": "7f4a561b611af82e27bb5c8d6838d574e71e2ede42d25edf1f57c2b54ebde072",
+      "bytes": 772184,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/thumb_elastomer_surface.STL": {
+      "sha256": "1b25efc390f9db9eca87ed167e7baa2e3220a417bbd49924beb077da458c6241",
+      "bytes": 506484,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/wrist_B.STL": {
+      "sha256": "ce978dda8bbfb8ad59cb2f5decf647882d1be67fd758329d40c7c4cefacbf771",
+      "bytes": 513084,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/meshes/wrist_collision.STL": {
+      "sha256": "147da80c56a334d83b1ac882f3110b29401d5806c94b993e77e9d763bdca2b54",
+      "bytes": 11684,
+      "group": "data/runtime/robots/sharpa_wave_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/g1_29dof_with_hand.xml": {
+      "sha256": "7b73b894c01c0be42eb8b7091ef9a3f94050b8243ebb25b4f2d3f387817b57bc",
+      "bytes": 38596,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/head_link.STL": {
+      "sha256": "005fb67fbd3eff94aa8bf4a6e83238174e9f91b6721f7111594322f223724411",
+      "bytes": 932784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_ankle_pitch_link.STL": {
+      "sha256": "d49e3abc6f5b12e532062cd575b87b5ef40cd2a3fc18f54a1ca5bba4f773d51d",
+      "bytes": 71184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_ankle_roll_link.STL": {
+      "sha256": "c4092af943141d4d9f74232f3cfa345afc6565f46a077793b8ae0e68b39dc33f",
+      "bytes": 653384,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_elbow_link.STL": {
+      "sha256": "fa752198accd104d5c4c3a01382e45165b944fbbc5acce085059223324e5bed3",
+      "bytes": 88784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_index_0_link.STL": {
+      "sha256": "6b35f2f77211d5a366f0b9a4e47c4ee35e536731266f1a34e9efa12db579b892",
+      "bytes": 475984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_index_1_link.STL": {
+      "sha256": "9e315ebc8a7a0cb98e033985b586b20d81cf8aa761181ae61ce56fcb14077a06",
+      "bytes": 1521784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_middle_0_link.STL": {
+      "sha256": "6b35f2f77211d5a366f0b9a4e47c4ee35e536731266f1a34e9efa12db579b892",
+      "bytes": 475984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_middle_1_link.STL": {
+      "sha256": "9e315ebc8a7a0cb98e033985b586b20d81cf8aa761181ae61ce56fcb14077a06",
+      "bytes": 1521784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_palm_link.STL": {
+      "sha256": "23a486b75bd78a9bf03cec25d84d87f97f3dae038cf21a743b6d469b337e4004",
+      "bytes": 2140184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_thumb_0_link.STL": {
+      "sha256": "a90c721661c0622685488a3c74d1e122c7da89242d3a1daef75edb83422d05e0",
+      "bytes": 8884,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_thumb_1_link.STL": {
+      "sha256": "445c54a45bc13ce36001556f66bc0f49c83cb40321205ae4d676bb2874325684",
+      "bytes": 475984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hand_thumb_2_link.STL": {
+      "sha256": "3d8dbe5085acfc213d21aa8b0782e89cd79084e9678f3a85fc7b04a86b029db5",
+      "bytes": 1521784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hip_pitch_link.STL": {
+      "sha256": "4725168105ee768ee31638ef22b53f6be2d7641bfd7cfefe803488d884776fa4",
+      "bytes": 181684,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hip_roll_link.STL": {
+      "sha256": "91f25922ee8a7c3152790051bebad17b4d9cd243569c38fe340285ff93a97acf",
+      "bytes": 192184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_hip_yaw_link.STL": {
+      "sha256": "a16d88aa6ddac8083aa7ad55ed317bea44b1fa003d314fba88965b7ed0f3b55b",
+      "bytes": 296284,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_knee_link.STL": {
+      "sha256": "8d92b9e3d3a636761150bb8025e32514c4602b91c7028d523ee42b3e632de477",
+      "bytes": 854884,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_shoulder_pitch_link.STL": {
+      "sha256": "f0d1cfd02fcf0d42f95e678eeca33da3afbcc366ffba5c052847773ec4f31d52",
+      "bytes": 176784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_shoulder_roll_link.STL": {
+      "sha256": "fb9df21687773522598dc384f1a2945c7519f11cbc8bd372a49170316d6eee88",
+      "bytes": 400284,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_shoulder_yaw_link.STL": {
+      "sha256": "1aa97e9748e924336567992181f78c7cd0652fd52a4afcca3df6b2ef6f9e712e",
+      "bytes": 249184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_wrist_pitch_link.STL": {
+      "sha256": "b251d8e05047f695d0f536cd78c11973cfa4e78d08cfe82759336cc3471de3a9",
+      "bytes": 85984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_wrist_roll_link.STL": {
+      "sha256": "edc387c9a0ba8c2237e9b296d32531426fabeb6f53e58df45c76106bca74148c",
+      "bytes": 356184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/left_wrist_yaw_link.STL": {
+      "sha256": "83f8fb3a726bf9613d65dd14f0f447cb918c3c95b3938042a0c9c09749267d3b",
+      "bytes": 318684,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/logo_link.STL": {
+      "sha256": "8571a0a19bc4916fa55f91449f51d5fdefd751000054865a842449429d5f155b",
+      "bytes": 243384,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/pelvis.STL": {
+      "sha256": "5ba6bbc888e630550140d3c26763f10206da8c8bd30ed886b8ede41c61f57a31",
+      "bytes": 1060884,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/pelvis_contour_link.STL": {
+      "sha256": "5cc5c2c7a312329e3feeb2b03d3fc09fc29705bd01864f6767e51be959662420",
+      "bytes": 1805184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_ankle_pitch_link.STL": {
+      "sha256": "15be426539ec1be70246d4d82a168806db64a41301af8b35c197a33348c787a9",
+      "bytes": 71184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_ankle_roll_link.STL": {
+      "sha256": "4b66222ea56653e627711b56d0a8949b4920da5df091da0ceb343f54e884e3a5",
+      "bytes": 653784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_elbow_link.STL": {
+      "sha256": "1be925d7aa268bb8fddf5362b9173066890c7d32092c05638608126e59d1e2ab",
+      "bytes": 88784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_index_0_link.STL": {
+      "sha256": "12ab4300c95e437e834f9aef772b3b431c671bf34338930b52ad11aef73bbd0d",
+      "bytes": 475984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_index_1_link.STL": {
+      "sha256": "c9c34efce4563cacdcfd29fc838a982976d40f5442c71219811dcbbf3923a33d",
+      "bytes": 1521784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_middle_0_link.STL": {
+      "sha256": "12ab4300c95e437e834f9aef772b3b431c671bf34338930b52ad11aef73bbd0d",
+      "bytes": 475984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_middle_1_link.STL": {
+      "sha256": "c9c34efce4563cacdcfd29fc838a982976d40f5442c71219811dcbbf3923a33d",
+      "bytes": 1521784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_palm_link.STL": {
+      "sha256": "86c0b231cc44477d64a6493e5a427ba16617a00738112dd187c652675b086fb9",
+      "bytes": 2140184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_thumb_0_link.STL": {
+      "sha256": "544298d0ea1088f5b276a10cc6a6a9e533efdd91594955fdc956c46211d07f83",
+      "bytes": 8884,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_thumb_1_link.STL": {
+      "sha256": "0a9a820da8dd10f298778b714f1364216e8a5976f4fd3a05689ea26327d44bf6",
+      "bytes": 475984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hand_thumb_2_link.STL": {
+      "sha256": "3f1bfb37668e8f61801c8d25f171fa1949e08666be86c67acad7e0079937cc45",
+      "bytes": 1521784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hip_pitch_link.STL": {
+      "sha256": "e4f3c99d7f4a7d34eadbef9461fc66e3486cb5442db1ec50c86317d459f1a9c6",
+      "bytes": 181284,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hip_roll_link.STL": {
+      "sha256": "4c254ef66a356f492947f360dd931965477b631e3fcc841f91ccc46d945d54f6",
+      "bytes": 192684,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_hip_yaw_link.STL": {
+      "sha256": "e479c2936ca2057e9eb2f7dff6c189b7419d7b8484dea0b298cbb36a2a6aa668",
+      "bytes": 296284,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_knee_link.STL": {
+      "sha256": "63c4008449c9bbe701a6e2b557b7a252e90cf3a5abcf54cee46862b9a69f8ec8",
+      "bytes": 852284,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_shoulder_pitch_link.STL": {
+      "sha256": "24cdb387e0128dfe602770a81c56cdce3a0181d34d039a11d1aaf8819b7b8c02",
+      "bytes": 176784,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_shoulder_roll_link.STL": {
+      "sha256": "962b97c48f9ce9e8399f45dd9522e0865d19aa9fd299406b2d475a8fc4a53e81",
+      "bytes": 401884,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_shoulder_yaw_link.STL": {
+      "sha256": "a0b76489271da0c72461a344c9ffb0f0c6e64f019ea5014c1624886c442a2fe5",
+      "bytes": 249984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_wrist_pitch_link.STL": {
+      "sha256": "d22f8f3b3127f15a63e5be1ee273cd5075786c3142f1c3d9f76cbf43d2a26477",
+      "bytes": 79584,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_wrist_roll_link.STL": {
+      "sha256": "a7ee9212ff5b94d6cb7f52bb1bbf3f352194d5b598acff74f4c77d340c5b344f",
+      "bytes": 356084,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/right_wrist_yaw_link.STL": {
+      "sha256": "bc9dece2d12509707e0057ba2e48df8f3d56db0c79410212963a25e8a50f61a6",
+      "bytes": 341484,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/torso_link.STL": {
+      "sha256": "e96d023f0368a4e3450b86ca5d4f10227d8141156a373e7da8cb3c93266523e0",
+      "bytes": 2232984,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/waist_roll_link.STL": {
+      "sha256": "34f0aa73f41131230be4d25876c944fdf6c24d62553f199ff8b980c15e8913df",
+      "bytes": 24184,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/waist_support_link.STL": {
+      "sha256": "1fae9e1bb609848a1667d32eed8d6083ae443538a306843056a2a660f1b2926a",
+      "bytes": 150484,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/unitree_g1/meshes/waist_yaw_link.STL": {
+      "sha256": "2883f20e03f09b669b5b4ce10677ee6b5191c0934b584d7cbaef2d0662856ffb",
+      "bytes": 336284,
+      "group": "data/runtime/robots/unitree_g1",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_index_finger_distal.STL": {
+      "sha256": "3e87920820252191b66a337bffe1bdddb4392fc30309758e0369bdcd9964c996",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_index_finger_middle.STL": {
+      "sha256": "ad167cffae6957a062eb67576cf40584b668ad5a26ce9133269ea1028c8a4765",
+      "bytes": 103084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_index_finger_proximal.STL": {
+      "sha256": "4f8635951712c36749c362c18f33253e852179c6042211afebee7a57d8db9c57",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_index_finger_proximal_abd.STL": {
+      "sha256": "879583b9403fbb8a408de722a77c37e42bc29b5ec4a3f28ce35d8bde758684ac",
+      "bytes": 55584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_index_finger_tip.STL": {
+      "sha256": "f9ffc25a4a9bbb99cbfd08e0a4ec63c2bdd478d945b8a088f0ea51aa5e3addd5",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_index_finger_tip_sensor_frame.STL": {
+      "sha256": "7b66999e7d8a09b0d194af807b0780c2205cc9f1b00db49444369911bd85135b",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_middle_finger_distal.STL": {
+      "sha256": "d52e9285937c71589da2a0cc04ef91a39019f09d4a9d6d413ffdf226e9bdc3c3",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_middle_finger_middle.STL": {
+      "sha256": "3fa4868a8c2431c42bad76a6e8ce7a87b71b370c05af89dbff7a9441a5e8880d",
+      "bytes": 103084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_middle_finger_proximal.STL": {
+      "sha256": "60bd1719c350e60126f6eaea8a702902df748f426c4bd47eb48d9f8fa8c3803c",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_middle_finger_proximal_abd.STL": {
+      "sha256": "921328fed4290d6abb0ff559e7b9f6818513210d3562a64811ca9b084af8b2b1",
+      "bytes": 55584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_middle_finger_tip.STL": {
+      "sha256": "33bdda41b81a2d67bfea443feda7e74d2e596aa90b8632884a66e33c9c347a2d",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_middle_finger_tip_sensor_frame.STL": {
+      "sha256": "7b66999e7d8a09b0d194af807b0780c2205cc9f1b00db49444369911bd85135b",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_mount.STL": {
+      "sha256": "175491889134d13e4b468c32e80cc93e14d6eed3f287c52ed7e0cb8273920aae",
+      "bytes": 613734,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_pinky_distal.STL": {
+      "sha256": "630261a156db18cd88207aa5a90572d15480961c4b68fbfb6877b6349195232a",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_pinky_middle.STL": {
+      "sha256": "c19b3b46d170a87e08beb309307fcbcc11b89fc52061f6d8ad63a6692c0c33d5",
+      "bytes": 108384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_pinky_proximal.STL": {
+      "sha256": "df5bbe36bbd592c8913ea3c6c31af5cda0011f801de184815672b2fbe4f429b1",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_pinky_proximal_abd.STL": {
+      "sha256": "af1e1a26483fac1b030b3bec7fe6a96b1705c8b1f1410095ecb6fb09751ad641",
+      "bytes": 55884,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_pinky_tip.STL": {
+      "sha256": "3636e1b0fd235851b633af93b6adf4bc62c9d648c997deb5cab4942c1c2f2d8a",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_pinky_tip_sensor_frame.STL": {
+      "sha256": "be13adc0fdfbec3c1f70821a0ea946cc6ff9f0a1531c065a7965c9dfcf7b8514",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_ring_finger_distal.STL": {
+      "sha256": "7f7abd5a0b0762012296aa57895c3abaace20965557c8ceda20bd184e70009f7",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_ring_finger_middle.STL": {
+      "sha256": "386912dd2d79d6f274a957d4b227cd12208393b65f19da59155e190fc835d093",
+      "bytes": 103084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_ring_finger_proximal.STL": {
+      "sha256": "1025331cca112596feb9e5c6e39e110297bbf7c5b9a80c73aa8f552dc97c4877",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_ring_finger_proximal_abd.STL": {
+      "sha256": "2a687303caa5ea25ef63640b8e3606be1493b9f26d1b95d89e687425abcb53a8",
+      "bytes": 55584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_ring_finger_tip.STL": {
+      "sha256": "2c4e742ad78430846ebc36868867950d6a01c5b95c7bf550e43b899f9634d6d8",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_ring_finger_tip_sensor_frame.STL": {
+      "sha256": "7b66999e7d8a09b0d194af807b0780c2205cc9f1b00db49444369911bd85135b",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_thumb_distal.STL": {
+      "sha256": "c64baf6839b633a668cfc8b9386f44b26e1a52f9ae28e11a24aae54cd6fcd4c6",
+      "bytes": 528084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_thumb_middle.STL": {
+      "sha256": "33cafea989a21445ceb51fee5bc6777b23c6ded88183ad2103946108efdbc292",
+      "bytes": 70084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_thumb_proximal.STL": {
+      "sha256": "115227446584dd51e3ae77113063f97dc9e88cf4ce5db201eef2b81c17dd939c",
+      "bytes": 117284,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_thumb_proximal_abd.STL": {
+      "sha256": "3528478e63b18ee73b4170d03b6cf2df5bbf00f31bca2c1b03eccdfde0f5caa4",
+      "bytes": 46984,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_thumb_tip.STL": {
+      "sha256": "4be75b85f2a0fdd696d3bbfd3c3c5b7acfb6fe1e478a5ef399127f119cb3c260",
+      "bytes": 528084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_thumb_tip_sensor_frame.STL": {
+      "sha256": "1f0460fbb02d1d148ade528851099034e90652ea5440f39c26415cf281eb8232",
+      "bytes": 282884,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/left/l_wrist.STL": {
+      "sha256": "b37d7bbcb3c8888e7179f27e8c87e436358adad9cf30d7cb86bc46ee696a7ee8",
+      "bytes": 285384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_index_finger_distal.STL": {
+      "sha256": "837f4ffdcd4a786731ded0652a57ec9015605148cba78881d2d4d71ced804976",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_index_finger_middle.STL": {
+      "sha256": "2e1dd153fb0725aa3caed4dd49cb918da0378e875c4b9442bd147793a111f7d7",
+      "bytes": 103084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_index_finger_proximal.STL": {
+      "sha256": "46b1e8036544dcd4aeba9382d1b3fbe4adb531fb2fe56b6ab5138d0a81f6661c",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_index_finger_proximal_abd.STL": {
+      "sha256": "f1ff36b8d54ce2bf93f42424da9392df6568dc1b286ff588157fe6030797f1f6",
+      "bytes": 55584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_index_finger_tip.STL": {
+      "sha256": "8da919c63ea6ec1793f93aeab6399854293d474ddee5ec5155a345bdb8748483",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_index_finger_tip_sensor_frame.STL": {
+      "sha256": "4142c661bbe09bcbbee8c6188676915986bcdcc49f397720252864148665da37",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_middle_finger_distal.STL": {
+      "sha256": "81ed25e0a780172603b334895e2f7487478e785db0b9c1642ddbb4964b7a388a",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_middle_finger_middle.STL": {
+      "sha256": "8f7234c6ef133c11ecea89e3d1a94f4842dec9099c53faccd9312115d86fed4d",
+      "bytes": 103084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_middle_finger_proximal.STL": {
+      "sha256": "ea4db9cd3cccfd4048b620d334a1f00b034110d667aa689e3421e56c08725ff9",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_middle_finger_proximal_abd.STL": {
+      "sha256": "483d9af13da2a605263cf27cbbc789f2dfcd571cb0a37b54c9322e5705c7ada9",
+      "bytes": 55584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_middle_finger_tip.STL": {
+      "sha256": "619bea1b37d1d3475063b027b3fc223bd1eec4cb941ed8c2b7c73b7a3bc0bf78",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_middle_finger_tip_sensor_frame.STL": {
+      "sha256": "4142c661bbe09bcbbee8c6188676915986bcdcc49f397720252864148665da37",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_mount.STL": {
+      "sha256": "fd30d30dbfd254e317e957588dd5863c46405f719e255fe79104ece93a08e416",
+      "bytes": 614584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_pinky_distal.STL": {
+      "sha256": "d6aef893258d6de0200e1bc4cdfeb3a7f941072aa79aa4d955162b362b9af894",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_pinky_middle.STL": {
+      "sha256": "12466b870cf8cc47aacdc02a535474d65bce3bf128840a8e471c4fede43d57ee",
+      "bytes": 108384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_pinky_proximal.STL": {
+      "sha256": "6a5696573c69e37467e3ba3b722d92ecd0078f0e18ae8e1e2c49ad118800ea8b",
+      "bytes": 56884,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_pinky_proximal_abd.STL": {
+      "sha256": "321e9e615166eab4cd87ad4bc8609a7c19944fd7200f957d11bb020fa255bb72",
+      "bytes": 57684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_pinky_tip.STL": {
+      "sha256": "882f71dbe42f093174d4b61e1366554ea1e06062839fc9dc6d837229b22340d7",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_pinky_tip_sensor_frame.STL": {
+      "sha256": "b9c9df3fee37dd4f30072c15b65bd1019c4cea1b90dbba9b082eb05b6678d561",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_ring_finger_distal.STL": {
+      "sha256": "32129d2a8cf862f410c64201fea9f8942108af3bdc3b6e8ddd5776c3e9da465a",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_ring_finger_middle.STL": {
+      "sha256": "9069d35b6f34fe23b49a7b28f8ef2dfd36ee18bebcf72de039e550f38d6a36cb",
+      "bytes": 103084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_ring_finger_proximal.STL": {
+      "sha256": "7f22b426af3ce5ddae228e370d51d15c1c66e7888c4db292ab5b8127dadcef5f",
+      "bytes": 56684,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_ring_finger_proximal_abd.STL": {
+      "sha256": "bfc1ac8e3324942ecfd2dae448b925db3bf668a03b3aaa36a050aef1d8734d40",
+      "bytes": 55584,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_ring_finger_tip.STL": {
+      "sha256": "9fb944f13c0e39e6cef3f4c9c3105ec3b969940646b0be70ef805c0d6733c15d",
+      "bytes": 570384,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_ring_finger_tip_sensor_frame.STL": {
+      "sha256": "4142c661bbe09bcbbee8c6188676915986bcdcc49f397720252864148665da37",
+      "bytes": 198484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_thumb_distal.STL": {
+      "sha256": "133cd575b899cf7c40651d8851065d43c87addb6be61face329c170edcc389dd",
+      "bytes": 566784,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_thumb_middle.STL": {
+      "sha256": "a3e9851cd3aed770fb0ed2b05b2ceca86980af1bfef2fbc8e1925e9a6110f56f",
+      "bytes": 70084,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_thumb_proximal.STL": {
+      "sha256": "e5f4c7dbffeddf626e5d6c7883e10a6c1de0e2d8213a9122dba5ee29a488345f",
+      "bytes": 197984,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_thumb_proximal_abd.STL": {
+      "sha256": "d9e28b15b054ede554f23524c32f430fefa3622eb9fa10016c39fec10a2638e8",
+      "bytes": 48484,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_thumb_tip.STL": {
+      "sha256": "404eda5aaa7c5ba5c2caafd5c40c9317cb8f47684677fc7bcaebdcf8fef12a6f",
+      "bytes": 566784,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_thumb_tip_sensor_frame.STL": {
+      "sha256": "7a94ebdd1c50ec5b62e73abd51848fe15589d9eb07e2fa3b1eab6567e5f08c12",
+      "bytes": 282884,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/meshes/right/r_wrist.STL": {
+      "sha256": "748cf6a16bc5bfedf9c7e2ee489459f726740680db1449221133be570f9ee505",
+      "bytes": 323284,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/mjcf/left_with_mount.xml": {
+      "sha256": "903d80d3fa00ff78efa7f7684cedb768b0a1b960db9f68fdb1d28c03eee3ba22",
+      "bytes": 24088,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/robots/wuji_hand2_beta2_official/mjcf/right_with_mount.xml": {
+      "sha256": "9bce131e7cf7147b2fdf822cf762ac6ed7a313c449e65c7ff0db3120a617254a",
+      "bytes": 24172,
+      "group": "data/runtime/robots/wuji_hand2_beta2_official",
+      "role": "runtime"
+    },
+    "data/runtime/scoop_ice_cream/set.usda": {
+      "sha256": "b3cdf0743208cf51ccd9ee78b90787db96345e9edcb666459e2a21be35bb5459",
+      "bytes": 42902,
+      "group": "data/runtime/scoop_ice_cream",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/courier_bag.usda": {
+      "sha256": "a95f6302c6cd4256e622f93561d97e635587c271a4adabe1c4f4944cea7584c0",
+      "bytes": 136171,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/courier_desk.usda": {
+      "sha256": "b34e38cf743f905a2f1a1683c58a6cdcf3b19ee1a7ff934859790627a2544b94",
+      "bytes": 7239547,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/hdri/residential_garden_2k.hdr": {
+      "sha256": "2bd38842a2e4d2b0bd75746316718f2fcd09db2b9db6c1bd334d31f37d53ec71",
+      "bytes": 6535886,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/oak_veneer_01/oak_veneer_01_diff_2k.jpg": {
+      "sha256": "0718c2e1a209afe6138ccb41d70e1a18cd825d1e73db33ad7cf80806fa9ce5a4",
+      "bytes": 2831117,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg": {
+      "sha256": "e74a9d3ddcd86473a21815a28464f4dac4ceb8f86e7f170226dede8ed70d8eb9",
+      "bytes": 2429019,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/oak_veneer_01/oak_veneer_01_rough_2k.jpg": {
+      "sha256": "5c81718ee172299c44e0754fadbe652758b6feed05a8fd88be6efff5aa70ca1e",
+      "bytes": 3968436,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/painted_plaster_wall/painted_plaster_wall_diff_2k.jpg": {
+      "sha256": "6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be",
+      "bytes": 3132937,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/painted_plaster_wall/painted_plaster_wall_nor_gl_2k.jpg": {
+      "sha256": "2d601a46ed5ce2af866741c53cafa3cba472620c272e633b6484d4de16a80eb1",
+      "bytes": 4048392,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/painted_plaster_wall/painted_plaster_wall_rough_2k.jpg": {
+      "sha256": "35aad595469533cc3b7cc209cc6c7e065d660211f02c867f4492d3b371b1fee1",
+      "bytes": 1595466,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/walnut_veneer/walnut_veneer_diff_2k.jpg": {
+      "sha256": "66c73defcc62ac090cb838e8455b8c1febbfea29a15c8f40a5e2d398b2ba4733",
+      "bytes": 2060618,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/walnut_veneer/walnut_veneer_nor_gl_2k.jpg": {
+      "sha256": "544d3feffd325a0f6f7db5dc94ae99820349bb3d53ce3651e4647d5e66336cba",
+      "bytes": 1891517,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/walnut_veneer/walnut_veneer_rough_2k.jpg": {
+      "sha256": "e3a8a7e035a378ce6ce2252fcd4352f62b16a2a6b2f453baacd4e081c2fedb34",
+      "bytes": 2426374,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/wood_floor/wood_floor_diff_2k.jpg": {
+      "sha256": "7c3ff1164c8dd0758ef2c048e9a266d28174120de01052ec40e6ca486177345c",
+      "bytes": 2983667,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/wood_floor/wood_floor_nor_gl_2k.jpg": {
+      "sha256": "eff2e4db46bab930dc05997faf5085157eec4fd652cdfc6cd01fa11edd56ef10",
+      "bytes": 1863576,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sets/home_rooms/textures/wood_floor/wood_floor_rough_2k.jpg": {
+      "sha256": "297eda0d75f2020cc541dbf242e1f5fd058053249567f49a4506fc2c5b1a172b",
+      "bytes": 2267559,
+      "group": "data/runtime/sets/home_rooms",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_HB1_4F.STL": {
+      "sha256": "b28a529aadb4a084912f3697b117ba43fd13c6f3136e48166b5dd1616d9f3eef",
+      "bytes": 191684,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_HB1_4F.obj": {
+      "sha256": "8eaf3a54800b70cca590073428fc4645c9cee0378d9cf351f3d85d971515ff55",
+      "bytes": 128568,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_HB1_TH.STL": {
+      "sha256": "df2dcfc770ecf81e893a65d28994ff608556156f4e9a0b447086ab6de485cd75",
+      "bytes": 189684,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_HB1_TH.obj": {
+      "sha256": "3726cfa9150df17833352de3433acccdf379146d25ad2a51f52fccdfcfc660e7",
+      "bytes": 126845,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_Visual_HB1_TH.STL": {
+      "sha256": "db4e895306f51b7cc369b01b705d276b6d69c773033d7e01c8bafbf2d1ecd7e8",
+      "bytes": 336184,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_Visual_HB1_TH.obj": {
+      "sha256": "0b67ecf1e8998af253a908eb2b2d0166d5021ea2ebdbf06255b3f31912be9016",
+      "bytes": 230174,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_visual_HB1_4F.STL": {
+      "sha256": "5123fd1776cfc82895f9f0b6ba4098522baaad9ebaaa3110ff1246775cfbd737",
+      "bytes": 398784,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/DP_visual_HB1_4F.obj": {
+      "sha256": "7d395582c6dd104fca6ec83e112b2c876ade32d1552e7f3499312ab25cb891fe",
+      "bytes": 274087,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/MCP_VL.STL": {
+      "sha256": "350f66d656fef760a7f4f0c4a026951e9d831ca65a9c5e4e34825b694ed6b11a",
+      "bytes": 75184,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/MCP_VL.obj": {
+      "sha256": "ff0ce6eae61d1cdcef7ad7b91247120cf600cb2154ba6a3a945c6a3bdb5b74de",
+      "bytes": 47985,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/elastomer_HB1_4F.STL": {
+      "sha256": "88b214c5c614b4b5f0c7cf195a90825b41e20745b1b65442854b371ff065e858",
+      "bytes": 149884,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/elastomer_HB1_4F.obj": {
+      "sha256": "281e64700b5f9c8a520c2af88c8f0dbfe110fadc0ea2387288aa927399706614",
+      "bytes": 100115,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/elastomer_HB1_TH.STL": {
+      "sha256": "437f363ca7a40b6e9b9152ebb81db249c51de71565cdb44b7df6e2cdf0da3312",
+      "bytes": 211384,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/elastomer_HB1_TH.obj": {
+      "sha256": "b41ce0e5f5fc6643dbe1adf3e8e5f493a70b3409f5137a8b94cd634353acbfb9",
+      "bytes": 143559,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_MCP_VL_visual.STL": {
+      "sha256": "ec48548aaafa6589112e9b609ed58f1b5e7ec0157ca15e0e4e8c93bff706a9d0",
+      "bytes": 322584,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_MCP_VL_visual.obj": {
+      "sha256": "026a8e1270c65c2af082579ef50bee74d5d0794f828be522f0e52917a087eae3",
+      "bytes": 220903,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_MP.STL": {
+      "sha256": "98ad7e6e990f61857d6ad28860bba7e0dcba78761a513d60fdc527e9d56bbe8e",
+      "bytes": 37084,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_MP.obj": {
+      "sha256": "0e600a415696c5360e91b7a244afa381f977a65fdda66006a7086c2891f9882a",
+      "bytes": 22810,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_MP_visual.STL": {
+      "sha256": "af867d754ae0f3d5c38610f72cf4699789c82bb0391c2a406e6924f76e850ec6",
+      "bytes": 369384,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_MP_visual.obj": {
+      "sha256": "1b8c801f8dbc543d406a80be3e55d4ec0dd058a07c5d8890ee1711d0fc4c59a2",
+      "bytes": 262955,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_PP.STL": {
+      "sha256": "ed975b59e2569759ff28a397dab71d84667161d3b90b41d625bc5e1f5ac6536c",
+      "bytes": 81784,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_PP.obj": {
+      "sha256": "5d1076510e9f6c9ff3c786d5d1d3038bafff1cf5dbae4a00f924d5a2a655d9c2",
+      "bytes": 51663,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_PP_visual.STL": {
+      "sha256": "aa8b0ac6b6a7769033daa149416035712b23b79af0a7ddeb83d62142f8ff8a14",
+      "bytes": 560734,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_PP_visual.obj": {
+      "sha256": "fb67c4e03f98d488918e3b189d950ee131116f2d4e2fcc408fb244da4b173263",
+      "bytes": 421357,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_hand_C_MC.STL": {
+      "sha256": "8c52941db271e9331f0b32ec581c078af7f8cb372fb97f021d5b1dec2d2426ae",
+      "bytes": 174184,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_hand_C_MC.obj": {
+      "sha256": "7fa656e14f24fc166fbedfb0fd10b612979fc4c2757cb8ff323a8990fb84e752",
+      "bytes": 114937,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_hand_C_MC_visual.obj": {
+      "sha256": "a551515920c845b1dd50c176cef105522a7455fd570899f095bfe56c7ccc0614",
+      "bytes": 476206,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_hand_C_MC_visual_.STL": {
+      "sha256": "9234e513974246de38de76ce5f2a48078ebb014e890083219e2bd93caef55b60",
+      "bytes": 692184,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_pinky_MC.STL": {
+      "sha256": "1f8207aff0f2f6ca2f1de1a8bbbbcd4183300bc3778d55821c2aae9b490b7dd3",
+      "bytes": 41884,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_pinky_MC.obj": {
+      "sha256": "2ee268eb4a7fb7611e4734f5b02c688056e8cc79751f95c98678e66f3a3f6dca",
+      "bytes": 26360,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_pinky_MC_visual.STL": {
+      "sha256": "5ae38bab4f573bd147e5a5e231eb399e2396575884cd36e574235258a048e53b",
+      "bytes": 218284,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_pinky_MC_visual.obj": {
+      "sha256": "bd751c18fad2a8103383b1c68a8680dbdeceb6140c333fe78d88508e04cdf920",
+      "bytes": 147383,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_CMC_VL_visual.STL": {
+      "sha256": "ebaf499965a51e4b539b7ec5481efbddaf2003b69d0e5e72425a430cecd187b0",
+      "bytes": 317984,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_CMC_VL_visual.obj": {
+      "sha256": "d961e30db2b77a7e925ed4834030786b020fb4b19a5d3e6d6b969f0d815235a5",
+      "bytes": 218156,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_MC.STL": {
+      "sha256": "deb6d97eb2d7223d72c23ebb32f874644dcf78848389f14dcabe3016aae5dd6c",
+      "bytes": 149584,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_MC.obj": {
+      "sha256": "4a9c2388b2ccecc54dce8f7e4d8aa91c2cb7c943e643e9ea27847858e425f6cf",
+      "bytes": 97866,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_MCP_VL_visual.STL": {
+      "sha256": "30d656738130093b7023100c73fac065a173aaba2e4314034c050c984005d634",
+      "bytes": 300784,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_MCP_VL_visual.obj": {
+      "sha256": "636477e07b673d70ed7605bf78c0761a5151316aed80ad97ee49559ea098506d",
+      "bytes": 206207,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_MC_visual.STL": {
+      "sha256": "81f4bf8c39117b7bf7a4f0fdeb577948056139a84927adc55e9b049434a41a3b",
+      "bytes": 625334,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_MC_visual.obj": {
+      "sha256": "d6300d571e6a5354441171a6603e73abab6b8b053cf593efbcba555da6548fbc",
+      "bytes": 471954,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_PP.STL": {
+      "sha256": "795b35f943c4272314d5e72497aaea2ef998458b0259a6609577d3694aeff869",
+      "bytes": 85884,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_PP.obj": {
+      "sha256": "5ff3031cdcf22e8acda9ce8b25aeb832dfdff1effd3a518dd1d486fdf159c363",
+      "bytes": 54313,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_PP_visual.STL": {
+      "sha256": "1024905f9af3ad14160ce55d2e1d98fb7028274f7b267bee8b057754eb165faa",
+      "bytes": 719834,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/meshes/right_thumb_PP_visual.obj": {
+      "sha256": "24697c5a63b55a42bd73dd77a2183c4df99204d2f017230a9498b4636cc8b691",
+      "bytes": 545666,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/right_sharpa_wave.xml": {
+      "sha256": "43d9cb63d724889b69574a5e0981aee4a2f30d825c85f3098988e3a7a3bb9980",
+      "bytes": 23569,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/right_sharpa_wave/right_sharpa_wave_retarget.urdf": {
+      "sha256": "2883fe36c8191590f9856dc6f83e180821a7ed112fda7084b89904e5950f80e5",
+      "bytes": 33141,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom.obj": {
+      "sha256": "cf408c40f71472f47e75df0a626b6b8b6c8c761e899a6e51fcced2b7aace5c0c",
+      "bytes": 717097,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified.obj": {
+      "sha256": "a9f2f231f8e82f733c271d0295b05887bf420d8c15d695fa00e39e09f52d0bb4",
+      "bytes": 64652,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_mm.obj": {
+      "sha256": "36e915f43fc23ead501378a9361afec25a0af37c4a1d2dd41009e5ebb1cb16c2",
+      "bytes": 64985,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_000.obj": {
+      "sha256": "8039c78f2bec0bd2e69898409dc34fbe74153a84ca331940494d78cb4f6eadea",
+      "bytes": 1481,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_001.obj": {
+      "sha256": "984ddd5da6a3956e8dcd694ffa276833fd52bf2a4dea4f29125ee0074380b701",
+      "bytes": 1818,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_002.obj": {
+      "sha256": "743f41b91cac2ef91bc6ca2cd01f91b92a208db06de4d7f9f75cea4832ab4cd4",
+      "bytes": 736,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_003.obj": {
+      "sha256": "ac58a73085abad10c8c3b0f5cb1c5b0b37976a002fd83a1bb338f240906baf83",
+      "bytes": 1024,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_004.obj": {
+      "sha256": "711d13bb38d3ade319f610d8fbbe4f46460418570eb579ad7be51c85bd3e6062",
+      "bytes": 1920,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_005.obj": {
+      "sha256": "088f1ca81b2fed8e4df6264a2e95525c079bec94f3ca6f1d81280faee42b1850",
+      "bytes": 3407,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_006.obj": {
+      "sha256": "01d9c5e929bd4edd3e95ef9f61428781cf30022c184f99fc6c5ffb966aabd369",
+      "bytes": 2068,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_007.obj": {
+      "sha256": "36e3407f86112281b19fa5f29ed39c3ae4ad9298bf75779603042c19a41f0aa2",
+      "bytes": 1367,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_008.obj": {
+      "sha256": "dc0c93c1945abe649760716daca6dffb09450b602899c4f642b5e7413d9425bb",
+      "bytes": 1640,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_009.obj": {
+      "sha256": "e2af3e8001f2ca2b0c511f26221d09269e1b418d91774cd21ba11d5a253d3d65",
+      "bytes": 2370,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_010.obj": {
+      "sha256": "e2b83283bcd9f9e0df664b1f43258be30a02294287b16dd454908e15e451a34f",
+      "bytes": 2319,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_011.obj": {
+      "sha256": "13a1e3d47a2710e6d1b0d72a7a01ecee88d8a6616aca0160e035b82fdca78177",
+      "bytes": 1696,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/bottom_simplified/bottom_simplified_part_012.obj": {
+      "sha256": "9f762562a3b5e29fd0f4ed97ceb7e6a1521c9e0c7785303182df9ce28d827c4c",
+      "bytes": 2605,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/scissors.urdf": {
+      "sha256": "2d99ae94e2cbb3383e8fcbb4fd687f7bbe633a12528178460dc15ca189d43fd6",
+      "bytes": 8034,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top.obj": {
+      "sha256": "2201a0170507bc83061702fae0c4c65a75ca99126e639528d69a69243d15e235",
+      "bytes": 725032,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified.obj": {
+      "sha256": "63910866136a12c4c0a5992c02a7888757c2278a5e68bfccfd5f78cbf01c96f0",
+      "bytes": 64476,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_mm.obj": {
+      "sha256": "33d6a051cde00129c40bc079bf078b38ca0aa613f014f7f599a56733bbe84736",
+      "bytes": 64854,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_000.obj": {
+      "sha256": "27e1e6519ee36ab170b46f08821e0833daa8a0f28167e8902306b85e3ddad220",
+      "bytes": 1951,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_001.obj": {
+      "sha256": "7baa80c21ae5aadf2047278e13945a43fc403730838f51326cb86de34e6bc89f",
+      "bytes": 2124,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_002.obj": {
+      "sha256": "0fa03d291fb4f49bc477e61fa644e31188238c5f68a3dad5698923a499c5f5e7",
+      "bytes": 1003,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_003.obj": {
+      "sha256": "73ef07f8b59a964c377ab3af7e7e8e13986012cc69e50721f0c7ec16e70423e7",
+      "bytes": 1551,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_004.obj": {
+      "sha256": "0af72ec1b72e1bacf943ab0e8c3b26eff60df9ad590121e5c4f73b2c69d155df",
+      "bytes": 1934,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_005.obj": {
+      "sha256": "c9adc7cc7f6cda9a80aca5e52f9cf1d7011707028c8af123b0b65a77dbebb6c0",
+      "bytes": 1982,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_006.obj": {
+      "sha256": "7a1b966cc2c9d7364da5dd8e0747f0f08aa8d073c63802391a73870df3f5cc92",
+      "bytes": 2108,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_007.obj": {
+      "sha256": "2e25450d73c0a18490bf26e97da84567d5b760e9790dbbc6360ca68480dd6876",
+      "bytes": 2105,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_008.obj": {
+      "sha256": "6fecf22e2960b02207145c35e22d32faef0347241cd2cbee15e80b9f6a4139d0",
+      "bytes": 2311,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_009.obj": {
+      "sha256": "0604d93aa202818b8e8ba51bc486ffb7d6beec3596e3c2ea73bfd3012343b791",
+      "bytes": 1595,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_010.obj": {
+      "sha256": "e39ab0b2adb02d61351c7fcf9eecc577ecfde8934cc7b64a23e10b9a1ee7a168",
+      "bytes": 1385,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_011.obj": {
+      "sha256": "039bd05674342d560bd3514d9372743db649b0532c158d63c3c0182b40c11ad0",
+      "bytes": 1436,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_012.obj": {
+      "sha256": "76be5423dc66786cedb8a16074d90e57972fb234ff9a792f640dd6191b69c322",
+      "bytes": 1771,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_013.obj": {
+      "sha256": "e9aab7c107e3844308b722d390639fd4805b69ea75031d42ac406500ade7bd65",
+      "bytes": 1727,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_014.obj": {
+      "sha256": "d086d4399f08299611f3486231c758d4658dd8bfeee3fdabe3ce0954bd759693",
+      "bytes": 1878,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_015.obj": {
+      "sha256": "e2f658325e6a7e86a265d32cdaf5b6eafd7ee8cfc4d07d79741e17e4873b66b2",
+      "bytes": 1500,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors/top_simplified/top_simplified_part_016.obj": {
+      "sha256": "310b938afd696b6e46060582ad02fc6b8af7aef6ce99030033b56e3a055a9a79",
+      "bytes": 686,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors_bottom_25.npy": {
+      "sha256": "cdc2676449af662110f4c16355351729bae0c1affaa4b8039202807877b1b2e9",
+      "bytes": 728,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/sharpa_scissors/scissors_top_25.npy": {
+      "sha256": "10544a71f284f4fd61552ffa963b42bd29039134b166377a22ad60cd88eaee1e",
+      "bytes": 728,
+      "group": "data/runtime/sharpa_scissors",
+      "role": "runtime"
+    },
+    "data/runtime/shovel_snow/set/hdri/clear_morning.hdr": {
+      "sha256": "1ba6dc165663c2bb56d0baabbc9087119e283af814670dbaf75f9e6860c9a936",
+      "bytes": 2097202,
+      "group": "data/runtime/shovel_snow",
+      "role": "runtime"
+    },
+    "data/runtime/shovel_snow/set/shovel_snow.usdc": {
+      "sha256": "6c1818a2b9327ea90b087af5c4df7934f2c178afffd40f6d01f33fed28140a28",
+      "bytes": 31457304,
+      "group": "data/runtime/shovel_snow",
+      "role": "runtime"
+    },
+    "data/runtime/shovel_snow/set/textures/concrete_pavers/concrete_pavers_diff_2k.jpg": {
+      "sha256": "ac772172824543ce53a9ad60e0b7a00c02fcaf875ec6a65ae49806f6ae25539a",
+      "bytes": 3086820,
+      "group": "data/runtime/shovel_snow",
+      "role": "runtime"
+    },
+    "data/runtime/shovel_snow/set/textures/concrete_pavers/concrete_pavers_nor_gl_2k.jpg": {
+      "sha256": "e2c582e8cfbd1fd05a344fecba7d8cade8590ab2ebf24088118618a721c66149",
+      "bytes": 3724095,
+      "group": "data/runtime/shovel_snow",
+      "role": "runtime"
+    },
+    "data/runtime/shovel_snow/set/textures/concrete_pavers/concrete_pavers_rough_2k.jpg": {
+      "sha256": "b885c369528efb5c999577a49f60aeaa4c48b57f4a727c47d22fe3253f828f8d",
+      "bytes": 1324873,
+      "group": "data/runtime/shovel_snow",
+      "role": "runtime"
+    },
+    "data/runtime/shovel_snow/shovel_collider.npz": {
+      "sha256": "9f97a85b5bd37b264537cbd12d2a853e4f3f23592ddad9d6851118a05a09bea3",
+      "bytes": 24595,
+      "group": "data/runtime/shovel_snow",
+      "role": "runtime"
+    },
+    "data/runtime/tea/physics.npz": {
+      "sha256": "ea6e82b80a818f145562364f99bee4d1458cf608ef7bf00ce350bcce770899c3",
+      "bytes": 1580,
+      "group": "data/runtime/tea",
+      "role": "runtime"
+    },
+    "data/runtime/tea/scene.npz": {
+      "sha256": "97ccac7cf41abf1f7658f4b84463e05584031f4c98774b1947752507e3647c29",
+      "bytes": 32335723,
+      "group": "data/runtime/tea",
+      "role": "runtime"
+    },
+    "data/runtime/tea/textures/9bf03719631a6b14.png": {
+      "sha256": "562bb5edcd76f0b0e38d2865549d678f7d5e04b654fc2b9d7a0963ca19a9678a",
+      "bytes": 716543,
+      "group": "data/runtime/tea",
+      "role": "runtime"
+    },
+    "data/runtime/tea/textures/de6f5da5e8c0c1a5.png": {
+      "sha256": "55f17298962f425af653025a3a55f2234450b8cb77cc41db94ac77ed49e1a8c4",
+      "bytes": 1484092,
+      "group": "data/runtime/tea",
+      "role": "source"
+    },
+    "data/runtime/tea/textures/native_cloth_0_diffuse.png": {
+      "sha256": "4e9ef78817411d9828c8278265c2929dedab851fe74fc660465eda9b4139f453",
+      "bytes": 1481412,
+      "group": "data/runtime/tea",
+      "role": "runtime"
+    },
+    "data/runtime/tea/textures/native_cloth_0_normal.png": {
+      "sha256": "dc85129ec6dfb84abe12b14b2e591ff9910b2b4c4d6ff7264e4b4fff66e09dfd",
+      "bytes": 775139,
+      "group": "data/runtime/tea",
+      "role": "runtime"
+    },
+    "data/runtime/tea/textures/native_cloth_0_roughness.png": {
+      "sha256": "9f3fb7f1cef15b97a709cd750c7767c87afc58ade2c0d1f8d1a68b62078ed43b",
+      "bytes": 15151,
+      "group": "data/runtime/tea",
+      "role": "runtime"
+    },
+    "data/runtime/tea/textures/布袋_001_base_color.png": {
+      "sha256": "55f17298962f425af653025a3a55f2234450b8cb77cc41db94ac77ed49e1a8c4",
+      "bytes": 1484092,
+      "group": "data/runtime/tea",
+      "role": "source"
+    },
+    "data/runtime/tea/textures/布袋_001_normal.png": {
+      "sha256": "ddcdc110532ed6f044e07fff4ff90d4a08c7abcb903bf24468b87fdbc3b27b85",
+      "bytes": 37977,
+      "group": "data/runtime/tea",
+      "role": "source"
+    },
+    "data/runtime/tea/textures/布袋_001_roughness.png": {
+      "sha256": "a23283cad39310f70afa4f46849701d184256b589c68c9143b34f4ef6a7fed3f",
+      "bytes": 15157,
+      "group": "data/runtime/tea",
+      "role": "source"
+    },
+    "data/runtime/textiles/terry_hand_towel/loop_pile.jpg": {
+      "sha256": "05b7609a3387eb3579de0f405ab5400a143d3b582a027b74fd80962ffffcd06e",
+      "bytes": 391100,
+      "group": "data/runtime/textiles/terry_hand_towel",
+      "role": "runtime"
+    },
+    "data/runtime/textiles/terry_hand_towel/loop_pile_normal_gl.jpg": {
+      "sha256": "e3e430ff885bfd42ea367c966d55844b438fa721afde379b1d766986dec0a6f4",
+      "bytes": 494562,
+      "group": "data/runtime/textiles/terry_hand_towel",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/kin_p24.json": {
+      "sha256": "83f5b9c4704ecd6e8a2ec5317cef5c6ac0bff469bd805c87caf73ac16b0cce65",
+      "bytes": 257291,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/kitchen.usdc": {
+      "sha256": "dd09c156078b4f84e1f66984f89da2ec29619c7115818b41e526827717a86567",
+      "bytes": 1676514,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/bin_normal.png": {
+      "sha256": "1c90ecba5fef273482e650342cc2b0cc7d897f7fa10014101725d9912b67b614",
+      "bytes": 1316605,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/bin_tone.png": {
+      "sha256": "8af95959c3aeacfa34a769a98c4b44acff53ee45633d25f1e0bea41efb39af95",
+      "bytes": 1872153,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/box_albedo.png": {
+      "sha256": "326aef17359a1643c2b6b245207fe06056db952ae42e97ad78dafe2f25278b69",
+      "bytes": 350246,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/film_normal.png": {
+      "sha256": "4e1be4609a8f50cc596f64205ec37692e602faf963ba62f1d1bc657f54c04bc5",
+      "bytes": 7335802,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/paint_normal.png": {
+      "sha256": "dca4b5b051dab344ebd67c3d2af54cd678279141b86691724e02c13a8b1c51c5",
+      "bytes": 344148,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/paint_rough.png": {
+      "sha256": "115e0e000c285037950ee31fcbf2eee84aa2f7ac73ebd7b5ea4fce1965dd6566",
+      "bytes": 161409,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/shell_tone.png": {
+      "sha256": "13906d780c8dced2cf5eb9381687bda999d4eb20bcc1ccc0c8c9764e897bf134",
+      "bytes": 109116,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/trash_bag/set/textures/tape_normal.png": {
+      "sha256": "9ffc34b2df1e45815fa7b25f8ab845d373d8e156cbe3196d45087208cdf7f21b",
+      "bytes": 174029,
+      "group": "data/runtime/trash_bag",
+      "role": "runtime"
+    },
+    "data/runtime/wax_apple_cut/wax_apple.glb": {
+      "sha256": "8c7a1379701eafcda9eb9e6e9074c89899ecbb5b0029eb2a4e0a4e79f3993236",
+      "bytes": 3205956,
+      "group": "data/runtime/wax_apple_cut",
+      "role": "runtime"
+    },
+    "data/runtime/workcell/cutting_board/cutting_board_texture0.png": {
+      "sha256": "ed50f5086e1869917b0d4c4e1337d65d155720f54e05246a9b530030b0d90a8e",
+      "bytes": 4131548,
+      "group": "data/runtime/workcell/cutting_board",
+      "role": "runtime"
+    },
+    "data/runtime/workcell/cutting_board/cutting_board_visual.npz": {
+      "sha256": "17f645d24b5cb73ecbc28b207a5805974318a22748bf17e423a854d4ed855bda",
+      "bytes": 39329,
+      "group": "data/runtime/workcell/cutting_board",
+      "role": "runtime"
+    },
+    "data/runtime/zip_tie/source/Mama_zipTie_311.fbx": {
+      "sha256": "3e025240327bd2a36cb85d08dd98cf001925601466f5cac5eed2a62ce22da7f7",
+      "bytes": 2494896,
+      "group": "data/runtime/zip_tie",
+      "role": "source"
+    },
+    "data/runtime/zip_tie/textures/zipTie311_Mat_BaseColor.jpg": {
+      "sha256": "3bac26757864889df89895f4d2b523bd3211adaad099883137c4eb4033a67dca",
+      "bytes": 279508,
+      "group": "data/runtime/zip_tie",
+      "role": "runtime"
+    },
+    "data/runtime/zip_tie/textures/zipTie311_Mat_Normal.jpg": {
+      "sha256": "eb37a0976390e104784f40c7993dac0742e6a28efc53f2ef1c20f07a306473f5",
+      "bytes": 1388358,
+      "group": "data/runtime/zip_tie",
+      "role": "runtime"
+    },
+    "data/runtime/zip_tie/textures/zipTie311_Mat_Roughness.jpg": {
+      "sha256": "165161ea51d9b49405297fe6c676919b2470838a5a95b3c791c9491f8833c2ab",
+      "bytes": 3114072,
+      "group": "data/runtime/zip_tie",
+      "role": "runtime"
+    },
+    "data/runtime/zip_tie/zip_tie_collision.obj": {
+      "sha256": "bc69972f9c33d81b37291f14d8e7bd3f86d177b67367b48932a938f314870e56",
+      "bytes": 206770,
+      "group": "data/runtime/zip_tie",
+      "role": "runtime"
+    },
+    "data/runtime/zip_tie/zip_tie_render.glb": {
+      "sha256": "36058160decfa4f0b681aabf962996c66adce82c2c1b89924c7d05c3f28ab275",
+      "bytes": 7856896,
+      "group": "data/runtime/zip_tie",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/bench_albedo.jpg": {
+      "sha256": "824f0dde213900aeec9b096d383d74eaefe12102aa6e285dee49151c12bf33d4",
+      "bytes": 1708036,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/bench_normal.jpg": {
+      "sha256": "549f872650f124a0576d37389e0cbfe707c3ca44c95fc6f29f7fa6e688a5a4d2",
+      "bytes": 1927924,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/bench_rough.jpg": {
+      "sha256": "807fa4d0d5da524311b716e53484fc5d67d5e14df292889b679e69bcbeab0cee",
+      "bytes": 1965350,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/metal_albedo.jpg": {
+      "sha256": "76a1f258dcaf2ae7a0725250ce910ded25ed8dfb31d792d0e2125800a473bd26",
+      "bytes": 80745,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/metal_normal.jpg": {
+      "sha256": "497c1422b4d2a136b3ab6b2b29c935805c2832b6f1fd7e34d86c108ec1a17147",
+      "bytes": 91380,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/metal_rough.jpg": {
+      "sha256": "45802d51fc74d1ff4a04c49958a3ba581c3dcebd9c2ca645f387cc84af6f696d",
+      "bytes": 117325,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/mould_normal.jpg": {
+      "sha256": "c709a452f019fa2168b7171bf64b7ca12df564be2b6e2f65843e347985c19ead",
+      "bytes": 64820,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/mould_rough.jpg": {
+      "sha256": "d39d5f582911e0b734553304b9ae8a0358629e24b7ac2a2fc3dfee866ea7347e",
+      "bytes": 133003,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/oak_albedo.jpg": {
+      "sha256": "6d186999c65f5c87f74feecda4335bb66200d3b66c06d74e024ff54d6c1f3452",
+      "bytes": 873336,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/oak_normal.jpg": {
+      "sha256": "7c8af57dd0848bb10723369cd6c62a23ed6716f4d745ef774b24ecb03221217c",
+      "bytes": 574595,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/oak_rough.jpg": {
+      "sha256": "2f0c592f2b2abab208ca17d2f634ed87f11ab7d2eeccd03d6365ddd416e5091c",
+      "bytes": 683429,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/rubber_albedo.jpg": {
+      "sha256": "b27b00bce75357ca0028742bcf4322c8a4046355d71b6ce19c07b80c164c5ee8",
+      "bytes": 137327,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/rubber_normal.jpg": {
+      "sha256": "045cbcbc4ec58520c7beb872ad99d872ff5cc4689c44c1578a39417c26af4ccc",
+      "bytes": 441418,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/rubber_rough.jpg": {
+      "sha256": "3b00184e58a167f85f481030f07ec0b3476b6f9bb6b3209eb095cdf4b9edb00c",
+      "bytes": 214061,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/measure_board/shop.hdr": {
+      "sha256": "c2bf31836a7ef304f672068887cd6d9e73e2971ad41e84fd234a027d98755ea7",
+      "bytes": 1716794,
+      "group": "data/runtime/measure_board",
+      "role": "runtime"
+    },
+    "data/runtime/piano/C3.mp3": {
+      "sha256": "bb70dd921d81b3dda561c19b5c029292ae5a6fba1947e364bf274218ce19a9d1",
+      "bytes": 78036,
+      "group": "data/runtime/piano",
+      "role": "runtime"
+    },
+    "data/runtime/piano/C4.mp3": {
+      "sha256": "689eaa4c2fd7f29a2cc0e386eec462156d523a87d701269e5e2458e66056f4f6",
+      "bytes": 78718,
+      "group": "data/runtime/piano",
+      "role": "runtime"
+    },
+    "data/runtime/piano/Ds3.mp3": {
+      "sha256": "4fe73ea3f2c59a1dbfb35cff1d9d8a9e38cb12ef39a91a13083729544cdafed5",
+      "bytes": 78717,
+      "group": "data/runtime/piano",
+      "role": "runtime"
+    },
+    "data/runtime/piano/Ds4.mp3": {
+      "sha256": "663e8bb3e2d0fa23a30526dcd7ab0e42609c193c07025647ef46badcf81ec211",
+      "bytes": 73519,
+      "group": "data/runtime/piano",
+      "role": "runtime"
+    },
+    "data/runtime/piano/Fs3.mp3": {
+      "sha256": "960fefd90f56608b7edf958dadfeca893cff5744ab9034d61e419401fe45ce9c",
+      "bytes": 77933,
+      "group": "data/runtime/piano",
+      "role": "runtime"
+    },
+    "data/runtime/piano/Fs4.mp3": {
+      "sha256": "613652f5c96e35736ce6a46bc4ddb6ba1076d1fb16a35a4c22c14e67efdde57c",
+      "bytes": 68219,
+      "group": "data/runtime/piano",
+      "role": "runtime"
+    }
+  },
+  "demos": {
+    "apple_peeling": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "balloon_pump": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official"
+      ]
+    },
+    "banana": {
+      "groups": [
+        "data/runtime/banana",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ],
+      "source_groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official"
+      ]
+    },
+    "bead_sweeping": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "board_wipe": {
+      "groups": [
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "board_wipe_whiteboard": {
+      "groups": [
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "bottle_flip": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official"
+      ]
+    },
+    "bottle_opening": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/bottle_opening/innerscene"
+      ]
+    },
+    "bulb_installation": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "cake_piping": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "carton_knot": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "cherry_tomato_pick": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/cherry_tomato_pick"
+      ]
+    },
+    "courier_bag": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/sets/home_rooms",
+        "data/runtime/courier_bag"
+      ]
+    },
+    "der_bin_pick": {
+      "groups": [
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "digital_human": {
+      "groups": [
+        "data/runtime/digital_human"
+      ]
+    },
+    "dispense_soft_serve": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/sets/home_rooms"
+      ]
+    },
+    "dough_shaping": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "flip_a_pancake": {
+      "groups": [
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "garment_folding": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "glue_two_boards": {
+      "groups": [
+        "data/runtime/glue_two_boards",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "granular_bag": {
+      "groups": [
+        "data/runtime/granular_bag"
+      ]
+    },
+    "hammer_nail": {
+      "groups": [
+        "data/runtime/hammer_nail",
+        "data/runtime/glue_two_boards",
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "hang_a_hand_towel": {
+      "groups": [
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/textiles/terry_hand_towel"
+      ]
+    },
+    "ice_scooping": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "ingredient_rinsing": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "juice_box_straw": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "launch_a_pullback_car": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "insole_trimming": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "lemon_tea": {
+      "groups": [
+        "data/runtime/plants/potted_plant_02",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/sets/home_rooms"
+      ]
+    },
+    "lime_peeling": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "lime_slicing": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "lychee": {
+      "groups": [
+        "data/runtime/lychee",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/sets/home_rooms"
+      ]
+    },
+    "make_pop_up_toast": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "marker_unbundling": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "measure_board": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "drive_nail": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "piggy_bank": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "pull_nail": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "meat_cutting": {
+      "groups": [
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "meat_transfer": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "mopping": {
+      "groups": [
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "move_boxes_by_hand_truck": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "newton_mpm_pour": {
+      "groups": [
+        "data/runtime/newton_mpm_pour",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "noodle_pulling": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "noodle_shaving": {
+      "groups": [
+        "data/runtime/robots/franka_panda"
+      ]
+    },
+    "padlock": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "pick_up_a_sheet_of_paper": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/sets/home_rooms",
+        "data/runtime/courier_bag"
+      ]
+    },
+    "pipette_transfer": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "plastic_bag": {
+      "groups": []
+    },
+    "play_a_chime_phrase": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "power_screwdriver": {
+      "groups": [
+        "data/runtime/nut_bolt",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official"
+      ]
+    },
+    "press_a_pot_of_coffee": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "punch_a_filing_sheet": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "put_wall": {
+      "groups": [
+        "data/runtime/robots/unitree_g1",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "refill_a_soap_bottle": {
+      "groups": [
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "repot_a_houseplant": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/plants/potted_plant_02"
+      ]
+    },
+    "rod_zip_tie": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/zip_tie"
+      ]
+    },
+    "roll_lint_off_a_sleeve": {
+      "groups": [
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "run_and_shut_a_faucet": {
+      "groups": [
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "scissors_cutting": {
+      "groups": [
+        "data/runtime/sharpa_scissors",
+        "data/runtime/robots/dual_fr3_linker_l20"
+      ]
+    },
+    "scoop_ice_cream": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/workcell/cutting_board",
+        "data/runtime/sets/home_rooms",
+        "data/runtime/scoop_ice_cream"
+      ]
+    },
+    "scoop_ice_cream_hardware": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/sets/home_rooms"
+      ]
+    },
+    "screw_nut": {
+      "groups": [
+        "data/runtime/nut_bolt",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "shoelace_knot": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "shovel_snow": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/shovel_snow"
+      ]
+    },
+    "sand_raking": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "stamp_transfer": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "tea": {
+      "groups": [
+        "data/runtime/tea"
+      ]
+    },
+    "thermal_partial_pour": {
+      "groups": [
+        "data/runtime/newton_mpm_pour",
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/sets/home_rooms"
+      ]
+    },
+    "watercolor": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "toothpaste": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "tote_braking": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "trash_bag": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/trash_bag",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/sets/home_rooms",
+        "data/runtime/textiles/terry_hand_towel"
+      ]
+    },
+    "tv_service": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "wax_apple_cut": {
+      "groups": [
+        "data/runtime/fruit_cut",
+        "data/runtime/workcell/cutting_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors",
+        "data/runtime/wax_apple_cut"
+      ]
+    },
+    "wring_sponge": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "yarn_unpacking": {
+      "groups": [
+        "data/runtime/robots/franka_panda",
+        "data/runtime/robots/wuji_hand2_beta2_official"
+      ]
+    },
+    "yolk_separation": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "remote_battery": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "flower_arranging": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "jianbing": {
+      "groups": [
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "piano": {
+      "groups": [
+        "data/runtime/piano",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "pool_shot": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "newtons_cradle": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    },
+    "tabletop_basketball": {
+      "groups": [
+        "data/runtime/measure_board",
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/robots/sharpa_wave_official",
+        "data/runtime/sharpa_scissors"
+      ]
+    }
+  }
+}

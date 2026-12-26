@@ -1,0 +1,20 @@
+sim:
+  dt: 0.01
+  duration: 4.4
+beam:
+  length_m: 0.200
+  width_m: 0.024
+  thickness_m: 0.010
+  young_pa: 8000000
+  poisson_ratio: 0.28
+  density_kg_m3: 1000
+fixture:
+  control: displacement
+  span_m: 0.160
+  elements_in_span: 32
+  initial_clearance_m: 0.0015
+  stroke_m: 0.0075
+  peak_load_n: 1.0
+  hold_before_s: 0.40
+  ramp_s: 1.15
+  hold_loaded_s: 0.70

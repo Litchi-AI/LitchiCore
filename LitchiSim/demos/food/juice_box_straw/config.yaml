@@ -1,0 +1,4 @@
+trial: straw
+render:
+  width: 960
+  samples: 17

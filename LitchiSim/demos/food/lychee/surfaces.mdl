@@ -1,0 +1,67 @@
+// Object-space finishes for parts without texture coordinates (robot shells, ceramics, bark).
+mdl 1.7;
+
+import ::anno::*;
+import ::base::*;
+import ::math::*;
+import ::state::*;
+import ::tex::*;
+import ::OmniSurface::OmniSurfaceBase::*;
+import ::OmniSurface::OmniShared::*;
+
+// Fractal noise in [0, 1] at a spatial frequency in cycles per metre of the object's own frame.
+float noise(uniform float frequency, uniform float seed, uniform int levels)
+{
+    return ::base::perlin_noise_texture(
+        uvw: ::base::transform_coordinate(
+            transform: ::base::rotation_translation_scale(
+                rotation: float3(0.0), translation: float3(seed, 0.37 * seed, 0.71 * seed), scaling: float3(frequency)),
+            coordinate: ::base::coordinate_source(coordinate_system: ::base::texture_coordinate_object)),
+        color1: color(0.0), color2: color(1.0), noise_levels: levels).mono;
+}
+
+float3 grain(uniform float strength, uniform float frequency, uniform int levels)
+{
+    return ::base::perlin_noise_bump_texture(
+        uvw: ::base::transform_coordinate(
+            transform: ::base::rotation_translation_scale(
+                rotation: float3(0.0), translation: float3(0.0), scaling: float3(frequency)),
+            coordinate: ::base::coordinate_source(coordinate_system: ::base::texture_coordinate_object)),
+        factor: strength, noise_levels: levels);
+}
+
+// A handled, slightly uneven finish: smudges change the gloss, faint mottling changes the colour,
+// and a fine moulded grain breaks up the highlight.
+export material Handled(
+    color base_color = color(0.7),
+    color stain_color = color(0.5),
+    float stain = 0.0,
+    float roughness = 0.35,
+    float metalness = 0.0,
+    float specular = 0.8,
+    float coat = 0.0,
+    float coat_roughness = 0.1,
+    float smudge = 0.12,
+    uniform float smudge_frequency = 90.0,
+    float mottle = 0.04,
+    uniform float mottle_frequency = 40.0,
+    uniform float grain_strength = 0.0,
+    uniform float grain_frequency = 6000.0,
+    uniform float edge_radius = 0.0
+) = let {
+    float fine = noise(smudge_frequency, 3.1, 5);
+    float wide = noise(mottle_frequency, 7.7, 4);
+    float spot = math::smoothstep(0.52, 0.72, noise(mottle_frequency * 2.3, 1.9, 5));
+    color tint = base_color * (1.0 + mottle * 2.0 * (wide - 0.5));
+} in ::OmniSurface::OmniSurfaceBase::OmniSurfaceBase(
+    diffuse_reflection_weight: 1.0,
+    diffuse_reflection_color: math::lerp(tint, stain_color, stain * spot),
+    diffuse_reflection_roughness: 0.2,
+    metalness: metalness,
+    specular_reflection_weight: specular,
+    specular_reflection_roughness: math::clamp(roughness + smudge * 2.0 * (fine - 0.5) + 0.5 * smudge * (wide - 0.5), 0.03, 1.0),
+    coat_weight: coat,
+    coat_roughness: coat_roughness,
+    round_edges_radius: edge_radius,
+    geometry_normal: grain(grain_strength, grain_frequency, 2)
+);

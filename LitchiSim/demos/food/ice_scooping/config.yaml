@@ -1,0 +1,8 @@
+hz: 1000
+friction: 0.085
+
+ice_c: -0.10
+room_c: 22.0
+handle_um: 0.0
+lubricate: true
+rest_s: 0

@@ -1,0 +1,12 @@
+hz: 500
+substeps: 4
+pitch: 0.0016
+young: 130000.0
+toughness: 42.0
+mu: 0.70
+hold: 0.0535
+depth: 0.0005
+peel: 0.022
+yaw: 0.0
+tilt: 0.0
+shift: 0.0

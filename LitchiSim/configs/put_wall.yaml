@@ -1,0 +1,25 @@
+sim:
+  dt: 0.03333333333333333
+  substeps: 30
+  duration: 104.0
+  warmup: 0.6666666666666666
+  every: 1
+
+assets:
+  robot: data/runtime/robots/unitree_g1/g1_29dof_with_hand.xml
+  hands: data/runtime/robots/wuji_hand2_beta2_official/mjcf
+
+task:
+  seed: 7
+  scan_dwell_s: 0.27
+  parcels:
+    - {barcode: "6901234567892", product: poly_small, slot: 3}
+    - {barcode: "6901234567908", product: poly_large, slot: 1}
+    - {barcode: "6901234567915", product: carton_flat, slot: 4}
+    - {barcode: "6901234567922", product: carton_small, slot: 2}
+
+render:
+  camera:
+    position: [-2.62, -2.78, 1.95]
+    look_target: [0.30, -0.10, 0.85]
+    focal: 35.0

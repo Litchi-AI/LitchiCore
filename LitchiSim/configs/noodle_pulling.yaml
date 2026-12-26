@@ -1,0 +1,63 @@
+sim:
+  dt: 0.01
+  substeps: 2
+dough:
+  segments: 192
+  radius_m: 0.019
+  density_kg_m3: 1130.0
+  young_pa: 52000.0
+  iterations: 10
+  yield_strain: 0.105
+  flow_s: 28.0
+  bending: 0.014
+  damping_s: 5.0
+motion:
+  folds: 4
+  initial_span_m: 0.235
+  pull_span_m: 0.620
+  pull_height_m: 0.520
+  gather_points_m: [[-0.133, -0.033, 0.600], [-0.075, 0.013, 0.616]]
+  pull_s: 1.24
+  hold_s: 0.24
+  gather_s: 0.83
+  settle_s: 0.42
+  catch_s: 0.39
+  display_s: 0.85
+  handoff_reach_m: 0.135
+  catch_reach_m: 0.068
+  max_diameter_mm: 10.0
+robot:
+  urdf: data/runtime/robots/franka_panda/panda.urdf
+  bases_m: [[-0.40, 0.39, 0.155], [0.31, 0.39, 0.155]]
+  yaw_deg: [-48, -118]
+  grip_yaw_deg: [0, 0]
+scene:
+  worktop_m: 0.12
+render:
+  fps: 25
+  camera:
+    position: [0.80, -1.56, 1.03]
+    look_target: [0.0, 0.06, 0.43]
+    vertical_fov_deg: 37
+  # The film replays the recorded action in the noodle shop (demos/food/noodle_pulling/look).
+  film:
+    fps: 30
+    width: 1920
+    height: 1080
+    samples: 12          # per shutter sample; each frame averages 3 to 14 of them
+    take_frames: 64      # film frames per stage
+    grade: {saturation: 1.05, contrast: 0.12, vignette: 0.16, grain: 0.008}
+    print: {exposure_ev: 0.3, warmth: [1.08, 1.0, 0.93], contrast: 0.18}  # applied while encoding
+    start_s: 0.2
+    # While the receiving hand slides down to the loop, its wrist grazes the dough in the recording; those
+    # moments are short side shots. The loop for small windows leaves out every shot with loop: false.
+    shots:
+      - {start_s: 0.0, eye_m: [0.10, -1.46, 0.92], aim_m: [0.0, 0.0, 0.465], travel_m: [-0.04, 0.05, 0.0], lens_mm: 64, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5]}
+      - {start_s: 1.55, eye_m: [0.50, -1.75, 0.98], aim_m: [0.0, 0.05, 0.42], travel_m: [-0.05, 0.04, 0.0], lens_mm: 38, f_stop: 4.0, focus_m: [0.0, 0.0, 0.5], loop: false}
+      - {start_s: 3.42, eye_m: [0.20, -1.42, 0.97], aim_m: [0.0, 0.0, 0.435], travel_m: [-0.05, 0.05, 0.0], lens_mm: 66, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5]}
+      - {start_s: 5.92, eye_m: [0.50, -1.36, 0.95], aim_m: [0.0, 0.0, 0.44], travel_m: [-0.02, 0.01, 0.0], lens_mm: 66, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5], loop: false}
+      - {start_s: 6.5, eye_m: [-0.16, -1.38, 0.84], aim_m: [0.0, 0.0, 0.455], travel_m: [0.05, 0.04, 0.0], lens_mm: 70, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5]}
+      - {start_s: 9.04, eye_m: [0.50, -1.36, 0.95], aim_m: [0.0, 0.0, 0.44], travel_m: [-0.02, 0.01, 0.0], lens_mm: 66, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5], loop: false}
+      - {start_s: 9.62, eye_m: [-0.02, -1.35, 0.66], aim_m: [-0.04, 0.0, 0.465], travel_m: [-0.08, 0.0, 0.0], travel_aim_m: [-0.10, 0.0, 0.0], lens_mm: 77, f_stop: 4.0, focus_m: [0.0, 0.0, 0.48]}
+      - {start_s: 12.12, eye_m: [0.40, -1.20, 0.74], aim_m: [0.0, 0.0, 0.465], travel_m: [-0.03, 0.01, 0.0], lens_mm: 66, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5], loop: false}
+      - {start_s: 12.98, eye_m: [-0.18, -1.28, 0.76], aim_m: [0.0, 0.0, 0.47], travel_m: [0.05, 0.04, 0.0], lens_mm: 68, f_stop: 3.2, focus_m: [0.0, 0.0, 0.5]}

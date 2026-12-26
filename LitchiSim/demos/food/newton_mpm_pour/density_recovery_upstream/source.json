@@ -1,0 +1,103 @@
+{
+  "upstream_repository": "https://github.com/gdaviet/newton",
+  "upstream_head": "8a718b3d025fa443c9d605430f9a3e371040c57b",
+  "license": "Apache-2.0",
+  "upstream_files": {
+    "test_implicit_mpm_recovery.py": {
+      "sha256": "03d5776d4fc61a77f42553a4788b475a2822f749ee0c5ff6595503816c7222c6",
+      "bytes": 17875
+    },
+    "density_measurement.py": {
+      "sha256": "213675be5cba8bff6019803d0a458effdf2ca52cee7dac960a56886feefc059a",
+      "bytes": 17119
+    },
+    "pyproject.toml": {
+      "sha256": "8867ac05370442b6f5fe2296bd3a202013488b42baefc17948bafa5755e650c2",
+      "bytes": 11082
+    },
+    "LICENSE.md": {
+      "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
+      "bytes": 10174
+    },
+    "solver_implicit_mpm.py": {
+      "sha256": "90cff7b5b250954ba1b71bc076df63b4397a1e1acad9840de6ca1a2495294ba1",
+      "bytes": 232361
+    },
+    "implicit_mpm_solver_kernels.py": {
+      "sha256": "ed574106511127538b6bee68714a1b44d3c5cd9b7bd4282c0fa31ff84a0e5765",
+      "bytes": 60609
+    },
+    "rasterized_collisions.py": {
+      "sha256": "b633a479b78ac2fddf72de89995a999d33121a2589318a1e888044a2438e3d1d",
+      "bytes": 48352
+    }
+  },
+  "supported_native_version": "1.7.0",
+  "native_pin_scope": [
+    "rheology_solver_kernels.py",
+    "solver_implicit_mpm.py",
+    "solve_rheology.py",
+    "implicit_mpm_solver_kernels.py",
+    "implicit_mpm_model.py"
+  ],
+  "reviewed_assembly_sha256": "875c3247efdc70132c8d3b163fdf05fcf18dbc63b2c73c01020591b013f244a1",
+  "selected_function_AST_sha256": {
+    "_volume_recovery_kernels.py": {
+      "quadratic_bspline_integral": "e4449faf2b33569f575364c4a2a2718c95d29405a69a94169ae34808ebc92770",
+      "cubic_bspline_integral": "cd291490d55e56ffb57059a2103112a2272d04e134fbae8a8880f65b02ba1872",
+      "half_box_lower": "181e00a47b6197f12be8259546bced163e7e7c1f231a17f888d0891eb6c5b52d",
+      "free_kernel_mass": "a93f133870a39beda73be9bfa6850a7cd8e0928dfc46ccb6721d1248efeb7aad",
+      "deformed_particle_volumes": "f30b5aa2a5f67e3ccccf374e7d5e9e0da512c0dbb23c9141c2d90bbf1bcd0261",
+      "free_box_mask": "557dfa7f44280f48301b31d60fbb9354edc5e224a22e9029074bd0c26c756143",
+      "make_free_box_mask_kernel": "69256a54924ba859b2021073a64413b856be7be4781030a63a86f2f472174fa4",
+      "make_grid_volume_kernel": "19b9563424a607d9209c6dd5e0dddd244a18568e683dd630a5a7331e1e5a2169",
+      "make_grid_capacity_kernel": "002eeaa977c95de666e3cc00e07fb9bc760865242f39206c20d84cb2b112ccc3",
+      "make_grid_readback_kernel": "d6df7b5ffd502c8acc29398236bcdded2a57657ffa4bcc8de1771b1e91b9ca3f",
+      "feedback_offset_values": "dccef32dd717dfba27d89cbe2d932649810c2cdc2e62254b3ab49656f84b385f",
+      "point_density_offset": "f14ef4f7dbae47eced0038c0542b328ac39aba36a87d907485445a7195b5178f",
+      "critical_offset_values": "bcac61dfb6ce16d3f7c7847bee108ded004a2cf1c01e8bcf337e56d45078ecd5",
+      "add_critical_strain_offset": "f63c3c13315567962c763c9766c5148a9b8e356fac0bf0ed9c40170e96f06087"
+    },
+    "_volume_recovery_grid.py": {
+      "quadratic_bspline": "bf2fe624176b186d6e078ece4506b26a01c0c646b5b00557b3f17b32a8469721",
+      "make_cell_locator": "efc5a3ad46b9d610e6de106e420a91c97c9a54ee0ca1d95ac5064422391bdc25"
+    },
+    "_volume_recovery_particle.py": {
+      "cubic_bspline": "fa3c97d40c66f1cb574a17d4a592696ba3e359d49d9020a4a5aff8a7793ef731",
+      "make_particle_volume_kernel": "719aa01cf98d6357feb33b19e80b5cc1929c5b5d11dd9352c050c530bd96cb54",
+      "make_particle_capacity_kernel": "54da56686f53b3e01954d5aa7266547614e7b36e98fb290875d51061e4b8570b"
+    }
+  },
+  "local_compatibility": {
+    "signed_RHS": "negative-only addition completes pinned signed preprocess; original postprocess handles original offset once",
+    "collider_measurement": "native INFINITY nearest query only during matching available-kernel measurement, restored in finally",
+    "plastic_history": "after native P0 unapply, exact native inverse_scale_sym_tensor supplies omitted /(2*M) when hardening=false and particle history active",
+    "supported_material": "hardening0/E>=native INFINITY/explicit particles warmstart",
+    "particle_state_or_material_repair": false
+  },
+  "particle_measurement": {
+    "kernel_support_radius_voxels": 1.0,
+    "kernel_scale_voxels": 0.5,
+    "physical_volume": "reference volume*det(Fe), no Jp density",
+    "center_pic": "one geometry-indexed center per physical ID; finalized prefix validated, capacity tail unconsumed and unmodified",
+    "native_GIMP": "unchanged quadrature/fractions integrate offsets once after one native base assembly",
+    "Warp_center_PIC_source_sha256": "445467c594016bbabb4536acb722eb48eb70962d5e4876c9f05ef9c02673a60a"
+  },
+  "local_point_impulse_bounds": {
+    "native_solver_sha256": "f57463b4d08a574844fb651f0a6b8fda1e9c3ca0773d981ae1cd9f9eba9e67c9",
+    "scope": "positive recovery; single-world P0/particles/uncapped pic collider",
+    "local_helper": "_point_warmstart.py",
+    "change": "Guard NULL_QP=-1 and all physical-ID bounds in point impulse gather/scatter; keep entire CSR and native strain/history operations.",
+    "duplicate_semantics": "Native valid concurrent assignment retained; no deterministic reduction guarantee."
+  },
+  "critical_packing": {
+    "default": 0.0,
+    "requires": "positive GRID recovery/P0/uncapped pic/native critical_fraction0; all existing material/world/particles restrictions",
+    "physical_particle_law": "max(c*A/phi-1,0), matching existing GRID measured and available fractions",
+    "strain_integration": "original native GIMP quadrature and P0 weights once; independent nonnegative allowance",
+    "combination": "P0 identity basis before signed RHS bridge; native critical offset disabled to avoid double count",
+    "direct_particle_or_history_edit": false,
+    "reviewed_outputs_prototype_sha256": "ca134c6137d1be5ad29b69214d19d12ce67eccd4867fa7a5c8142b78274da8bd",
+    "water_quality_or_recipe_adoption": false
+  }
+}

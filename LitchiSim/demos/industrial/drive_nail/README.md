@@ -1,0 +1,35 @@
+# Drive and pull a nail
+
+[Watch the full operation](../../../media/demos/drive-and-pull-a-nail.mp4) · [Watch just the extraction](../../../media/demos/pull-a-nail-with-a-claw-hammer.mp4)
+
+A Franka FR3 and Sharpa Wave hand make seven progressively lower strokes on a 32 mm nail started 9 mm into the board. The task ends with the hammer raised and enough shank exposed to get a claw under the cap. The companion [pull task](../pull_nail/README.md) can continue directly from that state. The other FR3 stays clear of the work. The hammer starts within the curled fingers, with its face 9 mm above the head.
+
+## Run
+
+Use the same environment and assets as [Pull a nail with a claw hammer](../pull_nail/README.md). Supply new recording directories under the Harness output tree. The two invocations below score the tasks separately.
+
+```sh
+python -m litchisim.cli.main run drive-nail --headless --record <taps>
+python -m litchisim.cli.main run pull-nail --from-drive <taps> --headless --record <pull>
+```
+
+Run the whole operation, render from one state sequence or check missed contacts with the following commands.
+
+```sh
+python -m litchisim.cli.main run drive-nail --mode both --headless --record <full>
+python -m litchisim.cli.main run drive-nail --mode both --record <movie> --renderer-python <ovrtx-python>
+python -m litchisim.cli.main run drive-nail --mode hover --headless
+python -m litchisim.cli.main run pull-nail --from-drive <taps> --mode miss --headless
+```
+
+The drive ends at 5.08 s, after the seventh rebound. The same grip presents the claw at a shallower angle to slide under the lower cap. The record contains the complete MuJoCo integration state, including velocity and solver warm start, the bore friction history, physical settings and the controller clock. A successful drive enables continuation. It uses the recorded rate, initial embedment and wood coefficient. The first sample of the second task is the next physical step. Each task writes `simulation.json` and `record.npz`. To check continuity under the same build and settings, concatenate both recordings along the time dimension and compare `poses` and `trace` with the full recording. Compare the final `integration` and `bore` arrays as well.
+
+## Solver scope
+
+The [default configuration](../../../configs/drive_nail.yaml) selects the drive phase. [run.py](run.py) calls [simulate.py](simulate.py), which uses the free hammer, nail and timber and the shared [contact loop](../pull_nail/simulate.py). This is a single-world offline MuJoCo reference. An open-loop joint trajectory closes the fingers around the handle and cycles the wrist. The handle has no attachment, the stock has no clamp and the nail can move and rotate independently. The same hand keeps the same grip throughout the wrist turn.
+
+The [original hammering task](../../industrial/hammer_nail/README.md) supplies the [depth-dependent resistance law](../../industrial/hammer_nail/board.py). Its original Panda setup and full seating goal remain available separately as `hammer-nail`. This task uses the shared pilot hole and computes the force bound from current embedment with opposite reactions on the nail and board. The inward limit is 1.65 times the withdrawal limit throughout both tasks, representing greater resistance to advancement. The workpiece is rigid, with no splitting, crushing, or bending model. The force ratio, dimensions and friction are illustrative. No additional solver ID is introduced.
+
+Seven distinct impacts must advance the nail by more than 14 mm in total and leave it 24 to 27 mm deep. The reported gap measures the centre of the cap underside along the board normal. A side view keeps the same crop for the last five blows. The evaluator checks grip at impact, approach speed, centring, travel in the first 20 ms of each tap, overlap, board drift and arm speed. The pull requires separate measured claw loads, tip clearance, release and settlement. Hovering should leave the depth effectively unchanged. Missing with the claw should leave the driven nail in place.
+
+The [framing clip](https://www.pexels.com/video/house-framer-pulling-nails-out-of-board-with-hammer-20663033/) informs the claw approach and tool proportions. The preceding blows, continuous turn and final release are simulated additions. The [shared materials](../../industrial/measure_board/README.md#materials-and-lighting) follow the board and tool in local coordinates. The close views use the same time samples as the wide shot.

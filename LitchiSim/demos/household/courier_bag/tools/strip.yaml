@@ -1,0 +1,54 @@
+# Courier-bag tie-law calibration: a 200 x 80 mm strip of 60 um co-ex PE mailer film torn along its perforation on a desk
+# (demos/household/courier_bag/tools/strip.py). Units SI.
+sim:
+  device: cuda:0
+
+strip:
+  length_m: 0.200
+  width_m: 0.080
+  cell_m: 0.00125
+  pretorn_m: 0.015
+  tie_every: 2            # 2.5 mm pitch
+  clamp_m: 0.004
+
+film:
+  spring_ke_n_m: 12000.0  # E h = 200 MPa x 60 um
+  spring_kd_n_s_m: 0.02
+  compression: 0.05
+  areal_density_kg_m2: 0.055
+  bending_ke: 7.0e-3
+  bending_kd: 1.0e-5
+  triangle_kd: 1.0e-4
+  air_drag_kg_m3: 0.72
+
+tie:
+  tie_ke_n_m: 12000.0
+  tie_peak_n: 0.6
+  tie_energy_j: 5.0e-4
+  edge_stretch: 0.04      # a broken tie leaves the torn edge beside it 4 % longer (drawn-out ligament)
+
+pull:
+  fps: 24.0
+  hold_s: 0.2
+  lift_s: 0.5
+  pause_s: 0.4                # the preview starts after the lift (the tab pinched in the air)
+  lift_to_m: [0.012, 0.025]   # pad centre (dx, dz) after the lift
+  pull_to_m: [0.320, 0.130]   # ... at the end of the pull: a ~135 deg peel that reaches the far clamp
+  pull_speed_m_s: 0.15
+  lift_deg: 70.0
+  flip_deg: 135.0
+  end_hold_s: 0.9
+
+contact:
+  contact_radius_m: 0.0003
+  contact_ke: 2000.0
+  friction: 0.4
+  self_contact: true
+  self_contact_margin_m: 0.0003
+  self_contact_gap_m: 0.0006
+
+solver:
+  substeps: 32
+  iterations: 10
+  preroll_frames: 12
+  cuda_graph: true

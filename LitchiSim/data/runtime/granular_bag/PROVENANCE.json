@@ -1,0 +1,29 @@
+{
+  "schema": "litchisim.native-scene/v1",
+  "name": "granular_bag",
+  "source": {
+    "path": "data/simulation/reference_results/granular_bag/granular_bag_final.blend",
+    "sha256": "d9363189bc09921259e197dc4f65dfd3b917636522fbc286578cfb002b8d3938",
+    "revision": "5ec0a43a164f12477070c4b85b4f3ade59c90e07",
+    "meters_per_source_unit": 1.0,
+    "origin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "blender_version": "5.0.1",
+  "inputs": "Initial metric geometry, material partitions, camera calibration and prescribed rigid controls. Deformable trajectories are solved by Newton.",
+  "payload_manifest": "data/asset_manifest.json",
+  "payload_group": "data/runtime/granular_bag",
+  "native_visual_conversion": {
+    "materials": "Source canvas body and folded hem shaders baked independently at 2048 pixels using a normalized bake UV while preserving named metric shader UV layers.",
+    "motion": "Jaw, rear-arm and saddle display controls use the solved grip-patch XYZ displacement; vertical carriages use its Z displacement.",
+    "camera_material_variant": {
+      "yarn_tile_scale_multiplier": 0.4,
+      "yarn_color_contrast_multiplier": 1.8,
+      "bump_strength_multiplier": 1.5,
+      "reason": "Keep canvas yarn readable at the maintained demo camera distance after texture filtering and spatial denoising."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+hz: 2000
+mode: mark
+goal: 200.0
+spring: 1.0
+rigidity: 0.042
+offset: 0.0

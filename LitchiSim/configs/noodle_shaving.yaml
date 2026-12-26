@@ -1,0 +1,51 @@
+sim:
+  dt: 0.01
+  substeps: 12
+  iterations: 18
+  duration: 5.0
+  device: cuda:0
+  topology_every: 6
+  flight_query_gap_m: 0.0048
+robot:
+  urdf: data/runtime/robots/franka_panda/panda.urdf
+  base_m: [0.035, -0.295, 0.0]
+  yaw_deg: 32
+  rest_q_rad: [0.0, -0.5, 0.0, -2.15, 0.0, 1.85, 0.75]
+  finger_opening_m: 0.010
+dough:
+  origin_m: [0.355, 0.0, 0.263]
+  tilt_deg: 31
+  size_m: [0.275, 0.127, 0.068]
+  cells: [28, 36]
+  depth_levels: [0, 0.033, 0.068, 0.108, 0.17, 0.28, 0.46, 0.70, 1]
+  density_kg_m3: 1150.0
+  young_pa: 80000.0
+  poisson_ratio: 0.36
+  damping_pa_s: 10.0
+  contact_radius_m: 0.00055
+  cut_enabled: true
+bowl:
+  center_m: [0.72, 0.014]
+  inner_radius_m: 0.204
+  floor_m: 0.042
+  rim_m: 0.132
+knife:
+  start_s: 0.28
+  approach_s: 0.30
+  shave_s: 0.54
+  follow_s: 0.28
+  return_s: 0.35
+  strokes_m: [[-0.025, -0.025], [-0.001, 0.004], [0.024, 0.025]]
+  park_y_m: -0.038
+  entry_x_m: -0.005
+  depth_m: 0.0053
+  reset_lift_m: 0.061
+render:
+  every: 4
+  camera:
+    position: [0.86, -0.78, 0.79]
+    look_target: [0.548, 0, 0.20]
+    vertical_fov_deg: 34
+  ovrtx:
+    default: true
+    samples: 32

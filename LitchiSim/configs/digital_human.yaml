@@ -1,0 +1,29 @@
+# Digital human. SI metres, Z-up, xyzw quaternions.
+# Fetch the versioned runtime pack with: litchisim demo assets digital-human --fetch
+# Optional SMPL/SMPL-H coefficients stay external; see the task README.
+device: cuda:0
+assets:
+  character_pack: data/runtime/digital_human/character.npz
+  model: null
+human:
+  betas: []
+sim:
+  # CUDA controls, skinning and checks; CPU device uses the reference path.
+  execution: auto
+  dt: 0.016666666666666666
+  duration: 11.0
+  substeps: 8
+task:
+  distance: 2.8
+  box:
+    enabled: true
+    mass: 2.0
+    center: [0.0, -0.15, 0.435]
+control:
+  # Explicit external pelvis support, not an unassisted locomotion policy.
+  pelvis_assistance: 1.0
+render:
+  frontend: ovrtx
+  fps: 30
+  every: 2
+  light_scale: 1.0

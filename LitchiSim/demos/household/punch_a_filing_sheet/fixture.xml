@@ -1,0 +1,48 @@
+<mujoco model="Punch a filing sheet">
+  <compiler angle="radian" fusestatic="false" boundinertia="1e-10"/>
+  <option integrator="implicitfast" gravity="0 0 -9.81" cone="elliptic" iterations="70"/>
+  <default>
+    <geom type="box" friction=".62 .0004 .00002" solref=".0035 1" solimp=".95 .992 .00012"/>
+    <default class="decor"><geom mass="0" contype="0" conaffinity="0"/></default>
+    <default class="deck"><geom priority="1" friction=".26 .0003 .00002" rgba=".23 .26 .26 1"/></default>
+  </default>
+  <worldbody>
+    <geom name="desk" priority="1" friction=".30 .0003 .00002" pos="0 -.035 -.014" size=".78 .34 .014" rgba=".65 .49 .32 1"/>
+    <geom name="wall" class="decor" pos="0 .32 .42" size="1.8 .015 .68" rgba=".75 .77 .69 1"/>
+    <geom name="side_wall" class="decor" pos="-.82 -.26 .23" size=".012 .60 .86" rgba=".70 .73 .66 1"/>
+    <geom name="notebook_back" class="decor" pos=".215 .146 .0012" size=".074 .095 .0012" euler="0 0 -.19" rgba=".20 .34 .32 1"/>
+    <geom name="notebook_pages" class="decor" pos=".215 .146 .0082" size=".072 .093 .006" euler="0 0 -.19" rgba=".85 .82 .72 1"/>
+    <geom name="notebook_cover" class="decor" pos=".215 .146 .0153" size=".074 .095 .0012" euler="0 0 -.19" rgba=".21 .37 .34 1"/>
+    <body name="base" pos="0 0 .00015">
+      <freejoint/>
+      <geom name="tray" priority="2" friction=".85 .004 .0002" pos="0 .003 .0031" size=".153 .061 .003" mass="1.1" rgba=".36 .38 .36 0"/>
+      <geom name="deck_front" class="deck" pos="0 -.0225 .014" size=".149 .033 .0035" mass=".17"/>
+      <geom name="deck_back" class="deck" pos="0 .038 .014" size=".149 .0165 .0035" mass=".08"/>
+      <geom name="stop" pos="0 .034 .020" size=".143 .0029 .007" mass=".035" rgba=".18 .22 .21 1"/>
+      <geom name="paper_guide" pos="-.1417 -.009 .021" size=".0015 .045 .0035" mass=".035" rgba=".41 .44 .41 1"/>
+      <geom name="tower_l" pos="-.133 .052 .041" size=".008 .010 .022" mass=".06" rgba=".25 .29 .28 1"/>
+      <geom name="tower_r" pos=".133 .052 .041" size=".008 .010 .022" mass=".06" rgba=".25 .29 .28 1"/>
+      <geom name="left_hinge_pin" class="decor" type="cylinder" pos="-.140 .062 .042" size=".005 .002" euler="0 1.571 0" rgba=".50 .52 .52 1"/>
+      <geom name="right_hinge_pin" class="decor" type="cylinder" pos=".140 .062 .042" size=".005 .002" euler="0 1.571 0" rgba=".50 .52 .52 1"/>
+      <body name="ram" pos="0 .016 .059">
+        <joint name="ram_slide" type="slide" axis="0 0 -1" range="0 .024" stiffness="320" springref="-.006" damping="1.1"/>
+        <geom name="crosshead" pos="0 0 .010" size=".120 .0058 .005" mass=".10" rgba=".38 .41 .40 1"/>
+      </body>
+      <body name="handle" pos="0 .062 .042">
+        <joint name="lever" axis="1 0 0" range="0 .53" stiffness="1.0" springref="-.10" damping=".040"/>
+        <geom name="press_panel" pos="0 -.049 .038" size=".143 .044 .006" mass=".17" rgba=".27 .43 .45 0"/>
+        <geom name="lever_l" pos="-.131 -.022 .017" size=".006 .027 .008" euler="-.57 0 0" mass=".015" rgba=".40 .45 .44 1"/>
+        <geom name="lever_r" pos=".131 -.022 .017" size=".006 .027 .008" euler="-.57 0 0" mass=".015" rgba=".40 .45 .44 1"/>
+      </body>
+    </body>
+    <body name="sheet" pos="0 -.120 .01815">
+      <freejoint/>
+      <inertial pos="0 .071 0" mass=".0048" diaginertia=".0000022 .0000312 .0000334"/>
+      <body name="tail" pos="0 .034 0">
+        <joint name="paper_flex" type="hinge" axis="1 0 0" range="-.58 .58" stiffness=".028" damping=".002"/>
+        <geom name="paper_tail" pos="0 -.071 0" size=".1397 .071 .00024"
+              mass=".0092" contype="2" conaffinity="1" rgba=".89 .88 .78 1"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

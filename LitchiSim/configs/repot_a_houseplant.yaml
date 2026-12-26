@@ -1,0 +1,18 @@
+# Repo-owned geometry and generated materials. SI units, Z-up, xyzw public poses.
+sim:
+  dt: 0.001
+  duration: 9.0
+plant:
+  initial_offset_m: 0.0
+  pinch_half_gap_m: 0.012
+  pour_offset_m: 0.0
+render:
+  every: 40
+  fps: 25
+  view_up: z
+  ovrtx:
+    default: true
+  camera:
+    position: [0.46, -0.76, 0.515]
+    look_target: [0.028, 0, 0.196]
+    vertical_fov_deg: 34

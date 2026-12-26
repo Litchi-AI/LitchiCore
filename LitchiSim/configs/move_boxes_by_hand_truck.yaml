@@ -1,0 +1,21 @@
+# Repo-owned geometry and generated materials. SI units, Z-up, xyzw public poses.
+sim:
+  dt: 0.002
+  duration: 44.0
+truck:
+  grip_inset_m: 0.010
+  tilt_deg: 25.0
+  pull_force_n: 60.0
+  push_force_limit_n: 15.0
+  top_offset_m: 0.0
+render:
+  every: 20
+  fps: 25
+  view_up: z
+  ovrtx:
+    default: true
+  camera:
+    follow_truck: true
+    position: [2.29, -2.50, 1.57]
+    look_target: [-0.15, 0.0, 0.42]
+    vertical_fov_deg: 29

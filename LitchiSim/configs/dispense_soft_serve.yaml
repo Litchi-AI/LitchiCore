@@ -1,0 +1,218 @@
+# Dispense soft serve. SI units, Z-up; see the demo README for material sources.
+sim:
+  frequency_hz: 240  # two native substeps; eight steps per video frame
+  substeps: 2
+  duration: 16.5
+  warmup_seconds: 0.3
+solver:
+  voxel_size: 0.002
+  particles_per_cell: 2.0
+  max_iterations: 120
+  tolerance: 1.0e-06
+  use_capture: false
+  gravity: [0.0, 0.0, -9.81]
+  # Preallocate for the primed die and 230 mL of product on the 2 mm grid.
+  # The native accumulated sparse status is checked on every observation.
+  max_active_cell_count: 65536
+  grid_padding: 0
+  solver_options:
+    grid_type: sparse
+    max_leaf_node_count: 8192
+    collider_velocity_mode: forward
+    collider_basis: S2
+    integration_scheme: gimp
+soft_serve:
+  density: 785.0
+  young_modulus: 116000.0
+  poisson_ratio: 0.445
+  yield_stress: 2830.0
+  yield_pressure: 100000.0
+  tensile_yield_ratio: 0.02
+  friction: 0.0
+  viscosity: 280.0
+  shear_yield_stress: 2000.0
+  capacity_ml: 230.0
+machine:
+  nozzle: [0.44, 0.04, 0.321]
+  draw_rate_g_s: 20.0
+  steel_adhesion: 3000.0
+  steel_friction: 0.15
+  tray:
+    x: [0.34, 0.57]
+    y: [-0.08, 0.16]
+    z: 0.055
+  margin: 0.0
+  flow:
+    cap_length: 0.01
+    star_points: 8
+    star_inner_radius: 0.0095
+    port_radius: 0.0125
+    wall: 0.005
+    lid_thickness: 0.006
+    throat_length: 0.012
+    plate: 0.005
+    gate_thickness: 0.005
+    gate_half_length: 0.018
+    gate_travel: 0.034
+cup:
+  bottom_radius: 0.028
+  top_radius: 0.037
+  height: 0.046
+  collider_wall: 0.0022  # numerical shell, thicker than one MPM cell
+  mass: 0.006
+  friction: 0.4
+  margin: 0.0
+  grip:
+    friction: 0.6
+    normal_force: 10.0  # N across the gripping fingers, 6 N axial friction limit
+robot:
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  # Source workcell calibration: preserve precision for the contact-driven lever.
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  left_rest_q: [0.0, -0.48, 0.0, -2.1, 0.0, 2.0, 0.78]
+  right_seed_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  hand_friction: 0.5
+  ik_sample_s: 0.05
+  ik_restarts: 40
+  ik_posture_weight: 0.02
+  ik_limit_band: 0.17
+  joint_smoothing_s: 0.06
+  left_hand:
+    q: [0.315825, 0.34, 1.3, 0.0, 1.6, 1.45, 0.0, 0.61756, 0.0, 1.45, 0.0, 1.5, 1.1, 1.45, 0.0, 1.5, 1.1, 0.0, 1.4,
+      0.0, 1.6, 1.2]
+    tcp_cup:
+    - [-1.0, 0.0, 0.0, 0.068894061]
+    - [0.0, 0.0, -1.0, -0.036]
+    - [0.0, -1.0, 0.0, 0.012]
+    - [0.0, 0.0, 0.0, 1.0]
+  right_hand:
+    profile: SLICE_READY
+    finger_yaw_deg: 110.0
+    pitch_deg: 45.0
+    preload_m: 0.0004
+lever:
+  pivot: [0.43, 0.005, 0.405]
+  yaw_deg: 270.0
+  rest_deg: 30.0
+  travel_deg: 37.0
+  length: 0.1
+  rod_radius: 0.005
+  knob_radii: [0.015, 0.015, 0.012]
+  rod_mass: 0.062
+  knob_mass: 0.03
+  stiffness: 0.35
+  spring_preload_deg: 50.0
+  damping: 0.002
+  gate_width: 0.034
+  gate_friction: 0.05
+  timestep: 0.0005
+  contact:
+    friction: 0.8
+    solref: [0.002, 1.0]
+    solimp: [0.95, 0.99, 0.0005]
+choreography:
+  ik_anchor_s: 5.0
+  cup_keys:
+  - [0.0, 0.36, 0.12, 0.2, 0.0]
+  - [1.8, 0.44, 0.04, 0.244, 0.0]
+  - [2.4, 0.44, 0.04, 0.244, 0.0]
+  - [10.5, 0.44, 0.04, 0.199, 0.0]
+  - [11.05, 0.44, 0.04, 0.199, 0.0]
+  - [12.8, 0.44, 0.04, 0.154, 0.0]
+  - [13.1, 0.44, 0.04, 0.154, 0.0]
+  - [14.5, 0.405, 0.065, 0.195, 0.0]
+  - [16.5, 0.405, 0.065, 0.195, 0.0]
+  circles:
+    start: 3.0
+    end: 10.4
+    radius: 0.014
+    turns: 4.0
+    ramp: 0.12
+  press:
+    start: [0.36, -0.17, 0.42]
+    hover: 1.9
+    hover_m: 0.025
+    touch: 2.2
+    down: 2.75
+    press_deg: 35.0
+    release: 10.6
+    lift_s: 0.4
+    lift_offset: [0.0, 0.0, 0.065]
+    retreat: [0.36, -0.17, 0.44]
+    retreat_end: 13.1
+# Inputs for tools/design_grips.py; regenerates robot.left_hand.
+grip_design:
+  cup_base_y: -0.036
+  cup_axis_z: 0.012
+  clearance: 0.0003
+  thumb_grid:
+    CMC_FE: [-0.17, 0.0, 0.2, 0.4, 0.6, 0.8]
+    CMC_AA: [-0.34, -0.15, 0.0, 0.15, 0.34]
+    MCP_FE: [-0.5, 0.0, 0.5, 1.0]
+    IP: [0.0, 0.6, 1.2, 1.7]
+  palm_gap: 0.024
+  curls:
+    index:
+      MCP_FE: 1.45
+      PIP: 1.5
+      DIP: 1.1
+    middle:
+      MCP_FE: 1.45
+      PIP: 1.5
+      DIP: 1.1
+    ring:
+      MCP_FE: 1.45
+      PIP: 1.5
+      DIP: 1.1
+    thumb:
+      CMC_FE: 1.2
+      MCP_FE: 1.3
+      IP: 1.6
+    pinky:
+      MCP_FE: 1.4
+      PIP: 1.6
+      DIP: 1.2
+audit:
+  penetration_m: 0.001
+render:
+  fps: 30
+  samples: 32
+  max_bounces: 8
+  cameras:
+    front: {position: [0.06, -0.08, 0.47], target: [0.45, -0.01, 0.315], focus: [0.43, 0.02, 0.25], focal_length_mm: 28.0, f_stop: 3.2}
+    high: {position: [0.12, -0.28, 0.56], target: [0.42, 0.045, 0.235], focus: [0.44, 0.04, 0.25], focal_length_mm: 50.0, f_stop: 5.6}
+    close: {position: [0.14, -0.10, 0.40], target: [0.44, 0.04, 0.243], focus: [0.43, 0.02, 0.25], focal_length_mm: 42.0, f_stop: 5.0}
+  cut:
+  - {camera: front, start: 0.0, end: 3.3}
+  - {camera: high, start: 3.3, end: 5.8}
+  - {camera: front, start: 5.8, end: 8.8}
+  - {camera: close, start: 8.8, end: 13.0}
+  - {camera: front, start: 13.0, end: 16.5}
+  serve:            # display reconstruction of the particles (serve_surface.py); radii in particle spacings
+    voxel_m: 0.0005
+    max_cells: 64000000
+    bulk_radius_m: 0.075
+    fit_radius: 3.8
+    reach: 6.0
+    width: 1.6
+    flatness: 0.30
+    melt: 0.9
+    pull: 0.9
+    iso: 0.36
+    gap_m: 0.002
+    crumb_m: 0.0025
+    relief:
+    - [0.0011, 3.0e-05]
+    - [0.0030, 6.0e-05]

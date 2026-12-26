@@ -1,0 +1,28 @@
+<mujoco model="Run and shut a faucet">
+  <compiler angle="radian" fusestatic="false"/>
+  <option integrator="implicitfast" cone="elliptic" iterations="55"/>
+  <default>
+    <geom friction=".74 .001 .00004" solref=".003 1" solimp=".96 .996 .0004"/>
+    <default class="nickel"><geom rgba=".66 .68 .64 1"/></default>
+  </default>
+  <worldbody>
+    <geom name="backsplash" type="box" pos="0 .287 .22" size="1.65 .018 .39" rgba=".27 .37 .34 1"/>
+    <geom name="deck" type="box" pos="0 .141 -.013" size=".65 .068 .013" rgba="0 0 0 0"/>
+    <geom name="edge_front" type="box" pos="0 -.34 -.023" size=".65 .116 .023" rgba="0 0 0 0"/>
+    <geom name="apron" type="box" pos="0 -.38 -.139" size=".64 .055 .091" rgba=".34 .22 .15 1"/>
+    <geom name="tap_mount" class="nickel" type="cylinder" pos="0 .103 .004" size=".026 .004"/>
+    <geom name="tap_base" class="nickel" type="cylinder" pos="0 .103 .027" size=".018 .021"/>
+    <geom name="left_rose" class="nickel" type="cylinder" pos="-.101 .100 .005" size=".022 .005"/>
+    <geom name="left_pillar" class="nickel" type="cylinder" pos="-.101 .100 .025" size=".014 .0155"/>
+    <geom name="right_rose" class="nickel" type="cylinder" pos=".101 .100 .005" size=".022 .005"/>
+    <geom name="right_pillar" class="nickel" type="cylinder" pos=".101 .100 .026" size=".014 .019"/>
+    <geom name="right_handle" class="nickel" type="capsule" fromto=".101 .100 .052 .162 .100 .061" size=".0063"/>
+    <geom name="right_cap" class="nickel" type="cylinder" pos=".101 .100 .047" size=".014 .006"/>
+    <body name="lever" pos="-.101 .100 .047">
+      <joint name="cartridge" type="hinge" axis="0 0 1" range="0 1.39" frictionloss=".024" damping=".013" armature=".00008" solreflimit=".002 1"/>
+      <geom name="left_cap" class="nickel" type="cylinder" size=".014 .006" mass=".037"/>
+      <geom name="lever_arm" class="nickel" type="capsule" fromto="0 0 .005 -.061 0 .014" size=".0063" mass=".023"/>
+      <geom name="paddle" class="nickel" type="ellipsoid" pos="-.054 0 .013" size=".012 .007 .0055" mass=".008"/>
+    </body>
+  </worldbody>
+</mujoco>

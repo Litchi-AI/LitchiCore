@@ -1,0 +1,466 @@
+mode: cinch
+
+sim:
+  dt: 0.016666666666666666
+  duration: 7.0
+
+# Panda/Wuji2 approaches the prethreaded tail from the free end.
+cinch:
+  device: cuda:0
+  span: 0.46
+  stations: 65
+  support_z: 0.123
+  pitch_radius: 0.031
+  bending_rigidity_nm2: 0.087
+  shear_rigidity_n: 440
+  line_mass_kg_m: 0.109
+  width: 0.0072
+  thickness: 0.00105
+  axial_rigidity_n: 6500
+  corner_clearance_m: 0.00015
+  length: 0.2824
+  tooth_pitch: 0.0018
+  samples_per_tooth: 3
+  initial_tooth: 37
+  grip_inset: 0.013
+  tail_bending_nm2: 0.00135
+  tail_line_mass_kg_m: 0.0085
+  pad_stiffness_n_m: 7800.0
+  shear_stiffness_n_m: 7500.0
+  pad_friction: 0.72
+  pawl_drag_n: 0.08
+  base: [-0.428, -0.430, 0.012]
+  # Open-loop wrist offsets from the nominal pinch location.
+  # [seconds, world Y (m), world Z (m), finger closure fraction]
+  motion:
+    - [0.00, -0.108, 0.078, 0]
+    - [0.32, -0.108, 0.078, 0]
+    - [1.38, -0.047, 0.000, 0]
+    - [2.05,  0.000, 0.000, 0]
+    - [2.65,  0.000, 0.000, 1]
+    - [2.92,  0.000, 0.000, 1]
+    - [5.03, -0.1075, -0.01642, 1]
+    - [5.40, -0.1075, -0.01642, 1]
+    - [5.89, -0.1075, -0.01642, 0]
+    - [6.34, -0.153, -0.01642, 0]
+    - [7.00, -0.168, 0.063, 0]
+
+  cameras:
+    ZipTieCloseup:
+      eye: [0.302, -0.249, 0.218]
+      target: [0.0, -0.084, 0.135]
+      vertical_fov_deg: 24.5
+    ZipTieCamera:
+      eye: [1.212, -0.827, 0.711]
+      target: [-0.155, -0.202, 0.333]
+      vertical_fov_deg: 34.2
+
+ovrtx:
+  cameras:
+    ZipTieCloseup:
+      eye: [0.335, -0.199, 0.245]
+      target: [0.0, -0.028, 0.124]
+      vertical_fov_deg: 23.5
+    ZipTieCamera:
+      eye: [0.365, -0.586, 0.388]
+      target: [0.0, -0.011, 0.118]
+      vertical_fov_deg: 24.0
+
+# The remaining arm and storyboard settings are for the legacy comparison.
+
+render:
+  out_path: outputs/rod_zip_tie/physics/rod_zip_tie.rrd
+  fps: 60
+  every: 1
+  view_up: z
+  background: [0.014, 0.016, 0.018]
+  resolution: [1600, 900]
+  exposure: -0.75
+  gamma: 1.0
+  lighting_mode: global
+  world_strength: 0.18
+  global_light_energy: 52.0
+  global_light_size: 5.0
+  global_light_shadow: false
+
+rods:
+  count: 5
+  points: 64
+  length: 0.70
+  radius: 0.006
+  y_offsets: [-0.040, -0.020, 0.000, 0.020, 0.040]
+  end_z: 0.135
+  sag: 0.027
+  tighten_y_scale: 0.62
+  table_z: 0.0
+  table_clearance: 0.060
+  left_block_center: [-0.390, 0.0, 0.100]
+  right_block_center: [0.390, 0.0, 0.100]
+  block_half_extents: [0.045, 0.095, 0.070]
+
+zip_tie:
+  points: 112
+  # The rendered GLB strap is about 4.3 mm wide and 2.0 mm thick. The curve
+  # collision uses a conservative visual half-width; rod contact adds a small
+  # proxy margin without making the tie float far from the rods.
+  radius: 0.0022
+  # Bound the full 4.6 x 1.1 mm rectangular cross-section in every orientation.
+  rod_collision_radius: 0.00237
+  visual_clearance_radius: 0.0080
+  color: [1.00, 0.76, 0.04]
+  head_half_extents: [0.015, 0.020, 0.010]
+  # Tabletop staging: the zip tie starts already under the rods. The middle
+  # rests close to the table while both free ends curl upward like a shallow arc.
+  head_staging: [0.000, -0.150, 0.035]
+  tail_staging: [0.000, 0.170, 0.035]
+  table_arc_near: [0.006, -0.108, 0.013]
+  table_arc_mid: [0.026, 0.000, 0.012]
+  table_arc_far: [0.006, 0.112, 0.013]
+  # A lifts and then holds the lock/head side as a fixed mouth. B takes the
+  # exposed tail side over the rod bundle and feeds it directly through.
+  head_fixed_after_lift: false
+  head_lift: [0.000, -0.145, 0.095]
+  head_lift_degrees: 78.0
+  head_far: [0.000, -0.132, 0.126]
+  head_insert: [0.000, -0.122, 0.130]
+  zip_clear_mid: [0.020, 0.000, 0.020]
+  zip_clear_far: [0.006, 0.112, 0.022]
+  zip_far_mid: [0.014, 0.020, 0.034]
+  zip_far_tail: [0.004, 0.142, 0.046]
+  zip_insert_mid: [0.018, 0.000, 0.040]
+  zip_insert_far: [0.000, 0.130, 0.052]
+  zip_tail_insert: [0.000, 0.168, 0.060]
+  head_drop: [0.000, -0.122, 0.120]
+  head_near: [0.000, -0.080, 0.136]
+  under_near: [0.000, -0.115, 0.038]
+  under_far: [0.000, 0.136, 0.038]
+  tail_exposed: [0.000, 0.168, 0.055]
+  b_tail_grasp_point: [0.000, 0.168, 0.078]
+  top_far: [0.000, 0.118, 0.178]
+  top_mid: [0.000, 0.000, 0.190]
+  asset_lock_hole_direction_axis: y
+  asset_lock_hole_center_axis: 0.08636
+  lock_entry_offset: [0.000, -0.02136, 0.014]
+  lock_throat_offset: [0.000, -0.02136, 0.000]
+  pull_out_offset: [0.000, -0.02136, -0.020]
+  pull_final_offset: [0.000, -0.02136, -0.060]
+  pull_out_axis_length: 0.095
+  final_center: [0.000, 0.000, 0.130]
+  final_radius_y: 0.055
+  final_radius_z: 0.035
+  lock_topology_blend: 1.60
+  lock_thread_engage_distance: 0.006
+  lock_pull_merge_distance: 0.008
+  lock_entry_capture_distance: 0.004
+  lock_pin_ramp_distance: 0.014
+  lock_slot_constraint_enabled: true
+  lock_slot_radius: 0.0032
+  lock_slot_half_length: 0.0038
+  lock_slot_capture_radius: 0.018
+  lock_slot_capture_margin: 0.018
+  lock_slot_pull_margin: 0.014
+  lock_slot_entry_radius: 0.0032
+  lock_slot_entry_band: 0.004
+  lock_slot_start_time: 13.20
+  lock_slot_projection_strength: 0.65
+  lock_slot_iterations: 2
+  lock_slot_ratchet_enabled: true
+  lock_slot_ratchet_slack: 0.002
+  lock_tail_pin_min_strength: 0.10
+  lock_tail_pin_strength: 0.85
+  lock_tail_points: 36
+  lock_slot_points: 48
+  lock_boundary_points: 10
+  lock_boundary_pin_strength: 0.0
+  lock_loop_redistribute_strength: 0.0
+  lock_loop_redistribute_iterations: 0
+  lock_loop_target_strength: 0.0
+  lock_loop_post_smooth_strength: 0.0
+  lock_loop_post_smooth_iterations: 0
+  lock_thread_blend_distance: 0.018
+  lock_entry_approach_blend_distance: 0.024
+  lock_thread_blend_mode: product
+  prelock_entry_standoff: 0.060
+  prelock_entry_lift: 0.030
+  under_mid_x_offset: 0.018
+  under_near_control_min_distance: 0.0
+  under_near_control_full_distance: 0.14
+  under_near_control_fallback_fraction: 0.30
+  feed_start_path_blend_duration: 0.60
+  asset_visual: data/runtime/zip_tie/zip_tie_render.glb
+  asset_collision: data/runtime/zip_tie/zip_tie_collision.obj
+  # Blender's glTF importer maps the rendered asset's long strap axis to Z.
+  # Keep this in renderer coordinates so the rigid lock/head is actually split.
+  asset_axis: z
+  asset_lateral_axis: x
+  asset_normal_axis: y
+  asset_head_at_positive_axis: true
+  asset_head_cut: 0.065
+  asset_head_anchor_axis: 0.065
+  asset_roll_degrees: 0.0
+  asset_frame_spatial_smoothing: 0.45
+  asset_frame_temporal_smoothing: 0.90
+  asset_frame_temporal_twist_limit_degrees: 1.5
+  asset_frame_smoothing_iterations: 5
+  asset_post_frame_spatial_smoothing: 0.20
+  asset_post_frame_temporal_smoothing: 0.65
+  asset_post_frame_smoothing_iterations: 5
+  asset_frame_spatial_twist_limit_degrees: 14.0
+  asset_lock_tail_frame_strength: 1.0
+  asset_lock_tail_frame_points: 24
+  asset_lock_tail_frame_transition_points: 8
+  asset_lock_tail_frame_engage_distance: 0.006
+  asset_lock_tail_frame_full_distance: 0.020
+  asset_lock_tail_frame_target_up_world: [0.0, 0.0, -1.0]
+  asset_loop_ribbon_frame_strength: 1.0
+  asset_loop_ribbon_frame_min_z_span: 0.010
+  asset_loop_ribbon_frame_min_x_span: 0.012
+  asset_loop_ribbon_frame_span_blend: 0.020
+  asset_loop_ribbon_frame_transition: 0.18
+  asset_loop_ribbon_frame_start_u: 0.0
+  asset_loop_ribbon_frame_end_u: 1.0
+  asset_planar_ribbon_frame_strength: 1.0
+  asset_planar_ribbon_side_world: [-1.0, 0.0, 0.0]
+  asset_planar_ribbon_min_side_projection: 0.45
+  material: pa66_nylon
+  material_variant: pa66_hydrated_colored
+  density_kg_m3: 1140.0
+  young_modulus_pa: 3200000000.0
+  poisson_ratio: 0.38
+  yield_strain: 0.035
+  equilibrium_water_content: 0.025
+  strap_width: 0.0046
+  strap_thickness: 0.0011
+  surface_friction: 0.34
+  material_base_color: [0.95, 0.64, 0.030]
+  material_roughness: 0.62
+  material_specular_ior_level: 0.30
+  asset_head_tangent_world: [0.0, 1.0, 0.0]
+  asset_head_side_world: [1.0, 0.0, 0.0]
+  asset_head_normal_world: [0.0, 0.0, 1.0]
+  asset_head_follow_rigid_pose: true
+
+grippers:
+  palm_half_extents: [0.034, 0.014, 0.018]
+  finger_half_extents: [0.006, 0.036, 0.008]
+  finger_gap_open: 0.036
+  finger_gap_closed: 0.012
+  a_home: [0.120, -0.300, 0.240]
+  b_home: [0.160, 0.330, 0.260]
+  grasp_backoff: 0.054
+  lift_offset: [0.0, 0.0, 0.020]
+  a_grasp_offset: [0.000, 0.000, 0.000]
+  b_grasp_offset: [0.000, 0.000, 0.000]
+  b_feed_grasp_offset: [0.000, 0.000, 0.000]
+  a_feed_clear_start: 28.20
+  a_feed_clear_end: 28.50
+  a_feed_clear_pose: [0.220, -0.340, 0.300]
+  a_release_pose: [0.220, -0.340, 0.300]
+
+physics:
+  motion_model: gripper_driven
+  substeps: 6
+  gravity: 9.81
+  rod_follow_stiffness: 0.0
+  rod_damping: 16.0
+  rod_gravity_scale: 0.040
+  zip_guide_stiffness: 0.0
+  zip_damping: 52.0
+  zip_length_iterations: 10
+  zip_length_final_iterations: 12
+  rod_length_iterations: 6
+  rod_length_final_iterations: 8
+  zip_gravity_scale: 0.00025
+  zip_target_filter_hz: 0.0
+  zip_target_max_speed: 0.0
+  zip_interior_guide_weight: 0.0
+  zip_endpoint_power: 2.0
+  zip_bend_smoothing: 0.0
+  zip_bend_iterations: 2
+  zip_flat_strap_enabled: true
+  zip_flat_strap_iterations: 10
+  zip_flat_strap_easy_stiffness: 0.12
+  zip_flat_strap_side_stiffness: 0.88
+  zip_flat_strap_target_easy_mix: 0.0
+  zip_flat_strap_target_side_mix: 0.0
+  zip_flat_strap_plastic_rate: 0.14
+  zip_flat_strap_plastic_yield_curvature: 63.6
+  zip_flat_strap_plastic_max_curvature: 140.0
+  zip_flat_strap_side_memory_decay: 24.0
+  zip_flat_strap_velocity_damping: 0.18
+  zip_arc_redistribute_strength: 0.0
+  zip_arc_redistribute_iterations: 0
+  zip_fold_repair_min_tangent_dot: 0.20
+  zip_fold_repair_strength: 0.0
+  zip_fold_repair_target_mix: 0.0
+  zip_fold_repair_max_step: 0.0009
+  zip_fold_repair_iterations: 8
+  zip_fold_repair_window: 2
+  zip_fold_repair_disable_after: 23.80
+  zip_post_fold_length_iterations: 3
+  zip_min_segment_rest_ratio: 0.55
+  zip_min_segment_iterations: 4
+  zip_frame_settle_enabled: false
+  zip_constraint_length_tolerance: 0.0075
+  zip_constraint_solve_iterations: 32
+  zip_constraint_iteration_limit: 128
+  zip_constraint_relaxed_tolerance: 0.04
+  zip_constraint_length_sweeps: 16
+  zip_stabilize_start: 0.00
+  zip_stabilize_full: 0.00
+  zip_stabilize_max_frame_motion: 0.004
+  zip_stabilize_temporal_strength: 1.0
+  zip_stabilize_include_head: true
+  zip_stabilize_include_tail: true
+  zip_stabilize_length_iterations: 1
+  zip_stabilize_velocity_damping: 24.0
+  zip_presentation_max_frame_motion: 0.0
+  zip_presentation_clamp_passes: 1
+  zip_presentation_rod_clearance_enabled: true
+  zip_presentation_rod_clearance: 0.0145
+  zip_presentation_rod_clearance_passes: 5
+  zip_presentation_rod_segment_clearance_samples: 5
+  zip_presentation_rod_segment_clearance_strength: 1.0
+  zip_presentation_preserve_head: true
+  zip_presentation_preserve_tail: true
+  zip_presentation_preserve_tail_start: 5.60
+  zip_presentation_preserve_head_capture_radius: 0.00025
+  zip_presentation_rod_segment_barrier_enabled: true
+  zip_presentation_rod_segment_barrier_clearance: 0.027
+  zip_presentation_rod_segment_barrier_extra: 0.002
+  zip_presentation_rod_segment_barrier_samples: 4
+  zip_presentation_spatial_smoothing_enabled: true
+  zip_presentation_spatial_smoothing_start: 14.00
+  zip_presentation_spatial_smoothing_full: 15.00
+  zip_presentation_spatial_smoothing_strength: 0.95
+  zip_presentation_spatial_smoothing_iterations: 48
+  zip_presentation_spatial_smoothing_preserve_head: true
+  zip_presentation_spatial_smoothing_preserve_tail: true
+  zip_presentation_spatial_resample_enabled: true
+  zip_presentation_spatial_resample_max_frame_motion: 0.0
+  zip_presentation_spatial_resample_clamp_passes: 1
+  zip_presentation_final_max_frame_motion: 0.0
+  zip_presentation_final_clamp_passes: 4
+  zip_presentation_final_rod_clearance_passes: 3
+  zip_presentation_rod_overpass_start: 10.20
+  zip_presentation_rod_overpass_full: 15.00
+  zip_presentation_rod_overpass_extra: 0.002
+  zip_presentation_rod_overpass_x_margin: 0.030
+  zip_presentation_rod_overpass_y_margin: 0.045
+  zip_presentation_final_visual_max_frame_motion: 0.0
+  zip_presentation_final_visual_clamp_passes: 4
+  zip_presentation_final_smooth_resample_passes: 4
+  zip_presentation_final_rethread_after_smooth: true
+  zip_presentation_lock_threading_enabled: true
+  zip_presentation_lock_threading_start: 13.20
+  zip_presentation_lock_threading_blend_duration: 1.80
+  zip_presentation_lock_threading_spatial_taper: 16.0
+  zip_presentation_lock_threading_preblend_distance: 0.014
+  zip_presentation_temporal_clearance_optimize_enabled: true
+  zip_presentation_temporal_clearance_start: 13.00
+  zip_presentation_temporal_clearance_end: 22.80
+  zip_presentation_temporal_clearance_max_point: 100
+  zip_presentation_temporal_clearance_window: 8
+  zip_presentation_temporal_clearance_cycles: 45
+  zip_presentation_temporal_clearance_margin: 0.004
+  zip_presentation_temporal_clearance_strength: 0.55
+  zip_presentation_temporal_clearance_delta_smooth_passes: 1
+  zip_presentation_temporal_clearance_resample_passes: 2
+  zip_presentation_temporal_clearance_final_project_cycles: 20
+  zip_presentation_temporal_clearance_final_margin: 0.004
+  zip_presentation_temporal_clearance_final_strength: 0.80
+  zip_presentation_temporal_clearance_x_weight: 1.0
+  zip_settle_start: 20.80
+  zip_settle_full: 23.20
+  zip_settle_initial_max_frame_motion: 0.003
+  zip_settle_final_max_frame_motion: 0.00003
+  zip_settle_temporal_strength: 0.96
+  zip_settle_include_head: true
+  zip_settle_include_tail: true
+  zip_settle_post_length_strength: 1.0
+  zip_settle_velocity_damping: 90.0
+  zip_settle_length_iterations: 2
+  zip_reversal_angle_deg: 145.0
+  zip_reversal_window: 6
+  zip_reversal_strength: 1.0
+  zip_reversal_max_step: 0.0
+  zip_head_neck_points: 12
+  zip_head_neck_strength: 0.0
+  zip_tail_neck_points: 12
+  zip_tail_neck_strength: 0.0
+  zip_tail_grasp_max_speed: 0.38
+  zip_tail_grasp_stiffness: 14.0
+  zip_tail_captured_max_speed: 0.08
+  zip_tail_captured_stiffness: 8.0
+  zip_tail_grasp_start_offset: 0.72
+  zip_tail_grasp_capture_distance: 0.0035
+  zip_tail_grasp_capture_weight: 0.78
+  zip_tail_grasp_hard_pin: true
+  zip_tail_grasp_hard_pin_weight: 0.0
+  zip_released_head_guide_weight: 0.0
+  arm_projection_strength: 0.18
+  arm_collision_enabled: false
+  lock_tail_pin_enabled: false
+  zip_arm_projection_strength: 0.70
+  zip_arm_projection_iterations: 4
+  zip_material_apply_pa66_preset: true
+  zip_rod_projection_strength: 1.00
+  zip_rod_projection_iterations: 3
+  zip_rod_segment_projection_iterations: 2
+  zip_rod_segment_final_iterations: 2
+  zip_rod_segment_samples: 3
+  zip_rod_segment_side_barrier_enabled: false
+  zip_rod_segment_side_barrier_clearance: 0.011
+  zip_rod_segment_side_barrier_extra: 0.002
+  zip_rod_contact_margin: 0.0005
+  zip_untangle_iterations: 0
+  zip_final_untangle_iterations: 0
+  zip_post_pin_untangle_iterations: 0
+  zip_post_tail_pull_untangle_iterations: 0
+  zip_post_slot_untangle_iterations: 0
+  zip_end_untangle_iterations: 0
+
+arms:
+  render_panda: true
+  urdf: data/runtime/robots/franka_panda/panda.urdf
+  collision_mode: convex_collision_mesh
+  collision_padding: 0.004
+  visual_grasp_offset_enabled: true
+  visual_zip_clearance_radius: 0.0080
+  render_grasp_tethers: true
+  grasp_tether_radius: 0.0022
+  zip_contact_ignore_links: [panda_hand, panda_leftfinger, panda_rightfinger, panda_link6, panda_link7]
+  finger_open_q: 0.024
+  finger_closed_q: 0.018
+  ik_stride: 4
+  ik_iterations: 56
+  rest_q: [0.0, -0.72, 0.0, -2.28, 0.0, 1.72, 0.78]
+  arm_a:
+    base_xyz: [0.0, -0.55, 0.0]
+    base_yaw: 0.0
+    visual_grasp_offset: [0.080, -0.100, 0.050]
+  arm_b:
+    base_xyz: [0.0, 0.55, 0.0]
+    base_yaw: 3.141592653589793
+    visual_grasp_offset: [-0.080, 0.100, 0.050]
+
+timeline:
+  init_end: 1.00
+  a_grasp_start: 0.70
+  a_grasp_end: 2.50
+  aim_under_end: 5.00
+  tail_under_end: 5.60
+  b_grasp_end: 7.20
+  wrap_top_end: 10.20
+  a_release_start: 28.20
+  a_release_end: 28.50
+  align_lock_end: 13.20
+  feed_lock_end: 16.20
+  tighten_end: 22.80
+  hold_end: 25.60
+
+cameras:
+  iso:
+    eye: [0.920, -0.620, 0.620]
+    target: [0.180, 0.000, 0.135]
+    focal_length: 42

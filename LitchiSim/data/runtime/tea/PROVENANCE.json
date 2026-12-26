@@ -1,0 +1,58 @@
+{
+  "schema": "litchisim.native-scene/v1",
+  "name": "tea",
+  "source": {
+    "path": "data/simulation/reference_results/tea/pour_tea_final.blend",
+    "sha256": "91f0ae0888b5f5ae6c125f361358b2b67b59e358f6c578dbec96162aa765e665",
+    "revision": "5ec0a43a164f12477070c4b85b4f3ade59c90e07",
+    "meters_per_source_unit": 0.1,
+    "origin": [
+      0.967449,
+      -4.659469,
+      14.71064
+    ]
+  },
+  "blender_version": "5.0.1",
+  "inputs": "Initial metric geometry, material partitions, camera calibration and prescribed rigid controls. Deformable trajectories are solved by Newton.",
+  "payload_manifest": "data/asset_manifest.json",
+  "payload_group": "data/runtime/tea",
+  "emission_provenance": {
+    "seed": 20261010,
+    "count": 500,
+    "kind": "prescribed emitter initial conditions; all post-birth motion is Newton",
+    "source_packet": "Bag",
+    "source_mouth_local": [
+      0.01745745,
+      -0.15088962,
+      0.17798232
+    ]
+  },
+  "collision_inputs": {
+    "file": "physics.npz",
+    "schema": "litchisim.tea-cavity/v1",
+    "geometry_sha256": "1ba42ffd8309f17dff0a3125c4f9a0db35c1bf36e4d116564c4abb18e71958b9",
+    "method": "Source inner-wall cross-sections and floor/rim heights for containment measurement. Newton contacts use the source pot and lid SDF meshes."
+  },
+  "leaf_instance_provenance": {
+    "collection": "\u8336\u53f6",
+    "prototype": "\u7acb\u65b9\u4f53",
+    "particle_system_seed": 61010,
+    "particle_size": 0.057999998331069946,
+    "size_random": 0.0,
+    "prototype_includes_instance_scale": true,
+    "raw_metric_mesh_fit_max_error_m": 2.0816681711721685e-17
+  },
+  "leaf_model": "Four-node Newton VBD membranes derived from the source prototype planar bounds, with configured display thickness and bounded edge stretch. Robot and camera pour controls share the configured retiming.",
+  "native_visual_conversion": {
+    "render_surface": "Source UV canvas shader baked offline into diffuse, roughness and tangent-normal maps.",
+    "placement_motion": {
+      "source_interval_s": [
+        8,
+        12
+      ],
+      "method": "Constraint-evaluated Panda joint bases, seven-axis damped least-squares IK, smooth finger opening and retreat, then return to source controls. Full mesh descendant poses converted using the source metric reference transform.",
+      "maximum_joint_delta_rad": 0.9
+    },
+    "task_variant": "The maintained configuration uniformly scales the workcell to one quarter and models a four-vertex finger grasp, free cotton mouth and flat bending rest panels. Complete scene geometry, controls, camera, collision measurements and emitter inputs share that scale."
+  }
+}

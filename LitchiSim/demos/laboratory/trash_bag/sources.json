@@ -1,0 +1,84 @@
+{
+  "repository": "https://github.com/jedward225/ALE-R",
+  "references": [
+    {
+      "branch": "trash-bag-realtime",
+      "revision": "e06b3f06326787b599b73b9c2298ea785773b45c",
+      "path": "demos/trash_bag/",
+      "files": [
+        {
+          "path": "demos/trash_bag/README.md",
+          "sha256": "88a254bd081066fbba60414d8bbd60adda48ac14c44331757ea48fcd6448456e"
+        },
+        {
+          "path": "demos/trash_bag/bag_clip_check.py",
+          "sha256": "2b7e637826b66a79147746206025d66bfb9afd0081cb53eaf046cc0372912e01"
+        },
+        {
+          "path": "demos/trash_bag/bag_metrics.py",
+          "sha256": "40e341b162e1b5fc8710d2668ef851d7a6a80c89cfc09cac178400500ccf443c"
+        },
+        {
+          "path": "demos/trash_bag/bag_render_mesh.py",
+          "sha256": "044b1eb5389db4df9b1378b6bca5ee06ea6f0b79086201bc69e30a153212e510"
+        },
+        {
+          "path": "demos/trash_bag/bag_routeb.py",
+          "sha256": "5649a76e197ff499f5fea580a42a3281a06b9df2cf79b3d11c18e3b0f894d96f"
+        },
+        {
+          "path": "demos/trash_bag/bag_smooth.py",
+          "sha256": "029c2451c9c1f86f11e577a163d31e7639ae87d17caffad68c49ba95eb8db582"
+        },
+        {
+          "path": "demos/trash_bag/blend_export_geometry.py",
+          "sha256": "2e3e2554214ed94d66fa739720cc869a645f11113bcc872c5442e56ee29fcce3"
+        },
+        {
+          "path": "demos/trash_bag/blend_export_usd.py",
+          "sha256": "03a5fda3e83e79f003d8be63dd572c2499e92adb1f7fe24d471f6a07bbba94b9"
+        },
+        {
+          "path": "demos/trash_bag/blend_material_albedo.py",
+          "sha256": "a512f5707251d87f3b94df06a574d5ef992d2f2025846446b5cfe41ddc78ed3a"
+        },
+        {
+          "path": "demos/trash_bag/blend_material_colors.py",
+          "sha256": "411f1c11255ff5835e9c2d0d2a272f27f49e54aeab1b3a1aed22d15c93e977f7"
+        },
+        {
+          "path": "demos/trash_bag/isaac_shot_preview.py",
+          "sha256": "07458c51dfb0865cc78aef62fc4048a0c7e2146a42568e947deb822f61a52648"
+        },
+        {
+          "path": "demos/trash_bag/metrics_summary.py",
+          "sha256": "acaba4e13959cc9d0d7e8a42659abcb00e390c54f3f3ff700fcaedbb9da96550"
+        },
+        {
+          "path": "demos/trash_bag/routeb_timing.sh",
+          "sha256": "44c436b0fdd5dc0334fec59b73ad97e517468cbf7a7f1738f51ed6a2b10e09d5"
+        },
+        {
+          "path": "demos/trash_bag/routeb_video.sh",
+          "sha256": "d8743e4b8b74ed204009e16b7049a1af52bd7b2d2f31a2c65aa9902f923c9e79"
+        },
+        {
+          "path": "demos/trash_bag/vbd_adaptive.py",
+          "sha256": "f653e17ba075b546080015d113232aea3a3f650c828e9a8ac641e655896861c2"
+        },
+        {
+          "path": "demos/trash_bag/vbd_membrane.py",
+          "sha256": "37b71cd735d3fa2f0e98f8bda51fc640d29b706bbe3a5129c90e05f11c29a738"
+        },
+        {
+          "path": "demos/trash_bag/vbd_self_exclude.py",
+          "sha256": "51c0cd15c9252f0ea37b22ade6ce55ba6b090d3e503c462f8799816a0a304233"
+        }
+      ]
+    }
+  ],
+  "attribution": "ALE-R contributors; source reference commits authored by Scott Gao",
+  "permission": "The LitchiSim project maintainer confirmed permission to reuse the contributed demo code in LitchiSim. The referenced upstream trees contain no standalone license declaration. This records project-specific permission and does not assign a license to the rest of ALE-R.",
+  "additional_inputs": "LitchiHarness route-B shot and motion data retain the separate source hashes and restricted asset terms in data/catalog.yaml, dataset trash_bag_shot.",
+  "historical_reference": "The initial port cited examples/trash_bag at 44cfd9118aa5. That abbreviated object could not be resolved from the available source repository. The maintained comparison snapshot above uses the verifiable demos/trash_bag source tree."
+}

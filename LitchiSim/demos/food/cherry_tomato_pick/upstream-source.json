@@ -1,0 +1,32 @@
+{
+  "repository": "https://github.com/orange0131/tomato_pick_sim",
+  "branch": "tomato_pick_sim_multiple_yangy",
+  "revision": "8c7497a07fb489141aaeb2b9e454aa4e4110c520",
+  "sha256": {
+    "demos/cherry_tomato_pick/backend.py": "e75a35239e7dec7bc4fb76556bcecf6ec3332cd762a16a0a96120964154b8d8b",
+    "demos/cherry_tomato_pick/joint_space.py": "cf7bae7b5a522479e9d7f05f6308c32528093887d9be2c3ed24a4e06a81025ec",
+    "demos/cherry_tomato_pick/joint_trajectory.py": "79ef2e0fc7b1c331a08e4f51df7b68ce594d1591f0d4b7bbf4d7640f02f20ba1",
+    "demos/cherry_tomato_pick/joint_control.py": "8702c61bc893ec2b4896b9ea6409627ad81862af8268084abd4755d78107ccbe",
+    "demos/cherry_tomato_pick/indoor_environment.py": "0c1903971448e23bc83d617522b215de62b623def868a75c5f6499ed8494136a",
+    "demos/cherry_tomato_pick/camera.py": "2d107055786a2be5529d5ad839ff198aab79f5837a31af3cb2dd9d0c963a57e9",
+    "demos/cherry_tomato_pick/collection.py": "0b6312de44ea8271c7adaf80dabdd13239f095ab6cde7d70de36028d0d74187f",
+    "demos/cherry_tomato_pick/joint_demonstration.py": "e4300eb0a39f5bf2a8eb732f0a093d05f2b70fc7db34a8915f52d25eaf0ed55f",
+    "demos/cherry_tomato_pick/stem_pinch.py": "1024cb5aef84f43285925b492db8070cfc38ba7cad3c9a11029b2ba61e02bdf2",
+    "demos/cherry_tomato_pick/bunch_wrap.py": "e339b575fe9671995f379db2a6395a96e156947b5676a3dafcbcd221ce696a4d",
+    "demos/cherry_tomato_pick/flexible_stem.py": "ad2426e508df9e3482555feea96237c742af69ca6f985f2043f6c9152ce4fd5d",
+    "demos/cherry_tomato_pick/target_pedicel.py": "40fe61a6bd642ddd525c7f2433c5688cc9d23560993c9a9200db3005077e72c1",
+    "demos/cherry_tomato_pick/recording.py": "38ef181d80b5bdffffa019ffffa83dd92bea1c3178973788b7af4aa38defd444",
+    "demos/cherry_tomato_pick/grasp_lift_gate.py": "cb8fedda757b5439ab5d470b6aabb6e6c74117387143e5e73aa60c5504a81c13",
+    "demos/cherry_tomato_pick/kinematics.py": "fb7c2f47b868321316239c7d0b31de2ccd3414df424b97485e8c5ab373764fd4",
+    "demos/cherry_tomato_pick/multi_harvest.py": "4ec4e19c1a4ec30954511e109f81e8d44c0c49055b2cdc1c4b56ab2cf3c455ec",
+    "demos/cherry_tomato_pick/quality.py": "3e3e956fe25760d7c75419e6b4744f5bee5c11202c81155a7dbeb2f4487255b4",
+    "demos/cherry_tomato_pick/robot.py": "ef2bdcbc539d158103a35accd9c432c9b4603c0c62baa8e492d626904eee8a3b",
+    "demos/cherry_tomato_pick/scene.py": "bd73ef3f114a6629501d518889d7d38987968d1a8a4d2ba3eb3c6df9a560eb44",
+    "demos/cherry_tomato_pick/wuji2.py": "54607896ba4c24e01dcd46dcbe894eac30f55d1488491c358161e231254bded0",
+    "demos/cherry_tomato_pick/tableware.py": "ba1d977a35839c4e9057a59f8f3b32910a05fca81372ef988466a885b3719a5d",
+    "demos/cherry_tomato_pick/hand_clearance.py": "9294c2334d8d9c4bc43ad0d24af0e6e3bf22ec2a3ce767a31fa347dd8acbde62",
+    "configs/cherry_tomato_pick_deposit.yaml": "2d8a3ddc0c74dfe448e26fc00f59e20d4c9c9898e9c523ca76b6616b4cb2f022",
+    "configs/stem_harvesting.yaml": "6d035709c38b51bb5bef23893f09181391c4d5f4322e84b9a761d2564fc22a6c",
+    "configs/joint_reset_stem_up_173.json": "0a31d563c9ddb96fc3ffa554392c1fe0b93b512bb5c576b939dc6d4230b0be16"
+  }
+}

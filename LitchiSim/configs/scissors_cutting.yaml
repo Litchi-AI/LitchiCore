@@ -1,0 +1,96 @@
+# FR3 + Sharpa right hand, free articulated scissors, clamped cardstock.
+# SI units, Z up. No tool motor, weld, pose overwrite or timed fracture.
+sim:
+  dt: 0.004
+  substeps: 8
+  duration: 5.0
+assets:
+  scissors_directory: data/runtime/sharpa_scissors
+  cache_dir: outputs/scissors_cutting/default/cache
+robot:
+  arm_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  visual_mesh_directory: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  hand_mjcf: data/runtime/sharpa_scissors/right_sharpa_wave/right_sharpa_wave.xml
+  base_position: [-0.25, 0, 0]
+scissors:
+  pivot_position: [0.25, 0, 0.55]
+  euler_deg: [90, 0, 0]
+  initial_opening_rad: 0.587
+  blade_face_gap_m: 0.00003
+control:
+  # Grasp targets in the scissors base frame. Finger angles follow the hand MJCF.
+  # Thumb through the moving loop, middle and ring through the fixed loop.
+  grasp:
+    open:
+      palm_position_m: [-0.0886169, 0.0331856, 0.127611]
+      palm_quat_xyzw: [0.5890839, 0.6948866, -0.2067601, 0.3568796]
+      thumb_rad: [1.228148, -0.3491, 0.485316, -0.173288, 0.018478]
+      index_rad: [0.802373, 0.092656, 0.023738, 0.65]
+      middle_rad: [1.127897, 0.095184, 0.0, 0.65]
+      ring_rad: [1.154661, 0.084494, 0.0, 0.65]
+      pinky_rad: [0.2618, 0.714884, 0.260716, 0.324202, 0.45]
+    closed:
+      palm_position_m: [-0.0776502, 0.0283377, 0.1350987]
+      palm_quat_xyzw: [0.6490354, 0.6693644, -0.1985718, 0.3021151]
+      thumb_rad: [1.9199, -0.054564, 0.073508, 0.136837, 0.0]
+      index_rad: [0.771464, 0.100444, 0.0, 0.65]
+      middle_rad: [1.041842, 0.138083, 0.0, 0.65]
+      ring_rad: [1.028684, 0.14004, 0.0, 0.65]
+      pinky_rad: [0.2618, 0.57955, 0.243635, 0.079707, 0.45]
+    # Start with the fingers seated. The servo builds grip force against the rings.
+    seated:
+      thumb_rad: [1.230791, -0.348698, 0.486231, -0.174294, 0.018665]
+      index_rad: [0.766174, 0.071066, 0.014155, 0.65]
+      middle_rad: [1.151031, 0.069028, 0.007382, 0.65]
+      ring_rad: [1.139759, 0.011676, 0.000862, 0.65]
+      pinky_rad: [0.2618, 0.718781, 0.258038, 0.325429, 0.45]
+  close_start_s: 0.8
+  close_duration_s: 1.6
+  finger_kp: 12.0
+  finger_kd: 0.25
+  finger_torque_limit_Nm: 1.2
+  tool_position_gain: 3.0
+  tool_rotation_gain: 3.0
+  tool_integral_gain_s: 8.0
+  hand_tool_contact: true
+  finger_torque_enabled: true
+  close_enabled: true
+  # Hold the pivot steady during closure, then follow through with the arm.
+  tool_path:
+    - {time_s: 0.0, offset_m: [0, 0, 0]}
+    - {time_s: 2.4, offset_m: [0, 0, 0]}
+    - {time_s: 3.6, offset_m: [0.008, 0, 0]}
+    - {time_s: 5.0, offset_m: [0.008, 0, 0]}
+material:
+  width_m: 0.024
+  length_m: 0.08
+  thickness_m: 0.00025
+  density_kg_m3: 700.0
+  center_from_pivot_m: [0.037, -0.001, -0.0063]
+  euler_deg: [0, -3.5, 0]
+  mesh_pitch_m: 0.002
+  young_modulus_Pa: 1500000000.0
+  poisson_ratio: 0.3
+  velocity_damping_s: 0.5
+  elastic_iterations: 5
+  contact_stiffness_N_m: 100.0
+  clamp_fraction: 0.1
+  kerf_m: 0.00008
+  edge_radius_m: 0.000025
+  cut_increment_m: 0.0002
+  shear_strength_Pa: 1000000.0
+  fracture_energy_J_m2: 300.0
+  cutting_enabled: true
+render:
+  every: 10
+  fps: 25
+  view_up: z
+  out_path: outputs/scissors_cutting/default/scene.rrd
+  camera:
+    position: [1.1, -1.15, 1.0]
+    look_target: [0.1, 0, 0.45]
+    vertical_fov_deg: 38
+  closeup:
+    position: [0.44, -0.30, 0.70]
+    look_target: [0.28, -0.005, 0.543]
+    vertical_fov_deg: 30

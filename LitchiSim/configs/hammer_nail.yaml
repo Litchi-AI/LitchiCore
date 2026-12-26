@@ -1,0 +1,67 @@
+# A Panda lifts a free hammer from two rests and drives a pre-started nail.
+sim:
+  dt: 0.005
+  duration: 10.3
+  substeps: 100
+  control_hz: 2000
+
+assets:
+  robot: data/runtime/robots/franka_panda/panda.urdf
+  hammer_visual: data/runtime/hammer_nail/hammer_visual.npz
+  nail_visual: data/runtime/hammer_nail/nail_visual.npz
+  timber_texture: data/runtime/glue_two_boards/textures/coated_pine/planed_pine_diff_2k.jpg
+
+robot:
+  base_position: [0, 0, 0]
+  rest_q: [0, -0.5, 0, -2, 0, 1.6, 0.78]
+  contact_friction: 1.1
+  finger_force_limit_N: 20
+  open_half_width_m: 0.037
+  closed_half_width_m: 0.013
+  kp: [2900, 4000, 3000, 2300, 650, 830, 550]
+  kd: [155, 193, 100, 90, 33, 43, 25]
+
+task:
+  hammer_grip_world_m: [0.425, -0.185, 0.135]
+  hammer_grip_length_m: 0.160
+  hammer_face_local_m: [-0.068087, 0, 0.31318]
+  hammer_mass_kg: 0.55
+  nail_mass_kg: 0.012
+  nail_length_m: 0.055
+  nail_xy_m: [0.57818, 0.0]
+  nail_start_m: 0.006
+  # Joint targets for a free swing. First contact starts immediate recovery.
+  strokes: 10
+  strike_start_s: 2.60
+  windup_rad: 0.240
+  follow_through_rad: 0.067
+  descent_s: 0.320
+  recovery_s: 0.450
+  grip_enabled: true
+  strike_enabled: true
+  minimum_extra_depth_m: 0.040
+  maximum_face_offset_m: 0.008
+
+board:
+  center_m: [0.57818, 0.06, 0.0275]
+  size_m: [0.235, 0.350, 0.055]
+  # Illustrative resistance to further driving after the tip is engaged.
+  # These parameters are not measured properties of the scanned nail.
+  entry_resistance_N: 480
+  gradient_N_m: 28000
+
+render:
+  out_path: outputs/hammer_nail.rrd
+  fps: 40
+  every: 5
+  view_up: z
+  camera:
+    position: [1.21, 1.42, 0.82]
+    look_target: [0.275, -0.015, 0.28]
+    vertical_fov_deg: 34
+  ovrtx:
+    light_scale: 4.0
+    closeup_camera:
+      position: [0.92, 0.605, 0.300]
+      look_target: [0.524, 0.0, 0.160]
+      vertical_fov_deg: 31

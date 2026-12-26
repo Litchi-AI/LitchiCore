@@ -1,0 +1,92 @@
+# Two opposing Panda arms and one stainless tray. SI units, Z up.
+sim:
+  dt: 0.008333333333333333
+  substeps: 6
+  duration: 5.0
+
+solver:
+  voxel_size: 0.0034
+  particles_per_cell: 1.4
+  max_iterations: 65
+  tolerance: 0.00002
+  use_capture: false
+  gravity: [0.0, 0.0, -9.81]
+  solver_options:
+    collider_velocity_mode: backward
+    collider_basis: S2
+    integration_scheme: gimp
+    max_active_cell_count: 262144
+
+# Reference material from scoop_ice_cream.yaml. Scale stiffness and both
+# yield limits together. The absolute reference values below are in Pa.
+ice_cream:
+  hardness: 1.0                # 0.5 (softer) to 1.5 (harder)
+  density: 600.0
+  young_modulus: 2.7e+6
+  poisson_ratio: 0.25
+  yield_stress: 16980.0
+  yield_pressure: 180000.0
+  tensile_yield_ratio: 0.025
+  internal_friction: 0.3
+  viscosity: 10.0
+  # The intact frozen network loses strength as plastic dilation opens a crack.
+  # With Newton Jp hardening of 10, 8.8 percent logarithmic dilation removes it.
+  hardening: 10.0
+  hardening_rate: 1.0
+  softening_rate: 1.0
+  dilatancy: 0.0
+
+pan:
+  position: [0.48, -0.010, 0.022]
+  rim_half_extents: [0.142, 0.078]
+  height: 0.063
+  wall: 0.0028
+  taper: 0.009
+  corner: 0.018
+  flange: 0.009
+  fill: 0.047
+receiving_cup: {position: [0.480, 0.161, 0.024], bottom_radius: 0.0255, top_radius: 0.0365, height: 0.064, wall: 0.001, floor: 0.002}
+spoon:
+  bowl_half_length: 0.027
+  bowl_half_width: 0.020
+  bowl_depth: 0.011
+  thickness: 0.0022
+  neck_length: 0.030
+  handle_length: 0.099
+  handle_rise_deg: 12.0
+  friction: 0.25
+  adhesion: 250.0
+
+# Time in seconds, bowl centre in world metres, pitch and roll in degrees.
+yaw: 88.0
+path:
+  - [0.0, 0.489, -0.072, 0.154, 32, 0]
+  - [0.7, 0.487, -0.049, 0.115, 34, 0]
+  - [1.5, 0.486, -0.035, 0.078, 31, 0]
+  - [2.2, 0.484, -0.015, 0.064, 24, 0]
+  - [3.0, 0.484,  0.015, 0.064, 12, 0]
+  - [3.5, 0.484,  0.026, 0.070,  5, 0]
+  - [4.2, 0.484,  0.033, 0.111,  2, 0]
+  - [5.0, 0.484,  0.034, 0.141,  0, 0]
+
+render:
+  view_up: z
+  fps: 15
+  ice_cream:                  # display-only surface of the native particles
+    voxel_m: 0.0019
+    smooth_m: 0.00235
+    iso: 0.45
+    taubin_iterations: 4
+    # [wavelength, amplitude] in rest coordinates: 0.5 mm ice-crystal grain, 1 mm frost, 3.5 mm undulation
+    relief: [[0.0005, 0.00016], [0.0011, 0.00008], [0.0035, 0.00004]]
+    # Cream-white vanilla: a weak subsurface term (a strong one absorbs light and turns it grey-beige), a bright warm
+    # base and a narrow specular lobe that makes the crystal grain glint at video scale.
+    omni:                     # MDL OmniSurface (linear colours)
+      diffuse_reflection_color: [1.0, 0.865, 0.635]
+      diffuse_reflection_roughness: 0.8
+      specular_reflection_weight: 0.25
+      specular_reflection_roughness: 0.4
+      subsurface_weight: 0.15
+      subsurface_transmission_color: [1.0, 0.94, 0.80]
+      subsurface_scattering_color: [0.98, 0.88, 0.68]
+      subsurface_scale: 0.002

@@ -1,0 +1,167 @@
+[project]
+name = "litchisim"
+version = "0.2.0"
+description = "Newton/Warp simulation, robot interaction, sensing, and rendering."
+license = "Apache-2.0"
+# Keep source modules out of the license directory inside the wheel.
+license-files = [
+    "LICENSE",
+    "src/litchisim/engine/backend/custom/thin_film_vbd/NOTICE.md",
+    "src/litchisim/engine/physical/LICENSE",
+    "src/litchisim/engine/physical/NOTICE.md",
+    "src/litchisim/external/maniskill/LICENSE",
+    "src/litchisim/external/maniskill/NOTICE.md",
+    "src/litchisim/external/robotwin/LICENSE",
+    "src/litchisim/external/robotwin/NOTICE.md",
+    "src/litchisim/external/robotwin/adjust_bottle/NOTICE.md",
+    "src/litchisim/external/robotwin/place_object_basket/NOTICE.md",
+]
+requires-python = ">=3.11"
+dependencies = [
+    "loguru>=0.7.3",
+    "numpy>=2.4.4",
+    "pyyaml>=6.0.3",
+    "rerun-sdk>=0.31.3",
+    "tqdm>=4.67.3",
+    "trimesh>=4.11.5",
+    "fast-simplification>=0.1.13",
+    "coacd>=1.0.10",
+    "warp-lang==1.20.1",
+    "scikit-image>=0.26.0",
+    # Newton owns the matching MJCF tooling and Warp solver packages.
+    "newton[sim]==1.9.0",
+    "genesis-world",
+    "torch>=2.11,<2.12",
+    # The carton-knot CUDA kernels use the driver and NVRTC bindings directly.
+    "cuda-bindings>=13,<14; sys_platform == 'linux' or sys_platform == 'win32'",
+    # One OpenUSD provider for both capture and OVRTX replay.
+    "usd-exchange==2.3.0",
+    "h5py>=3.0.0",
+    "scipy>=1.13.0",
+    "pillow>=10.0.0",
+    "imageio-ffmpeg>=0.5.1",
+    "imageio>=2.34.0",
+]
+
+[project.optional-dependencies]
+tasks = [
+    "gymnasium>=1.0,<2",
+]
+procedural-pilot = [
+    "matplotlib>=3.9",
+    "opencv-python>=4.10.0",
+]
+vision = [
+    "duckdb>=1.1.0",
+    "opencv-python>=4.10.0",
+    "pyarrow>=17.0.0",
+    "open3d>=0.18.0",
+    "plyfile>=1.1",
+]
+gaussian-render = [
+    "gsplat",
+    "ninja>=1.13",
+    "plyfile>=1.1",
+]
+scene-video = [
+    "vtk>=9.3",
+]
+hunyuan-texture = [
+    "accelerate>=1,<2",
+    "diffusers>=0.34,<0.38",
+    "einops>=0.8",
+    "huggingface-hub>=0.34,<1",
+    "ninja>=1.13",
+    "omegaconf>=2.3",
+    "pybind11>=3",
+    "safetensors>=0.6",
+    "transformers>=4.48,<5",
+    "torchvision>=0.26,<0.27",
+    "xatlas>=0.0.11",
+]
+docs = [
+    "mkdocs-material>=9.7,<10",
+    "mkdocstrings[python]>=1,<2",
+]
+rl = [
+    "rsl-rl-lib>=5.2,<6",
+    "tensordict>=0.8",
+]
+
+[project.scripts]
+litchisim = "litchisim.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
+# Isaac Lab's rendering slice; no training/task workspace or separate venv.
+ovrtx = [
+    "isaaclab==19.0.0",
+    "isaaclab-newton==5.4.1",
+    # InteractiveScene imports its contributed tactile-sensor configuration.
+    "isaaclab-contrib==2.0.1",
+    # InteractiveScene also imports SurfaceGripperCfg on the Newton path.
+    "isaaclab-physx==5.2.0",
+    "isaaclab-ov==2.2.1",
+    "ovrtx==0.4.1.364340",
+    "ovstage==0.1.1.355824",
+    "newton-usd-schemas>=0.5.0",
+    "gymnasium>=1.2.0",
+    "prettytable>=3.3.0",
+    "psutil",
+    "hidapi>=0.14.0",
+    "onnx>=1.18.0",
+    "matplotlib>=3.10.3",
+    "einops",
+    "pyglet>=2.1.6,<3",
+    "omegaconf>=2.3",
+    "packaging",
+]
+
+[tool.uv.dependency-groups]
+ovrtx = { requires-python = ">=3.12,<3.13" }
+
+[build-system]
+requires = ["uv_build>=0.9.7,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+source-exclude = ["/data/runtime/local/**", "/assets/third_party/**", "/tools/**", "/tests/**", "/scripts/**", "/output/**", "/outputs/**"]
+
+[tool.pytest.ini_options]
+# Local test modules live in the ignored LitchiSim/tests/ directory.
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-q"
+markers = [
+    "gpu: requires a CUDA-capable GPU and compatible driver",
+    "slow: long-running simulation or reconstruction test",
+    "blender: requires a Blender executable",
+]
+
+# Warp is published to NVIDIA's package index; Newton releases are on PyPI.
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com/"
+explicit = true
+
+# CUDA 13.0 wheels require a compatible driver; keep the compiler aligned when
+# building Hunyuan3D-Paint's external custom rasterizer.
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+warp-lang = { index = "nvidia" }
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+isaaclab = { git = "https://github.com/isaac-sim/IsaacLab.git", rev = "2b739e39e7afed63c751c7cd24fac71b695dac3d", subdirectory = "source/isaaclab" }
+isaaclab-newton = { git = "https://github.com/isaac-sim/IsaacLab.git", rev = "2b739e39e7afed63c751c7cd24fac71b695dac3d", subdirectory = "source/isaaclab_newton" }
+isaaclab-ov = { git = "https://github.com/isaac-sim/IsaacLab.git", rev = "2b739e39e7afed63c751c7cd24fac71b695dac3d", subdirectory = "source/isaaclab_ov" }
+isaaclab-contrib = { git = "https://github.com/isaac-sim/IsaacLab.git", rev = "2b739e39e7afed63c751c7cd24fac71b695dac3d", subdirectory = "source/isaaclab_contrib" }
+isaaclab-physx = { git = "https://github.com/isaac-sim/IsaacLab.git", rev = "2b739e39e7afed63c751c7cd24fac71b695dac3d", subdirectory = "source/isaaclab_physx" }

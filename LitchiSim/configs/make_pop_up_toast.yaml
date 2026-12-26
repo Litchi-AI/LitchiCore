@@ -1,0 +1,14 @@
+sim: {dt: 0.001, duration: 6.8}
+toaster: {press_m: 0.065, slice_shift_m: 0.0}
+render:
+  every: 40
+  fps: 25
+  view_up: z
+  ovrtx: {default: true}
+  camera:
+    position: [0.23, -2.30, 0.87]
+    look_target: [-0.030, -0.04, 0.300]
+    vertical_fov_deg: 29
+    closeup:
+      position: [0.42, -0.79, 0.42]
+      look_target: [0.04, 0, 0.15]

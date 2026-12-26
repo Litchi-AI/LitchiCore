@@ -1,0 +1,13 @@
+# module, action width and horizon (ticks at 30 Hz)
+E222:  [fabric, 7, 132]
+E482:  [cut, 3, 150]
+E486:  [kitchen, 2, 132]
+E617:  [mechanics, 7, 128]
+R002:  [mechanics, 4, 145]
+E607:  [mechanics, 4, 86]
+R005:  [ice, 4, 145]
+E651:  [cut, 3, 150]
+N0676: [fabric, 4, 155]
+N0644: [kitchen, 3, 160]
+N0771: [kitchen, 3, 168]
+N0546: [cut, 3, 150]

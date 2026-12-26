@@ -1,0 +1,5 @@
+hz: 1000
+viscosity: 1.5
+gap: 0.00425
+pressure: 1.0
+drag: 0.00084

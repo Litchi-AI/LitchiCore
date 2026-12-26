@@ -1,0 +1,4 @@
+trial: apple
+render:
+  width: 980
+  samples: 17

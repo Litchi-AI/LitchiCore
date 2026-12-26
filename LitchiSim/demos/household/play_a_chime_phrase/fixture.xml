@@ -1,0 +1,36 @@
+<mujoco model="Play a chime phrase">
+  <compiler angle="radian" fusestatic="false"/>
+  <option integrator="implicitfast" cone="elliptic" iterations="55"/>
+  <default>
+    <geom type="box" friction=".72 .002 .00008" solref=".003 1" solimp=".96 .995 .0002"/>
+    <default class="trim"><geom contype="0" conaffinity="0" mass="0"/></default>
+  </default>
+  <worldbody>
+    <geom name="table" pos="0 0 -.025" size="1.45 .54 .025" rgba=".57 .42 .28 1"/>
+    <geom name="wall" class="trim" pos="0 .46 .44" size="3 .015 1.2" rgba=".68 .73 .70 1"/>
+    <body name="instrument" pos="0 0 .0002"><freejoint name="frame_free"/>
+      <geom name="feet" size=".145 .057 .002" pos="0 0 .002" mass=".09" rgba=".22 .25 .25 1"/>
+      <geom name="frame" size=".151 .075 .010" pos="0 0 .014" mass=".54" rgba=".64 .43 .23 1"/>
+      <geom name="left_end" pos="-.145 0 .026" size=".006 .076 .009" mass=".024" rgba=".34 .26 .17 1"/>
+      <geom name="right_end" pos=".145 0 .026" size=".006 .076 .009" mass=".024" rgba=".34 .26 .17 1"/>
+    </body>
+    <body name="cradle_0" pos="-0.175 -0.43100 0">
+      <geom name="stand_0_foot" pos="0 0 0.00400" size="0.027 0.013 0.004" rgba=".26 .135 .07 1"/>
+      <geom name="stand_0_support" pos="0 0 0.05550" size="0.008 0.006 0.0515" rgba=".68 .38 .17 1"/>
+      <geom name="stand_0_seat" pos="0 0 0.10750" size="0.012 0.006 0.002" rgba=".25 .125 .055 1"/>
+      <geom name="rest_0_-1" type="capsule" fromto="-0.007 -.005 0.112930 -0.007 .005 0.112930" size=".004" rgba=".11 .19 .16 1"/>
+      <geom name="rest_0_1" type="capsule" fromto="0.007 -.005 0.112930 0.007 .005 0.112930" size=".004" rgba=".11 .19 .16 1"/>
+    </body>
+    <body name="cradle_1" pos="-0.175 -0.28800 0">
+      <geom name="stand_1_foot" pos="0 0 0.00400" size="0.027 0.013 0.004" rgba=".26 .135 .07 1"/>
+      <geom name="stand_1_support" pos="0 0 0.05550" size="0.008 0.006 0.0515" rgba=".68 .38 .17 1"/>
+      <geom name="stand_1_seat" pos="0 0 0.10750" size="0.012 0.006 0.002" rgba=".25 .125 .055 1"/>
+      <geom name="rest_1_-1" type="capsule" fromto="-0.007 -.005 0.112930 -0.007 .005 0.112930" size=".004" rgba=".11 .19 .16 1"/>
+      <geom name="rest_1_1" type="capsule" fromto="0.007 -.005 0.112930 0.007 .005 0.112930" size=".004" rgba=".11 .19 .16 1"/>
+    </body>
+    <body name="mallet" pos="-0.175 -0.375 0.12" euler="0 0 1.5707963268"><freejoint name="mallet_free"/>
+      <geom name="shaft" type="capsule" fromto="-.060 0 0 .132 0 0" size=".0060" mass=".010" friction=".95 .003 .0001" condim="4" priority="1" rgba=".64 .42 .23 1"/>
+      <geom name="mallet_head" type="sphere" pos=".141 0 0" size=".0125" mass=".0048" rgba=".32 .16 .12 1"/>
+    </body>
+  </worldbody>
+</mujoco>

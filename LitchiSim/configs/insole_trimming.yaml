@@ -1,0 +1,4 @@
+# Free rigid blank and passive hand shears. SI units.
+hz: 2000
+shear_strength_pa: 40000.0
+shift_m: 0.0

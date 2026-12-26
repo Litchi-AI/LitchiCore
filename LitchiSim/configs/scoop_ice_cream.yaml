@@ -1,0 +1,158 @@
+# Scoop ice cream: a robot hand holding a stainless dessert spoon scrapes fresh vanilla soft serve out of a paper mini
+# cup on the board (demos/food/scoop_ice_cream). The ice cream is one Newton implicit-MPM volume; the cup and the spoon
+# are rigid kinematic colliders. SI units, Z-up, the table top is z = 0, the robot faces +x.
+sim:
+  dt: 0.004166666666666667    # 240 Hz; ten steps per 24 fps frame
+  substeps: 2                 # same 480 Hz native integration as the dispenser
+  duration: 5.5
+  warmup_seconds: 0.25        # settle under gravity before t = 0 (spoon parked above the cup)
+
+solver:
+  voxel_size: 0.0016
+  particles_per_cell: 1.6     # 1 mm particles with finite-volume GIMP integration
+  max_iterations: 120
+  tolerance: 1.0e-6
+  use_capture: false
+  gravity: [0.0, 0.0, -9.81]
+  solver_options:
+    collider_velocity_mode: backward   # spoon surface velocity from its pose change over the substep
+    collider_basis: S2         # quadratic native contact on the refined grid
+    integration_scheme: gimp  # integrate finite particle domains across cell boundaries
+    max_active_cell_count: 262144
+
+# Match the cap discharge in dispense_soft_serve. The served portion is already in the cup.
+ice_cream:
+  density: 785.0
+  young_modulus: 116000.0
+  poisson_ratio: 0.445
+  yield_stress: 2830.0
+  yield_pressure: 100000.0
+  tensile_yield_ratio: 0.02
+  internal_friction: 0.0
+  viscosity: 280.0
+  hardening: 0.0
+  hardening_rate: 0.0
+  softening_rate: 0.0
+  dilatancy: 0.0
+  fill_height: 0.045
+  top_relief: 0.0006
+  wall_gap: 0.0009
+  swirl: {radius: 0.022, height: 0.042, tube_radius: 0.011, turns: 3.2, flute_depth: 0.13}
+
+board:                        # collision box from the shared cutting board bounds
+  center: [0.4026, 0.0, 0.0175]
+  size: [0.25023, 0.44271, 0.035]
+  friction: 0.5
+
+cup:                          # paper mini cup on the board
+  position: [0.48, -0.06, 0.035]   # forward on the board for relaxed, elbow-up reach
+  bottom_radius: 0.029
+  top_radius: 0.037
+  height: 0.050
+  wall: 0.0018
+  floor: 0.004
+  friction: 0.4
+  margin: 0.0003
+  adhesion: 0.0
+
+spoon:                        # stainless dessert spoon, 152 mm
+  bowl_half_length: 0.022
+  bowl_half_width: 0.0155
+  bowl_depth: 0.006
+  thickness: 0.0012
+  neck_length: 0.030
+  handle_length: 0.078
+  handle_rise_deg: 12.0
+  friction: 0.15
+  margin: 0.0005
+  adhesion: 0.0               # clean room-temperature steel
+
+spoon_path:                   # rows [t, s, l, z, pitch_deg, roll_deg]; s along yaw_deg from the cup axis
+  yaw_deg: 45.0
+  keys:
+    - [0.0, -0.046, 0.002, 0.118, 36.0, -6.0]
+    - [0.7, -0.035, 0.001, 0.088, 30.0, -6.0]
+    - [1.4, -0.027, 0.000, 0.071, 24.0, -6.0]
+    - [2.2, -0.012, -0.002, 0.058, 11.0, -3.0]
+    - [3.0, 0.009, -0.002, 0.060, -3.0, 0.0]
+    - [3.6, 0.010, 0.000, 0.084, -4.0, 0.0]
+    - [4.6, 0.003, 0.000, 0.119, 0.0, 0.0]
+    - [5.2, 0.001, 0.000, 0.123, 0.0, 0.0]
+    - [5.5, 0.001, 0.000, 0.123, 0.0, 0.0]
+  # Reference TCP-to-spoon transform of the joint-space smoothing (robot.py): the arm is solved for the keys with it,
+  # its low-passed joints' FK times it is the spoon trajectory the physics uses. It fixes the recorded spoon motion;
+  # the displayed hand holds that motion with robot.right_hand.
+  tcp_spoon:
+    - [0.401551755, -0.713969892, -0.573587989, 0.126521663]
+    - [-0.414528636, 0.4167823, -0.808986109, -0.011775896]
+    - [0.816653046, 0.562618439, -0.128601302, 0.15201347]
+    - [0, 0, 0, 1]
+
+audit:
+  lift_check_s: 5.5           # evaluate held mass after the spoon leaves the cup
+  penetration_m: 0.0015       # particle centres this far beyond the inner cup wall count as escaped
+  min_held_mass_g: 3.0        # a held portion of soft serve (native particles in the bowl at the end)
+
+robot:
+  # The same source-mounted dual FR3 carrier as hammer_nail, wax_apple_cut and courier_bag, with the official left
+  # Sharpa Wave on the left wrist and the official right Wave on the right (courier_bag previz_robot.DualWaveKinematics).
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  left_rest_q: [0.0, -0.48, 0.0, -2.1, 0.0, 2.0, 0.78]  # idle arm; never supports the fixed cup
+  right_seed_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  ik_sample_s: 0.1            # spoon-path IK samples (the displayed arm is solved at every video frame)
+  ik_anchor_s: 2.5            # multi-start IK here (widest joint margin), then continuous IK along the path
+  ik_restarts: 40
+  ik_posture_weight: 0.02     # pull of the redundant arm posture towards the anchor (keeps the elbow up)
+  ik_limit_band: 0.17         # soft barrier keeping every arm joint this fraction inside its limits
+  joint_smoothing_s: 0.12     # Gaussian low-pass of the spoon-path joint samples
+  # Whole-hand (power) grip, calibrated against every official right-hand collision solid by staged first-contact
+  # closure: the handle lies across the palm with its end on the pinky-side palm heel, index, middle and ring wrap
+  # it (0.14-0.24 mm clearance, no overlap), the thumb folds over the index and middle fingers (a fist). The bowl's
+  # concave side faces the fingers, so the curled fingers push against the scrape load and the palm heel braces the
+  # moment. q is the full right-hand joint vector; tcp_spoon maps the spoon frame into the hand's TCP frame.
+  right_hand:
+    q: [1.321071, -0.348100, 1.395300, 0.000000, 0.121000, 1.222738, 0.000000, 1.425000, 1.396200, 1.535000, 0.000000,
+        1.535000, 1.396200, 1.428563, 0.000000, 1.745200, 1.396200, 0.000000, 1.302759, 0.000000, 1.745200, 1.396200]
+    tcp_spoon:
+      - [0.462952722, 0.111274778, 0.879370628, 0.061211376]
+      - [0.863170736, -0.282150598, -0.418721054, 0.078065839]
+      - [0.201521856, 0.952895043, -0.226671520, 0.063131307]
+      - [0, 0, 0, 1]
+
+render:
+  fps: 24
+  cameras:
+    camera: {position: [0.805, -0.232, 0.260], target: [0.47, -0.068, 0.111], focal_length_mm: 42.0, f_stop: 14.0,
+             focus: [0.48, -0.06, 0.110]}
+    overview: {position: [1.30, -0.70, 0.75], target: [0.25, 0.0, 0.20], focal_length_mm: 28.0}
+  ice_cream:                  # display-only surface of the native particles
+    voxel_m: 0.00055
+    smooth_m: 0.00115
+    iso: 0.45
+    taubin_iterations: 20
+    # Same vanilla soft-serve finish as the dispensing scene.
+    relief: [[0.0006, 0.00005], [0.0018, 0.00004]]
+    omni:
+      diffuse_reflection_color: [0.98, 0.95, 0.86]
+      diffuse_reflection_roughness: 0.6
+      specular_reflection_weight: 0.45
+      specular_reflection_roughness: 0.32
+      subsurface_weight: 0.25
+      subsurface_transmission_color: [1.0, 0.96, 0.88]
+      subsurface_scattering_color: [0.98, 0.93, 0.82]
+      subsurface_scale: 0.003
+  ovrtx:
+    environment: {layer: data/runtime/scoop_ice_cream/set.usda, studio_lights: false}

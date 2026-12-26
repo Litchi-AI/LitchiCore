@@ -1,0 +1,239 @@
+# Courier-bag tear: a 300 x 395 mm grey/black co-ex PE mailer (90 um) with a folded T-shirt inside lies on the table;
+# the shared dual-arm workcell (dual FR3 carrier, official Sharpa Wave on each wrist) presses it down with the left
+# hand and tears its top strip off along the perforation with the right (demos/household/courier_bag). The bag, the
+# T-shirt, the contacts and the tear are simulated (Newton VBD). The right hand follows the tab and the tear front
+# measured on the film.
+# Workcell frame: SI units, Z-up, the carrier faces +x, its right arm on -y; the table top is z = 0.
+# Bag frame: u across (to the robot's left), v up from the bottom seam, n away from the robot; the notch is at -u.
+# Tracked inputs: the FR3 carrier and the Sharpa Wave meshes (`litchisim demo assets courier-bag --fetch`) and the
+# official right Wave MJCF in demos/household/courier_bag/mjcf.
+sim:
+  device: cuda:0
+  duration: 11.0       # the approved shot (shot: block): 264 frames at 24 fps; one runner step is one frame
+
+# These sections contain shared settings and explicit overrides. They take
+# precedence over the active defaults below, including for --set tie.tie_peak_n=...
+bag:
+  width_m: 0.300
+  length_m: 0.395
+  strip_m: 0.030           # the strip above the perforation
+  pretorn_m: 0.030         # the pull tab: the line starts 30 mm in from the corner (a die-cut tab, 30 x 28.5 mm)
+  gap_m: 0.0004
+  seam_m: 0.006            # the side seam at the tab: both panels fused into one double layer this wide
+  tie_skip_p: 0.15
+
+film:
+  spring_ke_n_m: 18000.0   # E h of 90 um PE
+  compression: 0.05
+  areal_density_kg_m2: 0.083   # 90 um PE (0.92 g/cm3)
+  film_young_pa: 2.0e+8     # bending: D = E h^3 / 12 (1 - nu^2) of 90 um PE per hinge (bag.py), the strip laminate 27x
+  film_thickness_m: 9.0e-5  # a common courier-bag gauge (9 si); 60 um is the thin end
+  film_poisson: 0.4
+  triangle_kd: 1.0e-4
+  adaptive_start: false      # Newton's inertial start: the adaptive one kept the film buzzing at rest
+
+tie:
+  edge_stretch: 0.04
+
+shirt:
+  shirt_size_m: [0.245, 0.295, 0.030]   # a folded T-shirt filling the 300 x 365 mm body
+  shirt_bottom_m: 0.030
+  shirt_cells: [20, 20, 2]
+  shirt_flap: [0.17, 0.035]   # the sleeves folded back: thin flaps (5 mm at the edge) 35 mm wide at the sides
+  shirt_mass_kg: 0.18
+  shirt_poisson: 0.3
+
+contact:
+  contact_radius_m: 0.0003
+  contact_ke: 2000.0
+  friction: 0.4             # PE on PE, cotton on PE, PE on the table
+  table_box: [-0.5, 0.85, -0.6, 0.6]     # the table top (x, y extents; z = 0)
+  hand_friction: 2.5        # elastomer pads on PE: mu = sqrt(0.4 * 2.5) = 1.0 on the hands
+  self_contact: true
+  self_contact_margin_m: 0.0003
+  self_contact_gap_m: 0.0006
+  sdf_resolution: 64
+  # Grips are frictional contact only: the closed pads squeeze the film (penalty contact, the elastomer skin below)
+  # and Coulomb friction holds it (VBD IPC friction, mu = sqrt(friction * hand_friction) = 1.0 on the hands).
+  hand_margin_m: 0.0005     # the pads' elastomer skin: a 1.2 mm thumb-index gap squeezes one film layer 0.2 mm a side
+  friction_eps_m_s: 1.0e-4  # VBD friction: stick below 0.1 mm/s of slip
+
+solver:
+  fps: 24.0
+  substeps: 256             # VBD sags a hanging stiff film; 32 substeps tore the line at the tab by the bias alone
+  preroll_frames: 192       # 8 s unseen: the bag settles on the box under the left hand before the shot
+  weightless_frames: 6
+  gravity_frames: 36
+  cuda_graph: true
+
+robot:
+  # The same source-mounted dual FR3 carrier as hammer_nail and wax_apple_cut, with the official left Sharpa Wave on
+  # the left wrist and the official right Wave on the right (tools/previz_robot.DualWaveKinematics).
+  carrier_mjcf: data/runtime/robots/dual_fr3_linker_l20/model.collision.xml
+  sharpa_mjcf: data/runtime/robots/sharpa_wave_official/wave_01/left_sharpa_wave/left_sharpa_wave_with_flange.xml
+  fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
+  default_arm_q: [0.0, -0.48, 0.0, -2.55, 0.0, 2.75, 0.78]
+  source_mounts:
+    base_link:
+      pos: [0.0, 0.0, 0.0]
+      quat_xyzw: [0.0, 0.0, 0.0, 1.0]
+    left_base:
+      pos: [0.038, 0.18, 0.304]
+      quat_xyzw: [-0.3385606822175297, 0.16663917149299404, 0.3800209992006355, 0.8445070107151746]
+    right_base:
+      pos: [0.038, -0.18, 0.304]
+      quat_xyzw: [0.3385606822175297, 0.16663917149299404, -0.3800209992006355, 0.8445070107151746]
+  # the side hold, two contacts: the pinch posture (thumb pad on index pad, a 1.2 mm gap on the two panels by the
+  # side seam) with the middle finger curled onto the far face 5 cm below; before it closes (preroll) the thumb swings
+  # wider and the middle finger is straighter
+  side_joints: {left_middle_MCP_FE: 0.90, left_middle_PIP: 1.2, left_middle_DIP: 0.2}
+  # the right hand on the tab: the point pinch (pads closing to a 0.45 mm gap), middle, ring and little fingers curled
+  # into the palm out of the way;
+  # before it closes the thumb is swung open (offsets)
+  tab_hand: {curl: {left_thumb_MCP_FE: -0.149, left_middle_MCP_FE: 1.57, left_middle_PIP: 1.74, left_middle_DIP: 1.39,
+                    left_ring_MCP_FE: 1.57, left_ring_PIP: 1.74, left_ring_DIP: 1.39,
+                    left_pinky_MCP_FE: 1.57, left_pinky_PIP: 1.74, left_pinky_DIP: 1.39},
+             open: {left_thumb_CMC_FE: -0.4, left_thumb_MCP_FE: -0.3}}
+  side_open_joints: {left_thumb_CMC_FE: 0.85, left_middle_MCP_FE: 0.6, left_middle_PIP: 0.6, left_middle_DIP: 0.2}
+  # the pinch posture on top of SLICE_GRASP: the thumb and index pads close to a 0.3 mm gap, so one film layer (0.8 mm
+  # of contact radius and elastomer skin a side) is squeezed over a patch a few mm wide. The right hand takes the same
+  # values (mirror model).
+  hold_joints:
+    left_thumb_CMC_FE: 1.115
+    left_thumb_CMC_AA: 0.09
+    left_thumb_MCP_FE: -0.147
+    left_thumb_MCP_AA: -0.124
+    left_thumb_IP: 0.001
+    left_index_MCP_FE: 0.844
+    left_index_PIP: 0.802
+    left_index_DIP: 0.367
+    left_index_MCP_AA: -0.349
+    left_middle_MCP_FE: 0.844
+    left_middle_PIP: 0.802
+    left_middle_DIP: 0.367
+    left_ring_MCP_FE: 1.2
+    left_ring_PIP: 1.2
+    left_ring_DIP: 0.8
+    left_pinky_MCP_FE: 1.2
+    left_pinky_PIP: 1.2
+    left_pinky_DIP: 0.8
+
+held:                              # the bag lies front-up on the shoebox, its line towards the robot
+  origin: [0.72, -0.04, 0.1875]    # bottom seam centre on the bag's mid-plane at the start (it settles from there)
+  u_axis: [0.0, 1.0, 0.0]          # across: the tab corner on the robot's right, over the box's edge
+  v_axis: [-1.0, 0.0, 0.0]         # up the bag: towards the robot; n = u x v is up
+  blend_s: 1.2                     # a re-planned track takes over from the running one over this
+
+# The hands (choreography.storyboard, choreography.Peel). Points and offsets in metres in the bag frame (u, v, n).
+grips:
+  # the left hand presses the bag body flat, palm down, fingers pointing away from the robot, below the line on the
+  # robot's left half: its lowest point this far into the measured top surface
+  press: {at: [0.075, 0.29], fingers: [0.0, -1.0, 0.0], palm: [0.0, 0.0, -1.0], depth_m: 0.028, above_m: 0.06}
+  # the tab hangs past the table's edge: a pinch (choreography.pinch_geometry) squeezing along the tab's own normal, the
+  # hand reaching round its measured free end; it starts ``hover`` back from the tab (in the tab's frame, along the
+  # reach) and slides onto it in a closed loop; then Peel tears along the line and the hand drops the strip at ``drop``
+  tab: {normal: [0.0, 0.0, -1.0], edge: [0.766, 0.643, 0.0], reach: [-1.0, 0.0, 0.0], at: [-0.138, 0.387],
+        # thumb outside, index behind, the hand reaching round the hanging tab's lower front corner (palm towards the
+        # robot, 50 deg down: the arm's reach); it waits in front of and outside the tab
+        # (``hover``), comes beside its edge (``via``) and slides the index in behind it
+        hover: [0.08, 0.0, 0.045], via: [0.026, 0.0, 0.0], via_k: 0.6, turn_deg_s: 60.0,
+        # the peel: the hanging tab is first pulled outward and down, away from the line (it tensions the first ties);
+        # once the front is over the board's edge, the strip is drawn along the line, the pinch ahead of and above the
+        # front, so the strip trails from the fingertips
+        peel: {dir: [0.6, 0.3, 0.75], lift_dir: [-0.8, 0.0, -0.6], lift_off: [0.0, 0.0, 0.0], lift_s: 0.5,
+               ahead_m: 0.012, speed: 0.12, omega: 4.0, lift_m: 0.025, roll_deg: 0.0, open_s: 0.3,
+               drop: [0.04, 0.0, 0.10], max_speed: 0.15}}
+
+timing:                # seconds (the older P4 storyboard, without the shot: block)
+  fps: 24
+  duration: 11.0
+  approach: [0.3, 1.8]       # the right hand comes beside the hanging tab and in behind it, re-aimed every frame
+  close: [1.8, 2.2]          # and pinches it
+  tear: [2.2, 6.5]           # then peels; the front sets the pace
+  look: {press: [-6.0], tab: [-3.0]}   # when the robot measures the film and re-plans (and every frame of the approach)
+  preroll:                   # before the shot (unseen): the bag settles in the holder, the left hand closes on it
+    press: [-5.8, -4.8]
+    left_close: [-5.95, -5.5]
+
+render:                # tools/physics_video.py: clay, wide and main side by side
+  cameras:
+    wide: {position: [1.80, -1.30, 1.05], target: [0.16, 0.0, 0.25], focal_length_mm: 30.0}
+    main: {position: [1.25, 0.45, 0.85], target: [0.50, -0.05, 0.17], focal_length_mm: 30.0}  # front-left, above
+  table:              # as contact.table_box
+    center: [0.175, 0.0, -0.02]
+    size: [1.35, 1.20, 0.04]
+    height: 0.75
+  colors:              # clay greys (sRGB)
+    bag: [0.82, 0.82, 0.81]
+    shirt: [0.70, 0.70, 0.70]
+    table: [0.46, 0.46, 0.46]
+    floor: [0.34, 0.34, 0.34]
+    robot: [0.62, 0.62, 0.63]
+    hand: [0.52, 0.52, 0.53]
+  # the realistic render of a recorded shot (render_ovrtx.py --look real, render_look.py)
+  look:
+    record: data/runtime/courier_bag/record_q2.npz   # the approved shot (A5 q2), rendered without --record
+    font: data/runtime/courier_bag/fonts/NotoSansCJK-Regular-subset.otf
+    samples: 32          # paths per pixel, per shutter moment
+    fps: 30              # the film, the T-shirt and the robot are read off a cubic through the 24 fps record
+    shutter: 0.5         # open this part of a frame, averaged over so many moments
+    shutter_samples: 2
+    exposure: 1.1        # stops
+    contrast: 1.1
+    saturation: 0.95
+    halation: 0.05
+    vignette: 0.10
+    grain: 1.0           # of 255, mid tones
+    cut: [[wide, 0.0], [tear, 2.6], [open, 5.6]]   # camera, from (s)
+    loop_start: 2.6      # courier-bag-loop.mp4 starts here and ends where the hand reaches the tab
+    cameras:             # `to`: the slow move over the shot; `exposure`: stops on top of the one above
+      wide: {position: [1.02, 0.36, 0.79], target: [0.36, -0.08, 0.18], focus: [0.42, -0.06, 0.18],
+             focal_length_mm: 38.0, f_stop: 2.8, to: {position: [0.99, 0.345, 0.765]}}
+      tear: {position: [0.95, 0.24, 0.345], target: [0.455, -0.060, 0.190], focus: [0.49, -0.01, 0.18],
+             focal_length_mm: 50.0, f_stop: 2.8, to: {position: [0.92, 0.225, 0.34]}}
+      open: {position: [1.22, 0.20, 0.60], target: [0.38, -0.20, 0.215], focus: [0.46, -0.10, 0.19],
+             focal_length_mm: 37.0, f_stop: 2.8, exposure: 0.3, to: {position: [1.03, 0.15, 0.52], target: [0.42, -0.11, 0.185]}}
+  ovrtx:
+    environment: {layer: data/runtime/sets/home_rooms/courier_desk.usda, studio_lights: false}
+
+# The older choreography uses these defaults without the shot block.
+# Its fine mesh also defines the vertex indices stored in anim.npz.
+storyboard:
+  bag:
+    width_m: 0.300
+    length_m: 0.395
+    strip_m: 0.030
+    seam_m: 0.006
+    pretorn_m: 0.030
+    tab_extra_m: 0.0
+    tab_curl_deg: 15.0
+    fine_m: 0.00125
+    coarse_m: 0.006
+    grip_rows: [[0.338, 0.002, 0.014], [0.289, 0.0025, 0.012]]
+  film: {spring_kd_n_s_m: 0.02, bending_damping_s: 0.14, air_drag_kg_m3: 0.72}
+  tie: {tie_ke_n_m: 1500.0, tie_peak_n: 2.5, tie_energy_j: 3.75e-3}
+  shirt: {shirt_young_pa: 10000.0, shirt_damping: 5.0e-3}
+  solver: {iterations: 4, settle_keep: 0.995}
+  contact:
+    stand_box: [[0.36, 0.74, -0.05, 0.15, 0.164, 0.164], [0.32, 0.74, -0.14, 0.15, 0.170, 0.006]]
+
+# The approved shot uses the animated joint tracks and simulated contact.
+# Specify overrides in the top-level bag, film, tie, shirt, contact or solver section.
+shot:
+  defaults:
+    bag: {tab_extra_m: 0.030, tab_curl_deg: 10.0, fine_m: 0.005, coarse_m: 0.010, grip_rows: []}
+    film:
+      spring_kd_n_s_m: 0.02
+      bending_damping_s: 0.0
+      hinge_scale: 1.8
+      shot_keep: 0.9998
+      air_drag_kg_m3: 0.9
+      air_drag_linear_n_s_m3: 0.05
+    tie:
+      tie_ke_n_m: 3000.0
+      tie_peak_n: 5.0         # peak per lumped tie, in N
+      tie_energy_j: 0.015     # final opening = 2 * energy / peak, 6 mm at the defaults
+    shirt: {shirt_young_pa: 20000.0, shirt_damping: 0.05}
+    solver: {iterations: 32, settle_keep: 0.995}
+  anim: data/runtime/courier_bag/anim.npz
+  out: outputs/courier_bag/latest

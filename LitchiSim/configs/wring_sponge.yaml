@@ -1,0 +1,7 @@
+hz: 2000
+mode: wring
+crush: 1.33
+depth: 0.047
+wet_ratio: 0.6666666666666666
+wet_friction: 0.80
+carry_bias: 0.20

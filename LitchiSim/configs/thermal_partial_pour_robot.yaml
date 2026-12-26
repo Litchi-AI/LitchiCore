@@ -1,0 +1,353 @@
+# Supplied dual FR3 + O30i, with revised nonoverlapping sampled cup attachment.
+# Scene geometry, tool shape, thermal parameters and sensor calibration remain priors.
+# Left hand carries the source cup; RGB/thermal cameras are fixed above the robot body.
+# The right arm stays at its declared seed; the receiver is a free,
+# table-supported rigid body in the contact runtime.
+# 5 mm particles / 15 mm grid: bounded numerical development, not convergence evidence.
+sim:
+  dt: 0.016666666666666666
+  substeps: 10
+  duration: 4.6
+mjcf:
+  enabled: false
+  path: null
+robot:
+  binding_status: supplied_dual_fr3_o30i_kinematic
+  exact_lemon_visual:
+    enabled: false
+  exact_sharpa_contact:
+    enabled: false
+  enabled: true
+  asset_root: data/runtime/local/thermal_partial_pour/bartender_o30i/simulation/assets
+  ik_knot_dt_s: 0.1
+  control_mode: scripted
+  # Optional feedback baseline; run through the research worker, not an empty-input demo launcher.
+  feedback:
+    control_dt_s: 0.1
+    tilt_rate_deg_s: 20.0
+    sweep_speed_m_s: 0.01
+    sweep_limit_m: 0.004
+    joint_speed_limit_rad_s: 1.5
+  surface_policy:
+    # Projected receiver region for the synthetic fixed-camera visibility prior.
+    # A quantile is used because the real sensor returns finite background pixels,
+    # not a liquid mask. Metric registration to the real camera remains unresolved.
+    receiver_roi: [91, 102, 80, 91]
+    temperature_quantile: 0.70
+    start_s: 0.4
+    max_pour_duration_s: 4.0
+    minimum_valid_pixels: 16
+    return_threshold_offset_c: 0.0
+    sweep_action_amplitude: 0.0
+    sweep_frequency_hz: 0.5
+  pour:
+    initial_position_zup:
+    - 0.45
+    - 0.1
+    - 0.18
+    max_tilt_degrees: 75.0
+    tilt_start_s: 0.4
+    tilt_duration_s: 1.4
+    hold_s: 0.8
+    return_duration_s: 1.4
+    pour_offset_m:
+    - -0.07
+    - -0.05
+    - -0.025
+  # Fixed camera installation; no right-hand scan motion.
+  camera_scan_offset_m: [0.0, 0.0, 0.0]
+  attachments:
+    left_flange_from_cup:
+    - - -1.0
+      - 0.0
+      - 0.0
+      - -0.065
+    - - 0.0
+      - 1.0
+      - 0.0
+      - 0.0
+    - - 0.0
+      - 0.0
+      - -1.0
+      - 0.18
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+    right_flange_from_camera:
+    - - 0.0
+      - 0.0
+      - -1.0
+      - -0.03
+    - - 0.0
+      - -1.0
+      - 0.0
+      - 0.0
+    - - -1.0
+      - 0.0
+      - 0.0
+      - 0.13
+    - - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+  arm_seed:
+    left:
+    - -1.218112720706833
+    - 0.7323753940972615
+    - 0.05033764115900565
+    - -2.3937036959687172
+    - 1.2388845939602515
+    - 2.3933122923689476
+    - 1.5767845685360522
+    right:
+    - -1.1636450838447376
+    - -1.1461940188403203
+    - 1.9955370280186342
+    - -2.0877579452474975
+    - 1.1890155588928861
+    - 1.1087865328438786
+    - 2.9697630355837594
+  thermal_gun_visual:
+    housing:
+      size_m:
+      - 0.065
+      - 0.1
+      - 0.12
+      center_camera_m:
+      - 0.0
+      - 0.025
+      - -0.067
+      color:
+      - 0.1
+      - 0.13
+      - 0.15
+    handle:
+      size_m:
+      - 0.035
+      - 0.085
+      - 0.045
+      center_camera_m:
+      - 0.0
+      - 0.1
+      - -0.085
+      color:
+      - 0.08
+      - 0.11
+      - 0.1
+    accent:
+      size_m:
+      - 0.068
+      - 0.015
+      - 0.085
+      center_camera_m:
+      - 0.0
+      - 0.04
+      - -0.067
+      color:
+      - 0.25
+      - 0.62
+      - 0.2
+  hand_preshape_rad:
+    left:
+    - 0.3
+    - 1.1
+    - 0.55
+    - 0.65
+    - 0.0
+    - 0.11
+    - 0.16
+    - 0.13
+    - 0.0
+    - 0.11
+    - 0.16
+    - 0.13
+    - 0.0
+    - 0.11
+    - 0.16
+    - 0.13
+    - 0.0
+    - 0.11
+    - 0.16
+    - 0.13
+    right:
+    - 0.3
+    - 0.75
+    - 0.55
+    - 0.65
+    - 0
+    - 0.55
+    - 0.8
+    - 0.65
+    - 0
+    - 0.55
+    - 0.8
+    - 0.65
+    - 0
+    - 0.55
+    - 0.8
+    - 0.65
+    - 0
+    - 0.55
+    - 0.8
+    - 0.65
+motion:
+  path: demos/laboratory/thermal_partial_pour/motion/partial_pour.yaml
+  offset_zup:
+  - 0.0
+  - 0.0
+  - 0.0
+cups:
+  visual:
+    asset: data/runtime/newton_mpm_pour/pint_glass.glb
+    color:
+    - 0.72
+    - 0.9
+    - 0.96
+    - 0.3
+  collision:
+    height: 0.14
+    radius_top: 0.03981
+    radius_bottom: 0.02654
+    inner_radius_top: 0.0377
+    inner_radius_bottom: 0.02338
+    bottom_thickness: 0.01665
+    particle_clearance: 0.002
+    corner_radius: 0.002
+    sdf_backing_thickness: 0.0
+    sections: 32
+  source:
+    dynamic: false
+    mu: 0.35
+    motion_drive:
+      enabled: false
+  dest:
+    # Keep the stationary receiver separate from the coincident table collider.
+    separate_collider: true
+    pos_zup:
+    - 0.55
+    - 0.05
+    - 0.0
+    mu: 0.35
+particles:
+  local_z_lo: 0.022
+  local_z_hi: 0.088
+  destination_fill:
+    local_z_lo: 0.022
+    local_z_hi: 0.088
+    seed: 43
+  grid_spacing: 0.005
+  margin: 0.00075
+  density: 1000.0
+  radius: 0.0025
+  display_radius: 0.0021
+  color:
+  - 0.04
+  - 0.34
+  - 0.95
+  - 1.0
+  seed: 42
+fluid:
+  voxel_size: 0.015
+  grid_type: sparse
+  collider_basis: S2
+  transfer_scheme: apic
+  integration_scheme: gimp
+  velocity_basis: Q1
+  strain_basis: P1d
+  critical_fraction: 0.0
+  viscosity: 0.001
+  young_modulus: 1.0e15
+  poisson_ratio: 0.3
+  tensile_yield_ratio: 0.0
+  yield_stress: 0.0
+  mpm_friction: 0.0
+  collider_friction: 0.0
+  collider_velocity_mode: auto
+  project_outside: true
+  max_iterations: 250
+  tolerance: 1.0e-06
+  ground_mu: 0.005
+  ground_enabled: false
+sensors:
+  thermal:
+    enabled: true
+    source_temperature_c: 60.0
+    destination_temperature_c: 20.0
+    ambient_temperature_c: 20.0
+    diffusivity_m2_s: 2.0e-05
+    cooling_rate_per_s: 0.0
+    smoothing_length: 0.014
+    max_neighbors: 256
+    color_min_c: 20.0
+    color_max_c: 60.0
+  thermal_camera:
+    response_preset: fixed_scene
+    display_range_c: [22.8, 35.0]
+    mount: fixed_robot_body
+    fixed_rig:
+      width: 160
+      height: 100
+      thermal_width: 160
+      thermal_height: 128
+      vertical_fov_deg: 58.0
+      thermal_vertical_fov_deg: 29.28452520
+      body_rgb_position_m: [0.05, -0.01, 0.56]
+      body_look_target_m: [0.45, 0.055, 0.04]
+      thermal_height_offset_m: 0.045
+      near_m: 0.01
+      far_m: 3.0
+      rgb_optical_from_thermal_optical:
+        - [-0.99837106936, 0.0116921956, 0.055843535197, -0.0051997766594]
+        - [-0.013763427057, -0.9992260053, -0.036850487342, -0.02454063841]
+        - [0.05536944949, -0.037559058878, 0.99775926012, -0.037359328007]
+        - [0, 0, 0, 1]
+    intrinsics: {width: 160, height: 128, fx: 244.9589083, fy: 244.9589083, cx: 80.0, cy: 64.0,
+                 particle_radius_m: 0.0025, near_m: 0.001, far_m: 2.0}
+    position: [0.4, -0.1, 0.4]
+    look_target: [0.55, -0.05, 0.08]
+task:
+  spill_height_m: 0.01
+  acceptance:
+    target_temperature_c: 35.0
+    mean_tolerance_c: 1.0
+    max_local_error_c: 2.0
+    temperature_criterion: mean_only
+    hold_seconds: 0.5
+    min_received_mass_kg: 0.005
+    min_source_remaining_fraction: 0.05
+    min_destination_retained_fraction: 0.95
+    max_spilled_mass_kg: 0.002
+verification:
+  min_destination_fraction: 0.0
+render:
+  out_path: outputs/thermal_partial_pour_robot.rrd
+  fps: 60
+  every: 1
+  view_up: z
+  camera:
+    position:
+    - 1.35
+    - -1.2
+    - 1.02
+    look_target:
+    - 0.27
+    - 0.0
+    - 0.29
+    fov_y_degrees: 50.0
+scene:
+  table:
+    enabled: true
+    center:
+    - 0.43
+    - 0.0
+    - -0.04
+    size:
+    - 1.15
+    - 1.25
+    - 0.08
+    mu: 0.8
+    color:
+    - 0.8
+    - 0.82
+    - 0.82

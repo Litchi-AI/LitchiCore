@@ -1,0 +1,57 @@
+device: cuda:0
+scene_scale: 0.25
+sim:
+  dt: 0.004
+  duration: 20.2
+  substeps: 8
+  iterations: 16
+render:
+  every: 10
+  fps: 25
+  light_scale: 1.0
+timeline:
+  source_start_s: 8.0
+  source_end_s: 22.4
+  pour_start_s: 14.8
+  pour_end_s: 16.4
+  pour_time_scale: 4.0
+cloth:
+  area_density_kg_m2: 0.16
+  stretch_stiffness: 2000.0
+  bending_stiffness: 0.00005
+  triangle_damping: 0.001
+  bending_damping: 0.00001
+  radius_m: 0.00035
+  maximum_edge_stretch: 1.05
+  release_source_time_s: 9.2
+grip:
+  object: Dungeon_Hestia.041
+  vertex_count: 4
+  maximum_capture_gap_m: 0.015
+emission:
+  clearance_m: 0.0001
+leaves:
+  area_density_kg_m2: 0.02
+  stretch_stiffness: 1000.0
+  bending_stiffness: 0.00002
+  triangle_damping: 0.001
+  bending_damping: 0.00001
+  radius_m: 0.00015
+  display_thickness_m: 0.00025
+collision:
+  particle_contact_stiffness_N_m: 100.0
+  particle_contact_damping_N_s_m: 0.01
+  self_contact_margin_m: 0.0009
+  self_contact_gap_m: 0.0002
+  rest_exclusion_m: 0.002
+  shape_gap_m: 0.00025
+  soft_contact_gap_m: 0.0005
+  sdf_band_m: 0.0025
+  sdf_resolution: 192
+  meshes:
+  - Kitchen_1 _005
+  - Kitchen_1 _005.002
+  - TimberTop.001
+  - Dungeon_Hestia.041
+  - Dungeon_Hestia.023
+  cache_dir: outputs/tea/sdf

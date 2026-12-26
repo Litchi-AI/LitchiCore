@@ -1,0 +1,16 @@
+sim:
+  dt: 0.002
+  duration: 4.4
+punch:
+  press_depth_m: 0.036
+  feed_offset_m: 0.0
+render:
+  every: 20
+  fps: 25
+  view_up: z
+  ovrtx:
+    default: true
+  camera:
+    position: [-.14,-.61,.39]
+    look_target: [0,-.091,.104]
+    vertical_fov_deg: 38
