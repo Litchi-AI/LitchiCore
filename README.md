@@ -21,7 +21,7 @@ Our goal is to simulate **more tasks** with **greater physical fidelity**. We co
 
 ## TODO
 
-- [ ] **LitchiSim** — Coming soon
+- [ ] **[LitchiSim](LitchiSim/README.md)** — Update simulation with a control pipeline for real robots transfer.
 - [ ] **LitchiMimic** — Coming soon
 - [ ] **LitchiHarness** — Coming soon
 
