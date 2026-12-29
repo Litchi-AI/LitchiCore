@@ -61,7 +61,22 @@ One sentence is enough. No code needed. A photo or a short first-person video is
 
 ⭐ If you like Litchi or have used it, please [**give us a star**](https://github.com/Litchi-AI/LitchiCore). It means a lot to our team!
 
-Building on our work in your own project? You can cite our [paper on arXiv](https://arxiv.org/abs/2612.38163) using the BibTeX below.
+If you use [LitchiCore](https://arxiv.org/abs/2612.40699) or [Litchi](https://arxiv.org/abs/2612.38163) in your research, please cite the corresponding paper.
+
+```bibtex
+@misc{zhong2026litchicoretaskorientedphysicsengine,
+  title         = {{LitchiCore: A Task-Oriented Physics Engine for Real-to-Sim-to-Real Robot Learning}},
+  author        = {Jiankun Zhong and Kexu Li and Tianyu Xin and Wanqi Zhong and
+                   Jiakang Jin and Fanghao Li and Chuyang Ye and Zhuoran Li and
+                   Chenfeng Fu and Haoxi Ran and Haozhe Lou and Jun-Hai Yong and
+                   Bin Wang and Yiming Li},
+  year          = {2026},
+  eprint        = {2612.40699},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.40699}
+}
+```
 
 ```bibtex
 @misc{zhong2026litchimultiscaleagenticsimulator,
