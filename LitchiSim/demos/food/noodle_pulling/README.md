@@ -41,6 +41,15 @@ The SciPy implementation in `control.Pulling` is an offline reference.
 `observe()` refreshes the first world's host mirror. `verify()` checks the
 whole batch and reports the first world's sequence.
 
+Before moving a grip, the controller checks the furthest point in the
+bundle against that world's reach. A miss leaves the old pins in place,
+holds the hands still and lets the strand continue to move under load.
+The device records the first missed substep per world in `m.missed`.
+Verification rejects any miss and reports the fold, time and distance.
+Run `python -m benchmarks.check_noodle_grasp` to exercise missed handoffs,
+missed catches, isolation and reset. Reach is a geometric capture model.
+It does not resolve jaw contact pressure or slip.
+
 The run writes `record.npz` (the solved centreline at every step, segment volumes,
 grips and arm joints), `observations.json` (fold events and measured diameters), the
 film `render/noodle-pulling.mp4` and a short loop, `render/noodle-pulling-loop.mp4`.

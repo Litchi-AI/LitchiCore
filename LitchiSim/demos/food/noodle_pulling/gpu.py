@@ -25,11 +25,15 @@ class Motion:
     packed: wp.array2d(dtype=V)
     extent: wp.array3d(dtype=F)
     history: wp.array2d(dtype=V)
+    reach: wp.array2d(dtype=F)
+    missed: wp.array(dtype=int)
 
 
 @wp.kernel
 def _move(s: Fields, m: Motion, n: int):
     e = wp.tid()
+    if m.missed[e] != 0:
+        return
     k = m.tick[0]
     u = m.blend[k]
     phase = m.phase[k]
@@ -51,7 +55,7 @@ def _move(s: Fields, m: Motion, n: int):
 def _pins(s: Fields, m: Motion):
     e, i = wp.tid()
     h = s.pin[e, i]-1
-    if h >= 0:
+    if h >= 0 and m.missed[e] == 0:
         k = m.tick[0]
         u = wp.where(m.phase[k] == 0, m.blend[k], F(0.0))
         s.grip[e, i] = m.hands[e, h] + m.offset[e, i]*(F(1.0)-u) + m.packed[e, i]*u
@@ -69,27 +73,38 @@ def _transition(p: Material, s: Fields, m: Motion, n: int):
     k = m.tick[0]
     if m.change[k] == 0:
         return
-    if i < 2:
-        m.start[e, i] = m.hands[e, i]
     phase = m.phase[k]
     f = m.fold[k]
     if phase == 0:
+        if m.missed[e] != 0:
+            return
         m.offset[e, i] = m.packed[e, i]
         if e == 0:
             m.history[f, i] = s.q[e, i]
-    if phase == 3 or phase == 4:
-        h = phase-3
-        stride = n // (1 << f)
-        first = h*(stride//2)
-        if i % stride != first:
-            return
-        delta = s.q[e, i]-m.hands[e, h]
-        wp.atomic_max(m.extent, e, f, h, wp.length(delta))
-        s.pin[e, i] = h+1
-        m.offset[e, i] = delta
+    # One lane per world owns the handoff. Read all distances before
+    # changing any pin. A missed grasp leaves both previous grips intact.
+    if i != 0 or m.missed[e] != 0:
+        return
+    for side in range(2):
+        m.start[e, side] = m.hands[e, side]
+    if phase != 3 and phase != 4:
+        return
+    h = phase - 3
+    stride = n // (1 << f)
+    first = h * (stride // 2)
+    reach = F(0.0)
+    for j in range(first, n+1, stride):
+        reach = wp.max(reach, wp.length(s.q[e, j] - m.hands[e, h]))
+    m.extent[e, f, h] = reach
+    if reach > m.reach[e, h]:
+        m.missed[e] = k + 1
+        return
+    for node in range(first, n+1, stride):
+        s.pin[e, node] = h+1
+        m.offset[e, node] = s.q[e, node] - m.hands[e, h]
         # Stable rank by (height, material index). Centre the accumulated
         # adjacent-radius spacings between the lowest and highest grips.
-        z = s.q[e, i][2]
+        z = s.q[e, node][2]
         diff = F(0.0)
         lo = F(1.e30)
         hi = F(-1.e30)
@@ -104,11 +119,11 @@ def _transition(p: Material, s: Fields, m: Motion, n: int):
             if zj >= hi:
                 hi = zj
                 top = r
-            if zj < z or (zj == z and j < i):
+            if zj < z or (zj == z and j < node):
                 diff += r
-            elif i != j:
+            elif node != j:
                 diff -= r
-        m.packed[e, i] = V(F(0.0), F(0.0), F(1.07)*(diff + F(.5)*(top-bottom)))
+        m.packed[e, node] = V(F(0.0), F(0.0), F(1.07)*(diff + F(.5)*(top-bottom)))
 
 
 @wp.kernel
@@ -161,7 +176,17 @@ class DevicePulling(Pulling):
             m.packed = wp.empty_like(m.offset)
             m.extent = wp.empty((b.num_envs, len(self.catches), 2), dtype=F)
             m.history = wp.empty((len(self.pulls), b.n+1), dtype=V)
+            reach = np.asarray([self.motion[k+"_reach_m"] for k in ("handoff", "catch")])
+            if not np.isfinite(reach).all() or (reach < 0).any():
+                raise ValueError("capture reach must be finite and nonnegative")
+            m.reach = wp.array(np.tile(reach, (b.num_envs, 1)), dtype=F)
+            m.missed = wp.zeros(b.num_envs, dtype=int)
+            self._hands = wp.array(np.tile(self.initial, (b.num_envs, 1, 1)), dtype=V)
+            pins = np.zeros(b.nodes, np.int32)
+            pins[:, 0], pins[:, -1] = 1, 2
+            self._pins = wp.array(pins, dtype=int)
             self.reset()
+            self.observe()
             with wp.ScopedCapture(device=b.device) as cap:
                 for _ in range(self.substeps):
                     wp.launch(_move, b.num_envs, inputs=[b.s, m, b.n])
@@ -182,13 +207,12 @@ class DevicePulling(Pulling):
         self.m.extent.zero_()
         self.m.offset.zero_()
         self.m.packed.zero_()
-        hands = np.tile(self.initial, (self.num_envs, 1, 1))
-        self.m.hands.assign(hands)
-        self.m.start.assign(hands)
-        pins = np.zeros(self.batch.nodes, np.int32)
-        pins[:, 0], pins[:, -1] = 1, 2
-        self.batch.s.pin.assign(pins)
-        self.observe()
+        self.m.missed.zero_()
+        self.m.history.zero_()
+        self.diameters = None
+        wp.copy(self.m.hands, self._hands)
+        wp.copy(self.m.start, self._hands)
+        wp.copy(self.batch.s.pin, self._pins)
 
     def step(self):
         wp.capture_launch(self.graph)
@@ -200,6 +224,7 @@ class DevicePulling(Pulling):
     def observe(self, world=0):
         # Host mirrors are used only by the renderer and terminal checks.
         s = self.batch.s
+        self.strand.max_grip_error = float(s.grip_error[world:world+1].numpy()[0])
         self.strand.q = s.q[world].numpy().copy()
         self.strand.v = s.v[world].numpy().copy()
         self.strand.rest = s.rest[world].numpy().copy()
@@ -212,9 +237,21 @@ class DevicePulling(Pulling):
         self.samples.clear()
         self.events.clear()
         extents = self.m.extent.numpy()
-        limits = [self.motion[k+"_reach_m"] for k in ("handoff", "catch")]
-        if self.batch.s.error.numpy().any() or not np.all(extents <= limits):
-            raise RuntimeError("nonfinite strand, grip error or unreachable fold")
+        errors = self.batch.s.error.numpy()
+        if errors.any():
+            e = int(np.flatnonzero(errors)[0])
+            raise RuntimeError(f"strand failure in world {e} (flags {errors[e]}, 1=nonfinite, 2=grip, 4=undefined normal)")
+        missed = self.m.missed.numpy()
+        if missed.any():
+            e = int(np.flatnonzero(missed)[0])
+            phase, fold, _, _ = self.plan[missed[e]-1]
+            h = phase-3
+            raise RuntimeError(
+                f"{np.count_nonzero(missed)}/{self.num_envs} worlds missed a grasp; "
+                f"world {e}, fold {fold+1}, {('handoff', 'catch')[h]} at "
+                f"{missed[e]*self.dt/self.substeps:.3f}s: "
+                f"{extents[e, fold, h]:.6f} m exceeds {self.m.reach.numpy()[e, h]:.6f} m"
+            )
         for f in range(self.folds):
             self.events.append(dict(time_s=self.catches[f], strands=2**(f+1),
                 handoff_extent_m=float(extents[0, f, 0]), catch_extent_m=float(extents[0, f, 1])))

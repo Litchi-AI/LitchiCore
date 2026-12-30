@@ -69,6 +69,7 @@ class Material:
     mass: wp.array(dtype=F)
     initial: wp.array(dtype=F)
     volume: wp.array(dtype=F)
+    radial_compression: int
     young_dt2: F
     dt: F
     bend: F
@@ -90,10 +91,12 @@ class Fields:
     grip: wp.array2d(dtype=V)
     radius: wp.array2d(dtype=F)
     inv: wp.array2d(dtype=F)
+    compliance: wp.array2d(dtype=F)
     stiffness: wp.array2d(dtype=F)
     shift: wp.array2d(dtype=V)
     count: wp.array2d(dtype=int)
     error: wp.array(dtype=int)
+    grip_error: wp.array(dtype=F)
 
 
 @wp.struct
@@ -123,6 +126,9 @@ def _predict(p: Material, s: Fields, multiplier: wp.array(dtype=F)):
     if i < n:
         length = wp.max(wp.length(s.q[e, i+1] - old), EPS)
         s.radius[e, i] = wp.sqrt(p.volume[i] / (F(3.141592653589793) * length))
+        # Radial compression of a strip of projected area 2*r*L over
+        # thickness 2*r gives k = E*L. Store 1/(k*dt^2) in inverse kg.
+        s.compliance[e, i] = F(p.radial_compression) / (p.young_dt2 * multiplier[e] * length)
         r = s.rest[e, i]
         s.stiffness[e, i] = (p.young_dt2 * multiplier[e] * p.volume[i]
                              * wp.pow(r / p.initial[i], F(2.25)) / (r * r))
@@ -352,13 +358,26 @@ def _contact(s: Fields, c: Contacts, n: int):
             u, v, delta = closest(s.predicted[e, i], s.predicted[e, i+1],
                                   s.predicted[e, j], s.predicted[e, j+1])
             dist = wp.length(delta)
-            if dist >= radius or dist <= EPS:
+            if dist >= radius:
                 continue
+            magnitude = dist
+            if dist <= EPS:
+                if s.compliance[e, i] == ZERO:
+                    continue
+                delta = (s.q[e, i] - s.q[e, j] + u * (s.q[e, i+1] - s.q[e, i])
+                         - v * (s.q[e, j+1] - s.q[e, j]))
+                magnitude = wp.length(delta)
+                if magnitude <= EPS:
+                    wp.atomic_or(s.error, e, 4)
+                    continue
             w0 = ONE-u
             w1 = v-ONE
             denom = (s.inv[e, i]*w0*w0 + s.inv[e, i+1]*u*u
                      + s.inv[e, j]*w1*w1 + s.inv[e, j+1]*v*v)
-            correction = (F(0.75)*(radius-dist)/wp.max(denom, EPS)) * (delta/dist)
+            # Two deformable segments compress in series. Near a pinned
+            # endpoint the movable weights can vanish, even at finite load.
+            denom += s.compliance[e, i] + s.compliance[e, j]
+            correction = (F(0.75)*(radius-dist)/wp.max(denom, EPS)) * (delta/magnitude)
             first += (s.inv[e, k] * wp.where(i == k, w0, w1)) * correction
             second += (s.inv[e, k+1] * wp.where(i == k, u, -v)) * correction
             hits += 1
@@ -402,9 +421,13 @@ def _finish(p: Material, s: Fields):
         length = wp.length(s.predicted[e, i+1] - q)
         s.rest[e, i] += p.flow * wp.max(ZERO, length - p.yield_ratio * s.rest[e, i])
     if not wp.isfinite(q[0]+q[1]+q[2]+v[0]+v[1]+v[2]):
-        wp.atomic_max(s.error, e, 1)
-    if s.pin[e, i] != 0 and wp.length(s.grip[e, i]-q) >= EPS:
-        wp.atomic_max(s.error, e, 2)
+        wp.atomic_or(s.error, e, 1)
+    if s.pin[e, i] != 0:
+        error = wp.length(s.grip[e, i]-q)
+        if error > ZERO:
+            wp.atomic_max(s.grip_error, e, error)
+        if error >= EPS:
+            wp.atomic_or(s.error, e, 2)
     s.v[e, i] = v
     s.q[e, i] = q
 
@@ -426,6 +449,10 @@ class StrandBatch:
         self.nodes = (num_envs, n+1)
         self.edges = (num_envs, n)
         self.block = (num_envs, self.width)
+        # At the finest reduction level lane k handles vertices 2k and
+        # 2k+1. No later level needs more lanes. Keep one block per strand.
+        self.solve_width = max(32, self.width // 2)
+        self.solve_block = (num_envs, self.solve_width)
         self.s = s = Fields()
         self.c = c = Contacts()
         self.a = a = Blocks()
@@ -436,6 +463,7 @@ class StrandBatch:
         p.decay = np.exp(-cfg["damping_s"]*dt)/dt
         p.retain = strand.floor_velocity_retention
         p.young_dt2 = cfg["young_pa"]*dt*dt
+        p.radial_compression = int(strand.radial_compression)
         p.yield_ratio = 1 + cfg["yield_strain"]
         p.flow = 1 - np.exp(-cfg["flow_s"]*dt)
         with wp.ScopedDevice(self.device):
@@ -448,12 +476,14 @@ class StrandBatch:
             s.q = wp.clone(self.positions)
             s.rest = wp.clone(self.lengths)
             s.error = wp.zeros(num_envs, dtype=int)
+            s.grip_error = wp.zeros(num_envs, dtype=F)
             for key in ("v", "predicted", "target", "grip", "shift"):
                 setattr(s, key, wp.zeros(self.nodes, dtype=V))
             for key in ("pin", "count"):
                 setattr(s, key, wp.zeros(self.nodes, dtype=int))
             s.inv = wp.empty(self.nodes, dtype=F)
             s.radius = wp.empty(self.edges, dtype=F)
+            s.compliance = wp.empty(self.edges, dtype=F)
             s.stiffness = wp.empty(self.edges, dtype=F)
             for key in ("diagonal", "lower", "upper"):
                 setattr(a, key, wp.empty(self.nodes, dtype=M))
@@ -471,6 +501,7 @@ class StrandBatch:
         self.s.v.zero_()
         self.s.pin.zero_()
         self.s.error.zero_()
+        self.s.grip_error.zero_()
 
     def step(self):
         p, s, a, c = self.p, self.s, self.a, self.c
@@ -478,7 +509,7 @@ class StrandBatch:
         wp.launch(_predict, self.nodes, inputs=[p, s, self.young_scale], **kw)
         for _ in range(self.iterations):
             wp.launch(_assemble, self.nodes, inputs=[p, s, a], **kw)
-            wp.launch(_solve, self.block, inputs=[a, self.n], block_dim=self.width, **kw)
+            wp.launch(_solve, self.solve_block, inputs=[a, self.n], block_dim=self.solve_width, **kw)
             wp.launch(_line, self.block, inputs=[p, s, a], block_dim=self.width, **kw)
             wp.launch(_bounds, self.block, inputs=[s, c, self.n], block_dim=self.width, **kw)
             wp.launch(_contact, self.edges, inputs=[s, c, self.n], **kw)

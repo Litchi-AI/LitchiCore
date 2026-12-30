@@ -23,8 +23,9 @@ def closest_segments(a, b, c, d):
 
 
 class Strand:
-    def __init__(self, cfg, nodes, segment_radii, *, floor_velocity_retention=0.7):
+    def __init__(self, cfg, nodes, segment_radii, *, floor_velocity_retention=0.7, radial_compression=False):
         """Start from rest at the supplied world-space nodes and radii (metres)."""
+        self.radial_compression = radial_compression
         self.cfg = cfg
         if any(not np.isfinite(cfg[k]) or cfg[k] <= 0 for k in ('density_kg_m3', 'young_pa')):
             raise ValueError("density and Young's modulus must be finite and positive")
@@ -101,7 +102,7 @@ class Strand:
                 q += scale*change
                 return
 
-    def contact(self, q, inverse_mass, radius):
+    def contact(self, q, inverse_mass, radius, radial=None):
         edges = np.diff(q, axis=0)
         lengths = norm(edges)
         mid = .5*(q[:-1]+q[1:])
@@ -118,7 +119,22 @@ class Strand:
             return
         s, t, normal = closest_segments(q[i], q[i+1], q[j], q[j+1])
         distance = norm(normal)
-        hit = (distance < r) & (distance > 1e-8)
+        if radial is not None:
+            # For coincident centrelines recover the incoming normal at the
+            # same material points. Do not silently discard an overlap.
+            close = (distance < r) & (distance <= 1e-8)
+            if close.any():
+                a, b = i[close], j[close]
+                prev = (self.q[a] - self.q[b]
+                        + s[close, None]*(self.q[a+1] - self.q[a])
+                        - t[close, None]*(self.q[b+1] - self.q[b]))
+                magnitude = norm(prev)
+                if (magnitude <= 1e-8).any():
+                    raise RuntimeError("coincident strands without an incoming contact normal")
+                normal[close] = prev / magnitude[:, None]
+            hit = distance < r
+        else:
+            hit = (distance < r) & (distance > 1e-8)
         if not hit.any():
             return
         i, j, r, s, t, normal, distance = (value[hit] for value in (i, j, r, s, t, normal, distance))
@@ -126,8 +142,10 @@ class Strand:
         blend = np.column_stack((1-s, s, t-1, -t))
         inverse = inverse_mass[indices]
         denominator = (inverse*blend**2).sum(1)
+        if radial is not None:
+            denominator += radial[i] + radial[j]
         correction = .75*(r-distance)/np.maximum(denominator, 1e-8)
-        moves = (inverse*blend*correction[:, None])[:, :, None]*(normal/distance[:, None])[:, None]
+        moves = (inverse*blend*correction[:, None])[:, :, None]*(normal/np.where(distance > 1e-8, distance, 1.)[:, None])[:, None]
         shift = np.zeros_like(q)
         np.add.at(shift, indices.ravel(), moves.reshape(-1, 3))
         contacts = np.bincount(indices.ravel(), minlength=len(q))
@@ -151,11 +169,15 @@ class Strand:
         hardening = (self.rest/self.initial_rest)**2.25
         compliance = self.rest**2/(self.cfg['young_pa']*hardening*self.volume*dt*dt)
         stiffness = 1/compliance
+        radial = None
+        if self.radial_compression:
+            lengths = np.maximum(norm(np.diff(previous, axis=0)), 1e-8)
+            radial = 1 / (self.cfg['young_pa'] * dt * dt * lengths)
         target = q.copy()
         for _ in range(self.cfg['iterations']):
             self.elastic_step(q, target, free, stiffness)
             before_contact = q.copy()
-            self.contact(q, inverse_mass, radius)
+            self.contact(q, inverse_mass, radius, radial)
             q[free, 2] = np.maximum(q[free, 2], floor+node_radius[free])
             # Keep each contact correction in the inertial target so the
             # following elastic iteration does not pull it back into contact.
