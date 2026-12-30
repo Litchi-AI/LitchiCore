@@ -1,10 +1,14 @@
 """Small-displacement Timoshenko equilibrium and vibration of a prismatic beam."""
 from dataclasses import dataclass
 from numbers import Integral
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import splu
+
+if TYPE_CHECKING:
+    from torch import Tensor
 
 
 @dataclass(frozen=True)
@@ -47,6 +51,11 @@ class BeamModes:
     transverse_shapes: np.ndarray
 
 
+def _check_mode_count(count, stations):
+    if isinstance(count, bool) or not isinstance(count, Integral) or not 1 <= count <= 2 * stations - 2:
+        raise ValueError("count exceeds the available elastic modes")
+
+
 def free_bending_modes(stations_m, *, bending_rigidity_nm2, shear_rigidity_n,
                        line_mass_kg_m, rotary_inertia_kg_m, count=3):
     """Mass-normalized modes of a free prismatic bar on the same Timoshenko mesh.
@@ -57,8 +66,7 @@ def free_bending_modes(stations_m, *, bending_rigidity_nm2, shear_rigidity_n,
     from scipy.linalg import eigh
 
     x = _stations(stations_m)
-    if isinstance(count, bool) or not isinstance(count, Integral) or not 1 <= count <= 2*len(x)-2:
-        raise ValueError("count exceeds the available elastic modes")
+    _check_mode_count(count, len(x))
     if not np.isfinite([line_mass_kg_m, rotary_inertia_kg_m]).all() or min(line_mass_kg_m, rotary_inertia_kg_m) <= 0:
         raise ValueError("line mass and rotary inertia must be finite and positive")
     stiffness = _beam_stiffness(x, bending_rigidity_nm2, shear_rigidity_n)
@@ -69,6 +77,50 @@ def free_bending_modes(stations_m, *, bending_rigidity_nm2, shear_rigidity_n,
     mass = (weights[:,None]*[line_mass_kg_m, rotary_inertia_kg_m]).ravel()
     values, modes = eigh(stiffness.toarray(), np.diag(mass), subset_by_index=(2,1+count))
     return BeamModes(np.sqrt(values)/(2*np.pi), modes[::2])
+
+
+@dataclass(frozen=True)
+class BatchedBeamModes:
+    """CUDA float64 modes. Both shapes together have unit generalized mass."""
+
+    frequencies_hz: "Tensor"
+    transverse_shapes: "Tensor"
+    rotation_shapes: "Tensor"
+    unique_systems: int
+
+
+def free_bending_modes_batch(stations_m, *, bending_rigidity_nm2, shear_rigidity_n,
+                             line_mass_kg_m, rotary_inertia_kg_m, device, count=3):
+    """Prepare independent free bars on CUDA from static host-side fixture data.
+
+    Supply stations as (nodes,) or (bars, nodes) and each material property as
+    a scalar or (bars,). Identical element lengths and properties share a solve.
+    Frequencies have shape (bars, count), shapes (bars, nodes, count).
+    """
+    x = np.asarray(stations_m, dtype=np.float64)
+    if x.ndim == 1:
+        x = x[None, :]
+    if x.ndim != 2 or x.shape[0] == 0 or x.shape[1] < 3:
+        raise ValueError("provide at least three stations per bar")
+    _check_mode_count(count, x.shape[1])
+    lengths = np.diff(x, axis=1)
+    if not np.isfinite(lengths).all() or np.any(lengths <= 0):
+        raise ValueError("stations must be finite and strictly increasing in each bar")
+    properties = [np.asarray(a, dtype=np.float64) for a in
+                  (bending_rigidity_nm2, shear_rigidity_n, line_mass_kg_m, rotary_inertia_kg_m)]
+    if any(a.ndim > 1 or not a.size or not np.isfinite(a).all() or np.any(a <= 0)
+           for a in properties):
+        raise ValueError("rigidities and inertia densities must be positive finite scalars or vectors")
+    columns = np.broadcast_arrays(lengths[:, 0], *properties)
+    lengths = np.broadcast_to(lengths, (len(columns[0]), lengths.shape[1]))
+    systems = np.column_stack((lengths, *columns[1:]))
+    if np.all(systems == systems[:1]):
+        unique, inverse = systems[:1], np.zeros(len(systems), dtype=np.int64)
+    else:
+        unique, inverse = np.unique(systems, axis=0, return_inverse=True)
+    from .beam_batch import cuda_modes
+
+    return cuda_modes(unique, inverse, int(count), device)
 
 
 class SupportedBeam:
