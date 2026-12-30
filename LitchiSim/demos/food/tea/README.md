@@ -92,6 +92,9 @@ capacities after each substep. A frame-end count by itself would miss
 transient overflows. Verification reports the recorded peaks and rejects
 saturated or truncated episodes. Reset clears those peaks. Contact storage
 in batched worlds is bounded independently from the full candidate set.
+The group shares 16,384 surface records per world. A loaded strainer can
+exceed 11,000 contacts even if the opening pose fits in 8,192. Both native
+and grouped worlds reserve 32 vertex and 64 edge contact slots per feature.
 The constructor also rejects arrays beyond signed 32-bit indexing.
 
 Run `python -m benchmarks.check_gpu_demos --case tea` for the multi-world

@@ -100,9 +100,13 @@ class TeaTask:
         self.stride = builder.particle_count
         # Preserve all candidates. Materialize only active contacts, checking
         # each substep for overflow, including steps replayed in CUDA graphs.
-        self.vertex_slots, self.edge_slots = (32, 64) if n == 1 else (24, 32)
+        self.vertex_slots, self.edge_slots = 32, 64
+        # The loaded strainer can exceed 11k simultaneous contacts per
+        # world, well after the opening frames. Keep a per-world budget
+        # in the shared surface pool and check every native substep.
+        surface_budget = 16384 * n
         slots = 2*n*max(self.vertex_slots*self.stride, self.edge_slots*builder.edge_count)
-        if slots > np.iinfo(np.int32).max:
+        if max(slots, surface_budget) > np.iinfo(np.int32).max:
             raise ValueError(f"{n} tea worlds require {slots} int32 self-contact entries, beyond signed indexing")
         if n > 1:
             batch = newton.ModelBuilder()
@@ -126,7 +130,7 @@ class TeaTask:
         self.state_0=self.model.state();self.state_1=self.model.state();self.control=self.model.control()
         self.pipeline=newton.CollisionPipeline(self.model,broad_phase='explicit',
             shape_pairs_filtered=wp.empty(0,dtype=wp.vec2i,device=self.model.device),rigid_contact_max=0,
-            soft_contact_max=8192*n if n > 1 else None,
+            soft_contact_max=surface_budget if n > 1 else None,
             enable_rigid_soft_full_surface_contact=True,soft_contact_gap=cfg['collision']['soft_contact_gap_m'])
         self.contacts=self.pipeline.contacts()
         self.edges=np.unique(np.sort(np.concatenate([self.faces[:,[0,1]],self.faces[:,[1,2]],self.faces[:,[2,0]]]),axis=1),axis=0)

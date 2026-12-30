@@ -183,6 +183,13 @@ def tea(device):
         np.testing.assert_array_equal(p.contacts.numpy(), np.bincount(ids[:, 0] // w.stride, minlength=2))
         usage = w.gpu.capacity(w)
         assert usage["soft_peak"] > 0 and usage["body_overflow"] == 0
+        # The opening frames do not exercise a full strainer. Loaded
+        # native runs reach about 12k records per world. Check both the
+        # reservation and the guard against a transient saturated pool.
+        assert usage["soft_capacity"] >= w.num_envs * 12000
+        w.gpu.peak.assign(np.array([usage["soft_capacity"], 0, 0, 0], dtype=np.int32))
+        with np.testing.assert_raises_regex(RuntimeError, "tea contact storage exhausted"):
+            w.gpu.capacity(w)
         print("tea contact storage", usage)
         assert p.released.numpy().all()
         assert np.all(p.mass.numpy().reshape(2, -1)[:, w.pin_ids] > 0)
