@@ -68,6 +68,9 @@ The demo follows Newton's
   each pad. The estimate assumes a suspended bag, neglects torsion about
   the span and excludes support by the ground. The remaining grip carries
   the whole transverse load after one side slips free.
+  The default normal force of 40 N per pad and friction coefficient of 0.65
+  give each patch a transverse load limit of 26 N. Both are model assumptions.
+  Lowering the compression tests loss of support during shaking.
 - Supply `step(grip_normal_n=force)` with two CUDA float32 normal loads in
   newtons to change left and right compression. The loads persist. A jaw
   opens at zero or loses its hold above its Coulomb limit. The solver restores

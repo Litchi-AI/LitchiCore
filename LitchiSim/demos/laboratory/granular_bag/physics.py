@@ -35,7 +35,7 @@ class PhysicsSpec:
     soft_contact_max: int = 16384
     rim_spring_ke: float = 0.
     rim_spring_kd: float = 0.
-    grip_normal_n: float = 18.0
+    grip_normal_n: float = 40.0
     grip_friction: float = .65
 
     def __post_init__(self):

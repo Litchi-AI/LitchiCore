@@ -10,7 +10,7 @@ geometry:
   panel_fullness_m: 0.004
   grip_span_m: 0.104
 physics:
-  grip_normal_n: 18.0
+  grip_normal_n: 40.0  # N per pad during fill, lift and shaking
   grip_friction: 0.65
   grain_count: 5376
   radius_m: 0.0025
