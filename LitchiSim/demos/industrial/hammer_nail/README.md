@@ -42,6 +42,36 @@ penetration depth to an axial force bound. With the robot removed, check the
 intercept at zero depth and the slope under increasing penetration. The engine
 applies the friction constraint.
 
+## CUDA worlds
+
+The [CUDA loop](gpu.py) runs feedback control, the Newton solve, impact
+detection and work accounting at the configured rates. Set `sim.num_envs`
+(default 1) and `sim.device` (default `cuda:0`) when calling `build`.
+`setup.runtime_backend` holds the batch. To vary wood properties, call
+`batch.law.set_boards(entry_N, gradient_N_m)` with one positive entry force
+and one nonnegative gradient per world, then `batch.reset()`. Each world
+has its own tool, slide coordinate, controller state, resolved contacts,
+friction bound and measured impacts. The visible recording follows world
+zero. The positive verifier checks every world.
+
+At setup the controller samples inverse kinematics along the allowed slide.
+At the start of a stroke, [gpu_motion.py](gpu_motion.py) interpolates the
+joint target from that world's measured penetration. It switches to recovery
+from measured joint positions only after a resolved hit. The hand can miss
+and the hammer can slip. The native solve, controls and contact diagnostics
+use single precision. Elapsed time and accumulated work use double precision.
+
+From the project root, the first command checks an isolated free striker
+against CPU MuJoCo. The others run full episodes, including a negative
+control. The striker test covers two resistance slopes, a lateral miss and
+a striker released from rest before it can reach the nail.
+
+```bash
+uv run python -m benchmarks.check_nail --num-envs 4096
+uv run python -m benchmarks.check_nail --demo --num-envs 2
+uv run python -m benchmarks.check_nail --demo --num-envs 2 --control no-strike
+```
+
 ## Verification and replay
 
 ```bash
@@ -55,7 +85,7 @@ an OVRTX worker with `--python` to render the measured transforms. Cameras,
 grasp geometry, control gains and friction parameters are in
 [hammer_nail.yaml](../../../configs/hammer_nail.yaml).
 
-[contact.py](contact.py) sums the axial component of resolved face-to-cap
+[gpu_contact.py](gpu_contact.py) sums the axial component of resolved face-to-cap
 forces at each native step (50 microseconds by default). Impact windows in
 `contacts.csv` and the per-blow list in `capture.json` retain the raw peak,
 maximum moving 1 ms average, impulse, contact duration above 1 N and travel
