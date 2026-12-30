@@ -43,7 +43,8 @@ knife:
   draw_m: 0.052
   start_clearance_m: 0.107
   approach_clearance_m: 0.048
-  cut_clearance_m: -0.0003
+  # A 2.7 N downward preload at the board with the 1800 N/m vertical drive.
+  cut_clearance_m: -0.0015
   nudge_m: 0.026
 render:
   every: 4

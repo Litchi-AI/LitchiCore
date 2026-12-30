@@ -18,7 +18,7 @@ from demos.food.meat_cutting.scene import build
 
 # Each row perturbs only the drive, after the CUDA graph has already been captured.
 CASES = ("default", "shifted", "disabled", "miss", "shallow")
-OFFSETS = np.array([[0, 0, 0], [-.014, 0, 0], [0, 0, 0], [0, 0, .070], [-.045, 0, .028]], np.float32)
+OFFSETS = np.array([[0, 0, 0], [-.014, 0, 0], [0, 0, 0], [0, 0, .070], [-.045, 0, .0292]], np.float32)
 
 
 @contextmanager
