@@ -20,10 +20,11 @@ from newton.solvers import SolverImplicitMPM
 from newton.solvers.experimental.coupled import SolverCoupledProxy
 
 from litchisim.engine.backend.custom.device import cuda_device
+from .support import SuspendedGrip
 from litchisim.engine.backend.custom.moving_boundary import _restore_pin_history
 from .geometry import BagGeometry
 from .inlet import Inlet
-from .physics import PhysicsSnapshot, PhysicsSpec, _drive_pins, add_rim_reinforcement, refine_spring_coloring
+from .physics import PhysicsSnapshot, PhysicsSpec, add_rim_reinforcement, refine_spring_coloring
 
 
 @wp.kernel
@@ -39,6 +40,30 @@ def _material_orientations(ids: wp.array(dtype=wp.int32),
         u[2, 2] = -u[2, 2]
         rotation = u * wp.transpose(v)
     rotations[k] = wp.normalize(wp.quat_from_matrix(rotation))
+
+
+@wp.kernel(enable_backward=False)
+def _friction_pins(ids: wp.array(dtype=int), side: wp.array(dtype=int), released: wp.array(dtype=int),
+                   material: wp.array(dtype=float), mass: wp.array(dtype=float), inverse: wp.array(dtype=float),
+                   cloth_mass: wp.array(dtype=float), cloth_inverse: wp.array(dtype=float),
+                   proxy_mass: wp.array(dtype=float), proxy_inverse: wp.array(dtype=float), scale: float,
+                   q: wp.array(dtype=wp.vec3), v: wp.array(dtype=wp.vec3),
+                   position: wp.array(dtype=wp.vec3), velocity: wp.array(dtype=wp.vec3),
+                   previous: wp.array(dtype=wp.vec3)):
+    i = wp.tid()
+    p = ids[i]
+    previous[i] = q[p]
+    if released[side[i]] == 0:
+        q[p] = position[i]
+        v[p] = velocity[i]
+    else:
+        # Parent and VBD view can have different mass overrides.
+        mass[p] = material[i]
+        inverse[p] = 1.0 / material[i]
+        cloth_mass[p] = material[i]
+        cloth_inverse[p] = 1.0 / material[i]
+        proxy_mass[p] = scale * material[i]
+        proxy_inverse[p] = 1.0 / proxy_mass[p]
 
 
 class _HistoryCoupledProxy(SolverCoupledProxy):
@@ -220,6 +245,10 @@ class MPMVBDBagSystem:
                 builder.edge_bending_properties[i] = (ke*spec.rim_bending_multiplier, kd)
         for i in np.flatnonzero(hem):
             builder.particle_mass[int(i)] *= spec.rim_density_multiplier
+        weights = np.asarray(builder.particle_mass)
+        patch = [geometry.grip_left_vertex_ids, geometry.grip_right_vertex_ids]
+        self._pin_side = wp.array(np.repeat([0, 1], list(map(len, patch))), dtype=int, device=self.device)
+        self._material_mass = wp.array(weights[self.pins], dtype=float, device=self.device)
         for i in self.pins:
             builder.particle_mass[int(i)] = 0.
 
@@ -251,6 +280,7 @@ class MPMVBDBagSystem:
         builder.color(include_bending=True, balance_colors=False)
         refine_spring_coloring(builder)
         self.model = builder.finalize(device=self.device)
+        self.grip = SuspendedGrip(weights, len(patch[0]), spec, self.device)
         self.model.soft_contact_ke = spec.contact_ke
         self.model.soft_contact_kd = spec.contact_kd
         self.model.soft_contact_mu = spec.cloth_friction
@@ -404,7 +434,9 @@ class MPMVBDBagSystem:
                         wp.array(positions, dtype=wp.vec3, device=dev),
                         wp.array(velocities_m_s, dtype=wp.vec3, device=dev))
 
-    def step(self):
+    def step(self, *, grip_normal_n=None):
+        if grip_normal_n is not None:
+            self.grip.set_force(grip_normal_n)
         if self.inlet.scheduled:
             self.inlet.drive(self.steps)
         # No material can be present before the first scheduled arrival.
@@ -422,11 +454,6 @@ class MPMVBDBagSystem:
             wp.capture_launch(self._solve_graphs[key])
         else:
             self._solve()
-        # Keep the grain HashGrid out of the outer graph. Warp 1.17 reuses a
-        # host descriptor across builds of different single-precision grids.
-        if self.grain_contacts is not None and material:
-            self.grain_contacts.integrate(self.state_0, self.state_1,
-                self.model.particle_flags, int(newton.ParticleFlags.ACTIVE), self.dt)
         if self.wall_projection is not None and material:
             self.wall_projection.project(self.state_1, self.dt)
             entry = self.solver._entries['mpm']
@@ -441,11 +468,22 @@ class MPMVBDBagSystem:
         if self.wall_projection is not None:
             wp.copy(self.state_0.particle_f, self.wall_projection.reaction_forces)
         if len(self.pins):
-            wp.launch(_drive_pins, dim=len(self.pins), inputs=[self.state_0.particle_q,
-                self.state_0.particle_qd, self._pin_ids, self._pin_positions,
-                self._pin_velocities, self._pin_history], device=self.device)
+            self.grip.check(self.state_0, self._pin_positions, self.feedback_force_array(), self.dt)
+            cloth = self.vbd_solver.model
+            wp.launch(_friction_pins, len(self.pins), device=self.device, inputs=[
+                self._pin_ids, self._pin_side, self.grip.released, self._material_mass,
+                self.model.particle_mass, self.model.particle_inv_mass, cloth.particle_mass,
+                cloth.particle_inv_mass, self.mpm_solver.model.particle_mass,
+                self.mpm_solver.model.particle_inv_mass, self.coupling.proxy_mass_scale,
+                self.state_0.particle_q, self.state_0.particle_qd,
+                self._pin_positions, self._pin_velocities, self._pin_history])
         self.pipeline.collide(self.state_0, self.contacts)
         self.solver.step(self.state_0, self.state_1, self.control, self.contacts, self.dt)
+        # Only active points enter the tables. No host-side sparse grid
+        # descriptor or special graph is needed for the first grain birth.
+        if self.grain_contacts is not None:
+            self.grain_contacts.integrate(self.state_0, self.state_1,
+                self.model.particle_flags, int(newton.ParticleFlags.ACTIVE), self.dt)
 
     def snapshot(self):
         self.mpm_solver.check_sparse_grid_rebuild_status()

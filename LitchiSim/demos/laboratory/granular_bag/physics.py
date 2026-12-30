@@ -35,12 +35,14 @@ class PhysicsSpec:
     soft_contact_max: int = 16384
     rim_spring_ke: float = 0.
     rim_spring_kd: float = 0.
+    grip_normal_n: float = 18.0
+    grip_friction: float = .65
 
     def __post_init__(self):
         integer_fields = ('grain_count','iterations','soft_contact_max')
         positive_fields = ('radius_m','grain_density_kg_m3','cloth_density_kg_m2','thickness_m',
             'dt_s','rim_width_m','rim_bending_multiplier','rim_density_multiplier')
-        nonnegative_fields = ('tri_ke','tri_ka','tri_kd','edge_ke','edge_kd','contact_ke',
+        nonnegative_fields = ('grip_normal_n','grip_friction','tri_ke','tri_ka','tri_kd','edge_ke','edge_kd','contact_ke',
             'contact_kd','cloth_friction','grain_friction','contact_margin_m',
             'rim_spring_ke','rim_spring_kd')
         if (any(type(getattr(self,k)) is not int or getattr(self,k)<1 for k in integer_fields)

@@ -16,8 +16,8 @@ initial geometry, UVs, materials, camera calibration and soybean display meshes
 are loaded from `data/runtime/granular_bag/`; Blender is not required.
 
 The canvas body and folded hem retain their own baked fabric maps and UVs.
-Jaw pads, rear arms and horizontal saddles use the same measured grip-patch
-translation at every frame; lift carriages and rails use its vertical component.
+The pads, arms and saddles follow the recorded jaw positions even after a
+grip fails. The lift carriages and rails follow their vertical displacement.
 
 ## Solver scope
 
@@ -61,7 +61,18 @@ and [asset management](../../../data/README.md#fetch-and-verify-a-pack).
 The demo follows Newton's
 [VBD–MPM example](https://github.com/newton-physics/newton/blob/v1.7.0/newton/examples/multiphysics/example_vbd_mpm_coupled_solver.py):
 
-- VBD owns the thin cloth and its prescribed grip patches; MPM owns the fill.
+- VBD advances the cloth. MPM advances the fill. Each grip initially holds
+  a small patch. [Support reactions](support.py) follow the cloth momentum
+  change after subtracting gravity and the previous fill reaction. The force
+  and its moment about the jaw midpoint determine the transverse load on
+  each pad. The estimate assumes a suspended bag, neglects torsion about
+  the span and excludes support by the ground. The remaining grip carries
+  the whole transverse load after one side slips free.
+- Supply `step(grip_normal_n=force)` with two CUDA float32 normal loads in
+  newtons to change left and right compression. The loads persist. A jaw
+  opens at zero or loses its hold above its Coulomb limit. The solver restores
+  the released mass in the parent, cloth and scaled proxy views. A released
+  patch remains free. Render exports store the jaw centres separately.
 - The open bag surface, with inward collider winding, is registered with MPM
   through `collider_particle_ids`. No artificial mouth cap is added.
 - `SolverCoupledProxy` performs lagged relaxation passes, harvesting native
@@ -120,9 +131,9 @@ The demo follows Newton's
 With `coupling.capture_coupled_step`, the fixed-capacity parent solver,
 cloth collision and MPM work are captured for each of the two state-buffer
 bindings. Capturing each binding on first use keeps Newton's compliance
-check on the device from the first step. Outlet admission, the separate
-grain contact grid and wall projection run on CUDA outside the
-graph. When outer capture is disabled, `coupling.vbd_cuda_graphs` can capture
+check on the device from the first step. Finite grain contacts use
+preallocated cell tables inside the same graph. Outlet admission and wall
+projection run on CUDA outside the graph. When outer capture is disabled, `coupling.vbd_cuda_graphs` can capture
 only the cloth iterations. Do not nest graph launches. The native sparse-grid
 status is checked at each snapshot. The profile represents one physical bag
 per coupled domain.

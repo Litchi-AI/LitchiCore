@@ -15,15 +15,36 @@ def _reset_positions(ids: wp.array(dtype=int), previous: wp.array(dtype=wp.vec3)
     positions[ids[k]] = previous[ids[k]]
 
 
-@wp.kernel
-def _gather_positions(ids: wp.array(dtype=int), positions: wp.array(dtype=wp.vec3),
-                      gathered: wp.array(dtype=wp.vec3)):
+@wp.func
+def _cell(x: wp.vec3, width: float):
+    return wp.vec3i(int(wp.floor(x[0] / width)), int(wp.floor(x[1] / width)), int(wp.floor(x[2] / width)))
+
+
+@wp.func
+def _bucket(c: wp.vec3i, mask: int):
+    # Mix low and high bits in unsigned arithmetic. Collisions are harmless:
+    # the traversal checks the exact integer cell before applying a force.
+    h = ((wp.uint32(c[0]) * wp.uint32(73856093)) ^
+         (wp.uint32(c[1]) * wp.uint32(19349663)) ^
+         (wp.uint32(c[2]) * wp.uint32(83492791)))
+    return int(h & wp.uint32(mask))
+
+
+@wp.kernel(enable_backward=False)
+def _insert(ids: wp.array(dtype=int), stride: int, width: float, positions: wp.array(dtype=wp.vec3),
+            flags: wp.array(dtype=int), active: int, heads: wp.array2d(dtype=int),
+            links: wp.array(dtype=int), cells: wp.array(dtype=wp.vec3i)):
     k = wp.tid()
-    gathered[k] = positions[ids[k]]
+    i = ids[k]
+    if flags[i] & active:
+        c = _cell(positions[i], width)
+        cells[k] = c
+        links[k] = wp.atomic_exch(heads, k // stride, _bucket(c, heads.shape[1]-1), k)
 
 
-@wp.kernel
-def _normal_forces(grid: wp.uint64, ids: wp.array(dtype=int),
+@wp.kernel(enable_backward=False)
+def _normal_forces(ids: wp.array(dtype=int), stride: int, heads: wp.array2d(dtype=int),
+                   links: wp.array(dtype=int), cells: wp.array(dtype=wp.vec3i),
                    positions: wp.array(dtype=wp.vec3), velocities: wp.array(dtype=wp.vec3),
                    flags: wp.array(dtype=wp.int32), active_flag: int,
                    diameter: float, stiffness: float, damping: float,
@@ -32,12 +53,13 @@ def _normal_forces(grid: wp.uint64, ids: wp.array(dtype=int),
     i = ids[k]
     force = wp.vec3(0.)
     if flags[i] & active_flag:
-        query = wp.hash_grid_query(grid, positions[i], diameter)
-        j = int(0)
-        while wp.hash_grid_query_next(query, j):
-            if j != k:
-                other = ids[j]
-                if flags[other] & active_flag:
+        world = k // stride
+        for a in range(27):
+            cell = cells[k] + wp.vec3i(a % 3 - 1, (a // 3) % 3 - 1, a // 9 - 1)
+            j = heads[world, _bucket(cell, heads.shape[1]-1)]
+            while j >= 0:
+                if j != k and cells[j] == cell:
+                    other = ids[j]
                     delta = positions[i] - positions[other]
                     distance = wp.length(delta)
                     if distance > 1.e-8 and distance < diameter:
@@ -45,6 +67,7 @@ def _normal_forces(grid: wp.uint64, ids: wp.array(dtype=int),
                         relative_speed = wp.dot(velocities[i] - velocities[other], normal)
                         magnitude = wp.max(0., stiffness*(diameter-distance) - damping*relative_speed)
                         force += magnitude * normal
+                j = links[j]
     forces[k] = force
 
 
@@ -76,11 +99,19 @@ class GrainNormalContacts:
                 or dt/substeps*np.sqrt(2*stiffness/mass) > .5
                 or 2*damping/mass*dt/substeps >= 1.):
             raise ValueError('unstable or invalid finite-grain contact parameters')
+        # One row per environment. IDs index the flat Newton particle arrays.
+        ids = np.asarray(ids)
+        if (ids.ndim not in (1, 2) or not ids.size or not np.issubdtype(ids.dtype, np.integer)
+                or ids.min() < 0 or ids.max() > np.iinfo(np.int32).max or len(np.unique(ids)) != ids.size):
+            raise ValueError("expected disjoint particle IDs in equal rows")
+        self.grains_per_world = ids.shape[-1]
+        ids = ids.ravel()
         self.ids = wp.array(ids, dtype=int, device=device)
-        self.positions = wp.empty(len(ids), dtype=wp.vec3, device=device)
         self.forces = wp.empty(len(ids), dtype=wp.vec3, device=device)
-        self.grid = wp.HashGrid(32, 32, 32, device=device)
-        self.grid.reserve(len(ids))
+        self.cells = wp.empty(len(ids), dtype=wp.vec3i, device=device)
+        self.links = wp.empty(len(ids), dtype=int, device=device)
+        slots = 1 << (2*self.grains_per_world - 1).bit_length()
+        self.heads = wp.empty((len(ids)//self.grains_per_world, slots), dtype=int, device=device)
         self.mass, self.diameter = mass, 2*radius
         self.stiffness, self.damping, self.substeps = stiffness, damping, substeps
         self.device = device
@@ -90,10 +121,11 @@ class GrainNormalContacts:
         wp.launch(_reset_positions, n, inputs=[self.ids, state_in.particle_q,
                   state_out.particle_q], device=self.device)
         for _ in range(self.substeps):
-            wp.launch(_gather_positions, n, inputs=[self.ids, state_out.particle_q,
-                      self.positions], device=self.device)
-            self.grid.build(self.positions, self.diameter)
-            wp.launch(_normal_forces, n, inputs=[self.grid.id, self.ids,
+            self.heads.fill_(-1)
+            wp.launch(_insert, n, inputs=[self.ids, self.grains_per_world, self.diameter,
+                      state_out.particle_q, flags, active_flag, self.heads, self.links, self.cells],
+                      device=self.device)
+            wp.launch(_normal_forces, n, inputs=[self.ids, self.grains_per_world, self.heads, self.links, self.cells,
                       state_out.particle_q, state_out.particle_qd, flags, active_flag,
                       self.diameter, self.stiffness, self.damping, self.forces], device=self.device)
             wp.launch(_advance, n, inputs=[self.ids, flags, active_flag, self.forces,

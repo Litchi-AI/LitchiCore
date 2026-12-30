@@ -74,7 +74,8 @@ def main(argv=None, *, prog=None):
     spec = PhysicsSpec(**config['physics'], dt_s=1 / (fps * substeps))
     system = MPMVBDBagSystem(bag, spec, CouplingSpec(**config.get('coupling', {})), device=args.device)
     system.inlet.configure(motion, round(end * fps) * substeps)
-    snapshots, feedback = [], []
+    snapshots, feedback, jaws, released, demand = [], [], [], [], []
+    split = len(bag.grip_left_vertex_ids)
     for frame in range(round(end * fps) + 1):
         if frame:
             for _ in range(substeps):
@@ -84,6 +85,10 @@ def main(argv=None, *, prog=None):
                    ('cloth_positions', 'grain_positions', 'grain_quaternions')):
             raise FloatingPointError(f'Nonfinite simulation state at frame {frame + 1}')
         snapshots.append(snapshot)
+        pads = system._pin_positions.numpy()
+        jaws.append(np.stack([pads[:split].mean(0), pads[split:].mean(0)]))
+        released.append(system.grip.released.numpy().copy())
+        demand.append(system.grip.demand.numpy().copy())
         forces = system.feedback_forces()
         if not np.isfinite(forces).all():
             raise FloatingPointError(f'Nonfinite coupling forces at frame {frame + 1}')
@@ -95,6 +100,7 @@ def main(argv=None, *, prog=None):
         rest_vertices=bag.rest_vertices_world_m,
         grip_left=bag.grip_left_vertex_ids, grip_right=bag.grip_right_vertex_ids,
         times=np.array([s.time_s for s in snapshots]),
+        jaw_centres=np.asarray(jaws), grip_released=np.asarray(released), grip_load_n=np.asarray(demand),
         **{k: np.stack([getattr(s, k) for s in snapshots]) for k in
            ('cloth_positions', 'grain_positions', 'grain_quaternions', 'active')})
     if feedback:
@@ -104,6 +110,8 @@ def main(argv=None, *, prog=None):
         'solver': 'mpm-vbd', 'newton': newton.__version__, 'warp': wp.__version__,
         'device': str(system.device), 'dt_s': system.dt, 'steps': system.steps,
         'emitted_count': int(system.active.sum()),
+        'grip_released': system.grip.released.numpy().astype(bool).tolist(),
+        'peak_grip_load_n': system.grip.peak.numpy().tolist(),
         'material_point_volume_m3': (2*spec.radius_m)**3,
         'grain_radius_m': spec.radius_m,
         'grain_appearance': 'soybean',

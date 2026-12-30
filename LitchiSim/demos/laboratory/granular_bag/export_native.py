@@ -17,6 +17,7 @@ def export(output):
         cloth=data['cloth_positions'];grains=data['grain_positions'];quats=data['grain_quaternions'];active=data['active']
         faces=data['triangles'];fps=int(data['fps']);times=data['times']
         patches=[data['grip_left'],data['grip_right']]
+        jaws=data['jaw_centres'] if 'jaw_centres' in data else None
     scene=PortableScene(ROOT/'data/runtime/granular_bag/scene.npz')
     rest,template_faces=scene.mesh('ClothBag')
     if rest.shape!=cloth.shape[1:] or not np.array_equal(template_faces,faces):
@@ -24,11 +25,11 @@ def export(output):
     capture=NativeCapture(output/'bundle',fps);scene.register(capture)
     for frame,time_s in enumerate(times):
         scene.snapshot(capture,float(time_s),{'ClothBag':cloth[frame]})
-        for side,ids in zip(('Left','Right'),patches):
-            delta=cloth[frame,ids].mean(0)-rest[ids].mean(0)
+        for i,(side,ids) in enumerate(zip(('Left','Right'),patches)):
+            centre=jaws[frame,i] if jaws is not None else cloth[frame,ids].mean(0)
+            delta=centre-rest[ids].mean(0)
             for part,name,_ in scene._parts:
-                # The jaw assemblies follow the same prescribed material
-                # patches as physics. The lift carriage follows their Z travel.
+                # The carriage follows jaw travel, including after loss of grip.
                 full=(name=='Grip'+side or name.startswith('WC_Grip'+side+'_') and
                       any(token in name for token in ('Pad_','Jaw_','JawNeck_','Bolt_','TopBand','RearArm','HorizontalSaddle')))
                 lift=name.startswith('WC_Grip'+side+'_') and any(token in name for token in ('GuideCarriage','CrossSlide','CrossRail'))

@@ -41,7 +41,7 @@ def check(device):
     spec = PhysicsSpec(**cfg["physics"], dt_s=1 / (recording["fps"] * recording["substeps"]))
     motion = replace(MotionSpec(**cfg["motion"]), fill_start_s=spec.dt_s)
     s = MPMVBDBagSystem(geometry, spec, CouplingSpec(**cfg["coupling"]), device=device)
-    s.inlet.configure(motion, 64)
+    s.inlet.configure(motion, 74)
     assert not s.active.any()
     # A blocked outlet, two simultaneous arrivals at the same position,
     # then a separated pair. None of the queries may commit a birth.
@@ -67,6 +67,21 @@ def check(device):
     assert detector.model.particle_count == s.cloth_count
     assert s.model.particle_count == s.cloth_count + spec.grain_count
     assert not detector.vertex_colliding_triangles_count.numpy()[s.cloth_count:].any()
+    assert not s.grip.released.numpy().any()
+    left = geometry.grip_left_vertex_ids
+    right = geometry.grip_right_vertex_ids
+    command = wp.array([0., spec.grip_normal_n], dtype=float, device=device)
+    with patch.object(wp.array, "numpy", side_effect=AssertionError("grip readback")):
+        for _ in range(10):
+            s.step(grip_normal_n=command)
+    np.testing.assert_array_equal(s.grip.released.numpy(), [1, 0])
+    for view in (s.model, s.vbd_solver.model, s.mpm_solver.model):
+        mass = view.particle_mass.numpy()
+        assert np.all(mass[left] > 0.) and not mass[right].any()
+    q = s.state_0.particle_q.numpy()
+    target = s._pin_positions.numpy()
+    assert np.max(np.abs(q[left]-target[:len(left)])) > 1.e-6
+    np.testing.assert_allclose(q[right], target[len(left):], atol=1.e-6)
     check_wall(device, geometry, spec, s.coupling)
     print(f"PASS native feed, blockage, priority, material masks and wall impulse ({snap.active.sum()} admitted)")
 

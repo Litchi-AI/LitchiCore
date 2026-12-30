@@ -23,6 +23,7 @@ def main():
         active = data['active']
         faces, fps = data['triangles'], int(data['fps'])
         patches = [data['grip_left'], data['grip_right']]
+        jaws = data['jaw_centres'] if 'jaw_centres' in data else None
     # q and -q represent the same rotation, but opposite quaternion keys
     # would interpolate through zero. Keep one continuous hemisphere.
     for frame in range(1, len(quats)):
@@ -131,11 +132,11 @@ def main():
             'hide_viewport': (~active[:, i])[:, None],
         }
         bake_samples(obj, samples, count)
-    for name, ids in zip(('GripLeft', 'GripRight'), patches):
+    for i, (name, ids) in enumerate(zip(('GripLeft', 'GripRight'), patches)):
         obj = bpy.data.objects[name]
         obj.animation_data_clear()
         for f in range(count):
-            obj.location = cloth[f, ids].mean(axis=0)
+            obj.location = jaws[f, i] if jaws is not None else cloth[f, ids].mean(axis=0)
             obj.keyframe_insert('location', frame=f + 1)
         linear(obj)
     scene.render.filepath = '//renders/frame_'
