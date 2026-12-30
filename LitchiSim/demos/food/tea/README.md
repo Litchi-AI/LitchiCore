@@ -137,8 +137,10 @@ finally:
     sim.close()
 ```
 
-All worlds share the motion clock. `reset()` restarts the batch. Configure
-per-world leaf velocity offsets with `sim.state.offset` after reset. Read
+All worlds share the motion clock. Each group receives the same preceding
+boundary poses for Newton's relative contact velocities. `reset()` restarts
+the batch. After reset, configure per-world leaf velocity offsets with
+`sim.state.offset`. Read
 `sim.state.q` and `sim.state.released` for observations. The native workspace
 contains only the most recent group. Rendering still uses the standard
 scene. Capacity checks aggregate the maximum over every step and group.

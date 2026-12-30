@@ -42,6 +42,18 @@ def run(n, width, steps, cache):
         # amplify over successive VBD iterations. Exclude this probe from timing.
         sim.step(command)
         candidate = s.q[:len(first)].numpy().copy()
+        if steps >= 2:
+            # At the next step every group must start with the same boundary
+            # history. The VBD contact solver reads these preceding transforms.
+            previous = t.solver.body_q_prev.numpy().copy()
+            native_step = t.step
+
+            def check_history(*args):
+                np.testing.assert_array_equal(t.solver.body_q_prev.numpy(), previous)
+                native_step(*args)
+
+            with patch.object(t, "step", check_history):
+                sim.step(command)
         # Compare the native solver's own repeatability on the same inputs.
         # Bound RMS independently of outliers and cap every component by the
         # smaller of the two physical particle radii.

@@ -68,6 +68,7 @@ class StreamingTea:
         self.task = t = self.setup.runtime_backend
         self.device = t.model.device
         self.dt, self.stride = t.dt, t.stride
+        self._previous_bodies = wp.empty_like(t.solver.body_q_prev)
         self.steps = round(self.setup.duration / self.dt)
         p = t.gpu.p
         local = self._local = _Fields()
@@ -105,10 +106,17 @@ class StreamingTea:
         ):
             raise ValueError(f"expected {self.n} float32 grip forces on {self.device}")
         t = self.task
+        # Newton computes friction and damping from finite differences of
+        # boundary transforms. Each group advances body_q_prev in place.
+        # All groups follow one motion clock, so save the incoming poses
+        # once. The first step after reset already rebases at pose zero.
+        history = t.solver.body_q_prev
+        if self.k and self.n > self.width:
+            wp.copy(self._previous_bodies, history)
         for start in range(0, self.n, self.width):
+            if self.k and start:
+                wp.copy(history, self._previous_bodies)
             self._move(self.state, self._local, start, 0)
-            # Bodies are kinematic. Boundary and leaf launch kernels author
-            # their inputs each step. Force, BVH and contact lists are rebuilt.
             wp.copy(t.state_1.particle_q, self._local.q)
             wp.copy(t.state_1.particle_qd, self._local.v)
             t.gpu.k, t.time = self.k, self.k * self.dt
