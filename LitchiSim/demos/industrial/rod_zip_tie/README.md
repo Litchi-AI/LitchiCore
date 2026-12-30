@@ -17,6 +17,15 @@ uv run --locked litchisim demo render rod-zip-tie \
   --python .venv-ovrtx/bin/python --out outputs/rod_zip_tie/run_001
 ```
 
+For a batched pull use `--set sim.num_envs=4096`. The default friction
+coefficient applies to all worlds. Use a list for heterogeneous pads, for
+example `--set sim.num_envs=2 --set 'cinch.pad_friction=[0.72,0.76]'`.
+Each world has its own pawl, shear, tension and beam state. Only the
+sampled robot path and fixed beam response are shared. The viewer displays
+world zero. The terminal geometry check covers every world. To benchmark
+full pulls, including a separate missed-grip test, run
+`python benchmarks/cinch.py --num-envs 4096 --control --output "$RUN_ROOT/cinch.json"`.
+
 The default `cinch` mode exports an overview and a fingertip close-up of
 the same 60 Hz episode at 30 FPS with 32 path-tracing samples. Use
 `--capture-only` for USD export or `--render-only` with that same output

@@ -9,6 +9,7 @@ retains the last tooth after release.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
 
 import numpy as np
 import warp as wp
@@ -263,11 +264,22 @@ class Cinch:
             ]
         )
         self.steps = round(self.duration / self.dt)
-        self.robot = Pinch(p, start, self.dt, self.steps)
         self.end_time = p["motion"][-1][0]
-        mu = np.asarray([p["pad_friction"]] if friction is None else friction, float)
+        if friction is None:
+            n = cfg["sim"].get("num_envs", 1)
+            if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
+                raise ValueError("sim.num_envs must be a positive integer")
+            mu = np.asarray(p["pad_friction"], dtype=float)
+            if mu.ndim == 0:
+                mu = np.full(n, mu.item())
+            elif mu.shape != (n,):
+                raise ValueError("cinch.pad_friction must be scalar or one value per world")
+        else:
+            mu = np.asarray(friction, dtype=float)
         if mu.ndim != 1 or not len(mu) or not np.isfinite(mu).all() or np.min(mu) < 0:
             raise ValueError("provide one nonnegative friction coefficient per world")
+        self.num_envs = len(mu)
+        self.robot = Pinch(p, start, self.dt, self.steps)
         self.beams = self.response.batch(np.zeros(len(mu)), device=p["device"])
         self.friction = wp.array(mu, dtype=F, device=self.beams.device)
         self.state = wp.zeros((len(mu), 10), dtype=F, device=self.beams.device)
@@ -348,9 +360,11 @@ class Cinch:
 
     def observe(self, index=0):
         """Reconstruct material coordinates only at observation boundaries."""
-        row = self.state.numpy()[index]
+        return self.section(self.state[index].numpy(), self.beams.state[index].numpy())
+
+    def section(self, row, data):
+        """Reconstruct one section from the two same-world state rows."""
         seat, progress, tension, slack = row[:4]
-        data = self.beams.state.numpy()[index]
         load = data[-4]
         vertical = self.response.tare.deflection_m
         radius = self.p["pitch_radius"] - (data[: len(self.x)] - vertical)

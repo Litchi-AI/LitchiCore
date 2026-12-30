@@ -7,6 +7,7 @@ import json
 import numpy as np
 from loguru import logger
 
+from litchisim.engine.frontend import HeadlessFrontend
 from litchisim.engine.runner import DemoSetup
 
 from .audit import enclosed_rods
@@ -52,10 +53,12 @@ def measurements(c, initial, f):
     }
 
 
-def verify_frame(c, initial, frame):
+def verify_frame(c, initial, frame, *, reference_span=None):
     m = measurements(c, initial, frame)
     if not all(np.isfinite(list(m.values()))) or not np.isfinite(frame.rods).all():
         raise RuntimeError("nonfinite fixture state")
+    if reference_span is None:
+        reference_span = measurements(c, initial, initial)["bundle_span_m"]
     if not (
         m["enclosed_rods"] == N
         and m["tail_progress_m"] >= 0.014
@@ -69,21 +72,52 @@ def verify_frame(c, initial, frame):
         and m["grip_traction_n"] == 0
         and m["thumb_normal_n"] == m["index_normal_n"] == 0
         and m["pad_gap_m"] > 0.015
-        and m["bundle_span_m"]
-        < 0.9 * measurements(c, initial, initial)["bundle_span_m"]
+        and m["bundle_span_m"] < 0.9 * reference_span
         and frame.rods[:, :, 2].min() > 0.060
     ):
         raise RuntimeError(f"cinch failed: {m}")
-    logger.info("[verify] cinch geometry and beam balance PASS: {}", m)
+    return m
+
+
+def verify_batch(c, initial):
+    """Apply the original geometric checks to every world at the observation boundary."""
+    reference_span = measurements(c, initial, initial)["bundle_span_m"]
+    state = c.state.numpy()
+    beams = c.beams.state.numpy()
+    failures = 0
+    first_error = None
+    progress = []
+    for world, (row, data) in enumerate(zip(state, beams, strict=True)):
+        try:
+            if not (np.isfinite(row).all() and np.isfinite(data).all()):
+                raise RuntimeError("nonfinite cinch or beam state")
+            m = verify_frame(c, initial, c.section(row, data), reference_span=reference_span)
+            progress.append(m["tail_progress_m"])
+        except RuntimeError as exc:
+            failures += 1
+            if first_error is None:
+                first_error = f"world {world}: {exc}"
+    if failures:
+        raise RuntimeError(f"cinch failed {failures}/{c.num_envs}, first failure {first_error}")
+    result = dict(
+        passed=c.num_envs,
+        tail_progress_m=[float(np.min(progress)), float(np.median(progress)), float(np.max(progress))],
+    )
+    logger.info("[verify] cinch geometry and beam balance PASS: {}", m if c.num_envs == 1 else result)
+    return result
 
 
 def build_cinch(cfg):
     c = Cinch(cfg)
     initial = c.observe()
-    parts = list(fixture(c))
-    now = 0.0
+    parts = None
 
     def register(fe):
+        nonlocal parts
+        if isinstance(fe, HeadlessFrontend):
+            return
+        if parts is None:
+            parts = list(fixture(c))
         for name, _, color, mesh, _ in parts:
             fe.add_mesh(name, mesh.vertices, mesh.faces, color=color, solid=True)
         for name, rgb, verts, faces in flexible(c, initial):
@@ -93,11 +127,11 @@ def build_cinch(cfg):
             fe.add_scalar("cinch/" + key)
 
     def step(t, inputs):
-        nonlocal now
-        now = t + c.dt
-        c.step(now)
+        c.step(t + c.dt)
 
     def snapshot(fe, t):
+        if isinstance(fe, HeadlessFrontend):
+            return
         f = c.observe()
         transforms = frames(c, f)
         for name, driver, *_ in parts:
@@ -108,8 +142,9 @@ def build_cinch(cfg):
             fe.update_scalar("cinch/" + key, value)
 
     def verify():
+        now = c.frame * c.dt
         if now + c.dt >= c.end_time:
-            verify_frame(c, initial, c.observe())
+            return verify_batch(c, initial)
         else:
             logger.info("[verify] partial pull at {} s", now)
 
