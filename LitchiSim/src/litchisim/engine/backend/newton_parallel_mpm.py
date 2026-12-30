@@ -79,6 +79,7 @@ def _reset_single_world_warmstart(mask: wp.array(dtype=wp.bool), values: wp.arra
         values[i] = values.dtype(0.0)
 
 
+wp.overload(_reset_single_world_warmstart, {"values": wp.array(dtype=wp.float32)})
 wp.overload(_reset_single_world_warmstart, {"values": wp.array(dtype=wp.vec3)})
 wp.overload(_reset_single_world_warmstart, {"values": wp.array(dtype=wp.spatial_vector)})
 
@@ -325,10 +326,19 @@ class NewtonParallelMPM:
             wp.launch(_clear_sparse_grid_rebuild_status_masked, 1,
                       inputs=[world_mask, solver._grid_status, solver._grid_accumulated_status],
                       device=self.model.device)
-        for field in (solver._last_step_data.ws_impulse_field, solver._last_step_data.ws_stress_field):
-            if field is not None:
-                wp.launch(_reset_single_world_warmstart, field.dof_values.shape[0],
-                          inputs=[world_mask, field.dof_values], device=self.model.device)
+        history = solver._last_step_data
+        # Newton 1.9 also caches grid impulses by lattice key and GIMP
+        # stresses by overlap. Keep the key order and invalidate the overlap
+        # weights, just as native masked reset does. Older builds have neither.
+        values = [field.dof_values for field in (history.ws_impulse_field, history.ws_stress_field)
+                  if field is not None]
+        if getattr(history, "impulse_values", None) is not None:
+            values.append(history.impulse_values)
+        if getattr(history, "gimp_stress", None) is not None:
+            values.append(history.gimp_stress[1].flatten())
+        for field in values:
+            wp.launch(_reset_single_world_warmstart, field.size,
+                      inputs=[world_mask, field], device=self.model.device)
         wp.launch(reset_mpm_particle_history, self.model.particle_count,
                   inputs=[self.model.particle_world, world_mask, 1, self.model.mpm.particle_Jp,
                           state.mpm.particle_elastic_strain, state.mpm.particle_transform,
