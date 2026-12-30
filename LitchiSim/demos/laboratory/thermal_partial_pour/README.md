@@ -77,12 +77,22 @@ contiguous CUDA bool mask has one entry per world. The reference controller
 runs wherever the mask is false. Targets persist until replaced.
 `setup.runtime_backend.set_action(None)` restores reference control.
 `hand_observations()` returns live joint, contact, reaction, and privileged
-accounting buffers. Use `reset()` to clear the batch. The viewer and the
-thermal camera show world zero. The HDF5 film exporter expects one world.
+accounting buffers. The viewer and thermal camera show world zero, including
+its wall temperature history. The HDF5 film exporter expects one world.
+
+Use `setup.runtime_backend.reset(mask)` to restart selected episodes with a
+contiguous CUDA bool vector of length `sim.num_envs`. Each selected world
+returns to its initial rigid state, liquid, thermal field, controller, loads,
+wall response and task history. Its hand and paddle clocks restart at zero.
+Keep advancing `setup.step` at the current batch time. The camera keeps its
+exposure cadence across selective resets and holds the previous image until
+its next exposure. Use `reset()` without a mask to restart the entire batch
+and the sensor clock. Run full-episode verification at the configured end
+of a synchronous recording.
 
 Run `python benchmarks/check_stirred_pour.py --control` to check the offset
 impulse, two independent hand targets, the glass endpoint, thermal balance,
-and reset. Use `--num-envs 1 --steps 0` without `--control` for a complete
+and both selective and full reset. Use `--num-envs 1 --steps 0` without `--control` for a complete
 reference episode. The task score includes temperature mean, local error,
 retention, transfer, spillage and holding time. Native verification and
 task success remain separate.

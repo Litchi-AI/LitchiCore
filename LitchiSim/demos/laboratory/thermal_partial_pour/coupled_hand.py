@@ -131,6 +131,7 @@ class CoupledHand(Carry):
         wp.copy(self.history.flatten(), self._home, count=self.nq)
         self.err.zero_()
         self.override.zero_()
+        self.targets.zero_()
         self.report = {}
 
     def command(self):
@@ -172,6 +173,9 @@ class CoupledHand(Carry):
     def validate(self):
         self.rigid.validate()
         self.observe()
+        lengths = self.tick.numpy()
+        if np.any(lengths != self.history.shape[0] - 1):
+            raise RuntimeError("grasp verification needs a complete interval in every world")
         tr = self.history.numpy()
         self.trace = tr
         self.loads_record = tr[:, self.nq:self.nq + 8]

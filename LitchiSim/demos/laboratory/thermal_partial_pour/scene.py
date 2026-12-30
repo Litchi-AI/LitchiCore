@@ -160,6 +160,9 @@ class ThermalPourRuntime:
         )
         self._last_state_arrays = None
         self.update_metrics(0.0)
+        if "coupling" in self.cfg:
+            from .episode_reset import EpisodeReset
+            self._reset_selected = EpisodeReset(self.readout, self.device_accounting)
 
     @property
     def robot_motion(self):
@@ -458,13 +461,16 @@ class ThermalPourRuntime:
             raise ValueError("absolute hand actions require the stirred contact rig")
         self.readout.hand_motion.set_action(action, mask)
 
-    def reset(self):
+    def reset(self, mask=None):
+        """Reset the batch, or restart selected episodes on the running sensor clock."""
         if "coupling" not in self.cfg:
             raise ValueError("reset() requires the stirred contact rig")
+        if mask is not None:
+            self._reset_selected(mask)
+            self._last_state_arrays = None
+            return
         self.readout.reset()
-        self.device_accounting.time_s = None
-        self.device_accounting.since.fill_(-1.)
-        self.device_accounting.errors.zero_()
+        self.device_accounting.reset()
         self.update_metrics(0.)
         # The thermal exposure clock and sensor noise are episode-local. Reuse
         # the device buffers and replace the held image with the initial view.

@@ -208,11 +208,22 @@ class DevicePourAccounting:
                     raise ValueError("incompatible cup wall observation")
                 shape = (2 * worlds, 8, 12)
                 self.history = wp.full(shape, wall.ambient, dtype=wp.float64)
-                if worlds == 1:
-                    if wall.last_time != 0. or wall._device_history is not None:
-                        raise ValueError("a fresh wall observation is required")
-                    wall._device_history = self.history
-                self.camera = (wall.wall_device if worlds == 1 else wp.full(shape, wall.ambient, dtype=float))
+                if wall.last_time != 0. or wall._device_history is not None:
+                    raise ValueError("a fresh wall observation is required")
+                self.camera = wall.wall_device if worlds == 1 else wp.full(shape, wall.ambient, dtype=float)
+                # The viewer observes the two cups in world zero. Keep views
+                # of the live data in both scalar and batched simulations.
+                wall._device_history = self.history[:2]
+                wall.wall_device = self.camera[:2]
+
+    def reset(self):
+        self.time_s = None
+        self.since.fill_(-1.)
+        self.errors.zero_()
+        if self.wall is not None:
+            self.history.fill_(self.wall.ambient)
+            self.camera.fill_(self.wall.ambient)
+            self.wall.last_time = 0.
 
     def advance(self, time_s, body_q, positions, temperatures):
         """Enqueue one update. Invalid states latch until explicit validation."""
@@ -239,8 +250,7 @@ class DevicePourAccounting:
                 self.wet, w.ambient, -math.expm1(-dt / w.wet_tau), -math.expm1(-dt / w.dry_tau),
                 self.history, self.camera,
             ], device=self.device)
-            if self.worlds == 1:
-                w.last_time = t
+            w.last_time = t
         self.time_s = t
 
     def validate(self):

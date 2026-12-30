@@ -51,6 +51,53 @@ def _device_copy(dest, src, *args, **kwargs):
     return _copy(dest, src, *args, **kwargs)
 
 
+def check_selected(setup, peers):
+    r = setup.runtime_backend
+    p = r.readout
+    h = p.hand_motion
+    d = h.rigid.data
+    a = r.device_accounting
+    n = p.num_envs
+    held_tick = h.tick.numpy()[0]
+    selected = peers.numpy()
+    entries = (
+        h.tick, h.err, h.poses, h.stats, h.loads, h.override, d.qpos, d.qvel, d.ctrl, d.xfrc_applied,
+        d.qacc_warmstart, p.reaction, p.clock, p.state().body_q, p.state().particle_q,
+        p.state().particle_qd, p.state().mpm.particle_qd_grad, p.thermal_sensor.temperature,
+        a.sums, a.since, a.history, a.camera,
+    )
+    before = [v.numpy().reshape(n, -1).copy() for v in entries]
+    assert a.history.numpy()[0].max() > a.wall.ambient
+    np.testing.assert_array_equal(a.wall.wall_device.numpy(), a.camera.numpy()[:2])
+    np.testing.assert_array_equal(a.wall.wall, a.history.numpy()[:2])
+    with (
+        patch.object(wp.array, "numpy", side_effect=AssertionError("host reset read")),
+        patch.object(wp.array, "assign", _device_assign),
+        patch.object(wp, "copy", _device_copy),
+    ):
+        r.reset(peers)
+    for old, field in zip(before, entries, strict=True):
+        np.testing.assert_array_equal(old[~selected], field.numpy().reshape(n, -1)[~selected])
+    for home, live, stride in r._reset_selected.rows:
+        np.testing.assert_array_equal(
+            home.numpy().reshape(n, -1)[selected], live.numpy().reshape(n, -1)[selected],
+        )
+    np.testing.assert_array_equal(d.xfrc_applied.numpy()[selected], 0.)
+    np.testing.assert_array_equal(p.state().mpm.particle_qd_grad.numpy().reshape(n, -1)[selected], 0.)
+    setup.step(r.time_s, {})
+    np.testing.assert_array_equal(h.tick.numpy(), np.where(selected, 0, held_tick) + 16)
+    assert np.isfinite(p.reaction.numpy()).all()
+    # Reset the displayed world as a separate operation.
+    r.reset(wp.array(~selected, dtype=bool, device=p.device))
+    np.testing.assert_array_equal(h.tick.numpy(), np.where(selected, 16, 0))
+    np.testing.assert_array_equal(a.wall.wall, a.wall.ambient)
+    np.testing.assert_array_equal(h.history.numpy()[1:], 0.)
+    p.parallel.validate()
+    p.thermal_sensor.validate()
+    h.rigid.validate()
+    a.validate()
+
+
 def run(args):
     config = yaml.safe_load(Path("configs/thermal_partial_pour_stirred.yaml").read_text())
     sim = config["sim"]
@@ -130,6 +177,8 @@ def run(args):
         report["grip"] = h.report
         if args.control:
             assert np.linalg.norm(q[0] - q[-1]) > 1.e-7
+            check_selected(setup, peers)
+            report["selected_reset"] = True
             with (
                 patch.object(wp.array, "numpy", side_effect=AssertionError("host reset read")),
                 patch.object(wp.array, "assign", _device_assign),
@@ -141,6 +190,9 @@ def run(args):
             np.testing.assert_array_equal(p.reaction.numpy(), 0.)
             np.testing.assert_array_equal(p.clock.numpy(), 0)
             np.testing.assert_array_equal(h.override.numpy(), False)
+            a = r.device_accounting
+            np.testing.assert_array_equal(a.history.numpy(), a.wall.ambient)
+            np.testing.assert_array_equal(a.camera.numpy(), np.float32(a.wall.ambient))
             np.testing.assert_array_equal(r.observe_device()["temperature_c"].numpy(), thermal_home)
             setup.step(0., {"action": action, "action_mask": peers})
             np.testing.assert_array_equal(p.clock.numpy(), sim["substeps"])
