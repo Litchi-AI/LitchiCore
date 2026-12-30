@@ -93,6 +93,10 @@ with `--frontend rerun --live --set render.view_up=z`.
 
 ### Train a CUDA policy
 
+`litchisim run` and `litchisim demo render` keep each demo's native physics
+and resolution. Select a policy task explicitly to use a training profile.
+CUDA support alone does not change the model or select a coarser mesh.
+
 The [batched policy tasks](src/litchisim/tasks/physical_batches.py) use the
 existing headless RL environment and RSL-RL runner. Run from this source tree
 with the scene assets and the `rl` extra. For example, to test a short rollout

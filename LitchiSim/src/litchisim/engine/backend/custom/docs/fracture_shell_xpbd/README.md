@@ -24,7 +24,7 @@ world has its own range of cell keys. Cells wrap within one world and
 use a distance test in physical coordinates to discard distant aliases.
 Copies of the same rest vertex can collide once their separation
 exceeds 2.2 contact radii and later falls below two radii. The shared
-rest topology provides a fixed list of neighboring copies per corner.
+rest topology lists both endpoints in the original pair order.
 Each CUDA thread accumulates the inverse-mass-weighted contribution
 for one corner in that order. The open flags are local to each world.
 This avoids floating-point scatter races on closing seams.

@@ -43,7 +43,6 @@ grip:
   inset_m: 0.0012
   playback_rate: 0.7
   preload_n: 5.0
-  prescribed_preload_n: 4.5
   radius_m: 0.005
   release_time_s: 1000000000.0
   source_pull_s: 8.337

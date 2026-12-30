@@ -90,8 +90,18 @@ def check_seam_contacts(solver, dev):
     assert gap.min() > 1.e-9 and gap.max() < 2.0 * radius
     shifts = delta * ((2.0 * radius - gap) / gap / (weights[a] + weights[b]))[:, None]
     reference = np.zeros_like(closed)
-    np.add.at(reference, a, -0.25 * weights[a, None] * shifts)
-    np.add.at(reference, b, 0.25 * weights[b, None] * shifts)
+    pair_changes = np.stack((-0.25 * weights[a, None] * shifts,
+                              0.25 * weights[b, None] * shifts), axis=1)
+    np.add.at(reference, pairs.ravel(), pair_changes.reshape(-1, 3))
+    # A corner may occur on either side of a seam. Its incident pairs
+    # must retain their original order regardless of which side owns it.
+    starts = solver._contact_start.numpy()
+    neighbors = solver._contact_neighbors.numpy()
+    owner = np.repeat(np.arange(n), np.diff(starts))
+    other, indices = neighbors.T
+    np.testing.assert_array_equal(np.sort(indices), np.repeat(np.arange(len(pairs)), 2))
+    np.testing.assert_array_equal(np.sort(np.column_stack((owner, other)), axis=1), pairs[indices])
+    assert np.all((owner[1:] != owner[:-1]) | (indices[1:] > indices[:-1]))
     with wp.ScopedDevice(dev):
         q = wp.array(points, dtype=wp.vec3)
         ready = wp.zeros((2, len(pairs)), dtype=int)

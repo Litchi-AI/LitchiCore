@@ -793,11 +793,14 @@ coefficients to zero permits independent shell load/unload validation.
         if self.self_contact:
             pairs = t['original_pairs'].reshape(-1, 2)
             indices = np.arange(len(pairs), dtype=np.int32)
-            vertices = np.concatenate((pairs[:, 0], pairs[:, 1]))
+            # Keep both endpoints interleaved before the stable grouping.
+            # Sorting separate endpoint lists would visit higher-index
+            # neighbors first and change the floating-point contact sum.
+            vertices = pairs.ravel()
             order = np.argsort(vertices, kind="stable")
             start = np.zeros(len(self.q) + 1, dtype=np.int32)
             start[1:] = np.cumsum(np.bincount(vertices, minlength=len(self.q)))
-            slots = np.column_stack((np.concatenate((pairs[:, 1], pairs[:, 0])), np.tile(indices, 2)))
+            slots = np.column_stack((pairs[:, ::-1].ravel(), np.repeat(indices, 2)))
             self._contact_start = array(start, int)
             self._contact_neighbors = array(slots[order], wp.vec2i)
             # HashGrid.build uploads a grid descriptor each substep in Warp

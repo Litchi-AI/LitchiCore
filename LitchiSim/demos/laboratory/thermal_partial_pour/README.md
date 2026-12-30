@@ -672,14 +672,18 @@ the geometry-bound material response and the default viewer image.
 Two residual commands scale the desired tilt by 0.875–1.125 and the
 paddle spin by 0–2. The motor integrates angular increments, so speed
 changes preserve phase. A stationary spindle still follows the vertical
-plunge. The demo and both training profiles share the
-[stirred configuration](../../../configs/thermal_partial_pour_stirred.yaml).
-The spindle stops at 35.2 s and the episode ends at 36.6 s. The longer
-stir gives hot pockets time to mix after the mean reaches the target.
-The maximum local error and the continuous hold still determine success
-alongside the mean, fill, retention and spill limits. To replay the earlier
-timing in a separate configuration, set `stirrer.stop_s` to 19.2 and
-`sim.duration` to 20.6.
+plunge.
+
+The [gallery preset](../../../configs/thermal_partial_pour_stirred.yaml)
+stops the spindle at 19.2 s and ends at 20.6 s. The mean temperature
+can reach the target while local hot spots still exceed the task limit.
+Both policy tasks use a [longer mixing interval](thermal_policy.py)
+with the same glass, fill and acceptance criteria. To reproduce this
+timing with the native demo, run
+
+```bash
+litchisim run thermal-partial-pour --headless --set stirrer.stop_s=35.2 --set sim.duration=36.6
+```
 
 The eleven observations are time fraction, measured tilt, normalized source,
 received, in-flight and spilled masses, normalized mean, minimum and maximum
