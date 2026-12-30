@@ -10,7 +10,7 @@
 <p align="center"><a href="https://www.litchibot.com/">Litchi AI Team</a></p>
 
 <p align="center">
-  <a href="https://litchi-ai.github.io/LitchiCore/#overview"><img src=".github/assets/LitchiCore.gif" width="720" alt="A robot peels a lychee. The camera pulls back to reveal nine simulations running side by side."></a>
+  <a href="https://www.litchibot.com/core"><img src=".github/assets/LitchiCore.gif" width="720" alt="A robot peels a lychee. The camera pulls back to reveal nine simulations running side by side."></a>
 </p>
 
 **How do you teach a robot to peel a lychee without crushing it?**
@@ -28,8 +28,10 @@ Our goal is to simulate **more tasks** with **greater physical fidelity**. We co
 ## Inside the gallery
 
 <p align="center">
-  <a href="https://litchi-ai.github.io/LitchiCore/#gallery"><img src=".github/assets/gallery-84.webp" width="100%" alt="84 simulations playing together in a grid of 12 columns and 7 rows."></a>
+  <a href="LitchiSim/gallery/README.md"><img src=".github/assets/gallery-84.webp" width="100%" alt="84 simulations playing together in a grid of 12 columns and 7 rows."></a>
 </p>
+
+Browse all 85 existing demos in the [visual gallery](LitchiSim/gallery/README.md) or [CLI task index](LitchiSim/demos/README.md).
 
 ## Solver Scaling
 
@@ -45,16 +47,16 @@ Different tasks can share the same physics. The curve rises when a task introduc
 
 Untangling headphones without yanking the plug? Picking a ripe strawberry without bruising it? Tell us about a problem you’re stuck on or an idea you’ve always wanted to try. **We’d love to build a demo with you.** Once it’s ready, we’ll open-source the code right here in this repository.
 
-One sentence is enough. No code needed. A photo or a short first-person video is welcome, too. We’ll respond to every request as soon as we can.
+One sentence is enough. No code needed. A photo or a short first-person video is welcome, too. Before submitting, feel free to check our [existing demos](LitchiSim/demos/README.md) ([visual gallery](LitchiSim/gallery/README.md)) to see what’s already available. We’ll respond to every request as soon as we can.
 
-[![Share your task on GitHub](.github/assets/share-task.svg)](https://github.com/Litchi-AI/LitchiCore/issues/new?body=%3C!--%20What%20would%20you%20like%20to%20see%20a%20robot%20do%3F%20A%20sentence%20is%20enough.%0A%0AIf%20you%20like%2C%20tell%20us%20what%20makes%20the%20task%20tricky%20or%20what%20success%20looks%20like.%20You%20can%20also%20add%20a%20photo%20or%20short%20first-person%20video%20you%20have%20permission%20to%20share.%20--%3E)
+[![Share your task on GitHub](.github/assets/share-task.svg)](https://github.com/Litchi-AI/LitchiCore/issues/new?body=%2A%2ATask%20idea%2A%2A%20%28one%20sentence%20is%20enough%3B%20feel%20free%20to%20check%20%60LitchiSim%2Fdemos%2FREADME.md%60%20first%20to%20see%20our%20existing%20demos%29%3A%0A%0A%0A%2A%2AWhat%20makes%20it%20tricky%20%2F%20what%20success%20looks%20like%2A%2A%20%28optional%3B%20a%20photo%20or%20short%20first-person%20video%20you%20have%20permission%20to%20share%20is%20welcome%20too%29%3A%0A%0A)
 
 > **One idea to get you started**
 >
 > Here’s how I roll out dough. Could you simulate how it spreads under the rolling pin and stays thinner when I lift it?
 
 <p align="center">
-  <a href="https://litchi-ai.github.io/LitchiCore/#dough"><img src=".github/assets/dough-rolling-ego.webp" width="448" alt="Watch a first-person video of someone rolling out dough with both hands."></a>
+  <a href="LitchiSim/demos/food/dough_shaping/README.md"><img src=".github/assets/dough-rolling-ego.webp" width="448" alt="Watch a first-person video of someone rolling out dough with both hands."></a>
 </p>
 
 ## Citation
