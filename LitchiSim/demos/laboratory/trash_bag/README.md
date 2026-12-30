@@ -195,3 +195,42 @@ replicas. Measure the actual batch with `python benchmarks/gpu_demos.py trash-ba
 --num-envs 64 --output RUN_DIR/film.json`. The two-world regression in
 `python -m benchmarks.check_film` also injects excess counts and verifies
 that a reset discards the rejected episode's peaks.
+
+#### Live GPU batches
+
+Use [StreamingBags](streaming.py) for rollouts that need the current state
+without the movie. The full film, adaptive velocity history and drawstring
+state persist per world on CUDA. Groups reuse the same contact buffers.
+The width must divide the world count when it is smaller than the batch.
+All groups advance one frame on a shared clock. A reset clears all worlds
+together and retains the controls, payload masses and grip friction.
+
+```python
+from pathlib import Path
+import yaml
+from demos.laboratory.trash_bag.streaming import StreamingBags
+
+cfg = yaml.safe_load(Path("configs/trash_bag.yaml").read_text())
+cfg["sim"].update(num_envs=64, device="cuda:0")
+live = StreamingBags(cfg, width=16)
+for _ in range(live.preroll_frames):
+    live.step(preroll=True)
+for _ in range(live.frames - 1):
+    live.step()
+peaks = live.validate()
+```
+
+A policy can update upcoming `controls[world, frame, side]` entries on the
+device with the measured pinch centre in bin coordinates and gap in
+metres. Read `q` and `v` in blocks of `stride` particles per bin and
+`loads` by world. The offline motor replay is a separate mode.
+`validate()` checks finite state and peak contact use.
+Success still requires checking the actual grip and film.
+
+Run `python -m benchmarks.check_streaming_bags --episode` for a small
+batch with an external history and the original task checks. Run
+`python -m benchmarks.check_streaming_bags --num-envs 4096 --width 16`
+to check two frames, CUDA state transfers at every group boundary and reset.
+This measures capacity before the grasp. Contact ordering can change the
+folds across repeated VBD solves. The transfer check compares the inputs
+and outputs of the same solve on both sides of each copy.
