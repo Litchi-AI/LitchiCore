@@ -103,6 +103,7 @@ def measure(sweep, mesh):
         return 0.5*(u[0]*w[1]-u[1]*w[0]);
     };
     constexpr double eps = 1.e-9;
+    double repaired=0.;
     for (int piece=0; piece<sections; ++piece) {
         int h = e*p.pieces + piece;
         if (p.area.data[h]<1.e-15) continue;
@@ -205,8 +206,47 @@ def measure(sweep, mesh):
             }
             if (walked!=size) return 4;
         }
+        if (actual<=0.) {
+            if (fabs(actual-expected)>1.e-10) return 4;
+            continue;
+        }
+        // Reuse the old incidence scratch only after a real change. The
+        // following rebuild recreates all three arrays. Every retained
+        // triangle is CCW in UV. Equal directed edges therefore indicate
+        // neighbours on the same side, including near-coincident slivers
+        // at a cut join. As in the reference, keep the larger on each side.
+        int* head=m.row.data+e*(cap+1);
+        int* link=m.incident.data+e*(3*maxf);
+        int* drop=m.adjacent.data+e*(3*maxf);
+        for (int i=0;i<nv;++i) head[i]=-1;
+        for (int i=0;i<nf;++i) {
+            drop[i]=0;
+            Face u=tmp[i];
+            for (int k=0;k<3;++k) {
+                int a=u[k], b=u[(k+1)%3];
+                for (int t=head[a];t!=-1;t=link[t]) {
+                    int j=t/3;
+                    Face w=tmp[j];
+                    if (w[(t+1)%3]!=b) continue;
+                    double ai=area(u[0],u[1],u[2]), aj=area(w[0],w[1],w[2]);
+                    drop[ai<=aj ? i : j]=1;
+                }
+                link[3*i+k]=head[a];
+                head[a]=3*i+k;
+            }
+        }
+        int kept=0;
+        for (int i=0;i<nf;++i) {
+            Face u=tmp[i];
+            if (drop[i]) {
+                double sliver=area(u[0],u[1],u[2]);
+                repaired+=sliver;
+                if (repaired>1.e-10) return 7;
+                actual+=sliver;
+            } else tmp[kept++]=u;
+        }
+        nf=kept;
         if (fabs(actual-expected)>1.e-10) return 4;
-        if (actual<=0.) continue;
         if (!nf) return 5;
         info.faces=nf;
         info.vertices=nv;
