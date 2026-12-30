@@ -31,5 +31,16 @@ single-precision solve. This softens peak force and changes return
 rotation. Check the force, rotation and lift metrics as well as pickup
 counts when changing this pair.
 
+After the return stroke the controller measures the current hand
+position relative to the barrel. It advances the lift only while
+both the thumb and opposing fingers carry the handle. It adjusts
+finger closure toward 2.7 N on the lighter side and gives the wrist
+more room to compensate for the unsupported barrel's tilt.
+
+Each world reports the smaller opposing load and interruptions of
+the hold due to lost grip or insufficient clearance. Every step of
+the continuous hold requires opposed contact, no sleeve load and a
+measured gap above 37 mm. A single failed step resets the timer.
+
 Set `sim.num_envs` for independent CUDA worlds. Run
 `python -m benchmarks.check_hand_fixtures lint` for the isolation check.

@@ -8,7 +8,7 @@ litchisim run punch-a-filing-sheet --headless --set punch.press_depth_m=0
 litchisim demo render punch-a-filing-sheet --out outputs/filing
 ```
 
-The left fingertip slides a sheet resting partly on the desk and partly on the feed deck. The punch has a free base, nonslip underside, edge guide, rear stop, articulated lever, spring-loaded crosshead, three pins and a chip tray. The right hand transmits the load through the lever. Two torque-limited, seven-axis Panda arms carry Wuji2 hands. The arms use Jacobian-transpose wrist feedback. The two hand targets remain independent of the sheet and lever dynamics. The desk reuses the wood texture from the food demos.
+The left fingertip slides a sheet resting partly on the desk and partly on the feed deck. The punch has a free base, nonslip underside, edge guide, rear stop, articulated lever, spring-loaded crosshead, three pins and a chip tray. The right hand transmits the load through the lever. Two torque-limited, seven-axis Panda arms carry Wuji2 hands. The arms use Jacobian-transpose wrist feedback. The controller reads the sheet pose and contact loads. It commands only the arms and fingers. The desk reuses the wood texture from the food demos.
 
 Each registered cut site has an independently modeled paper disc joined to the surrounding stock by a passive compliant bond. A solved pin load and the out-of-plane displacement of the disc load each bond, so the discs can separate independently. Gravity and contact determine where each paper disc lands. The visible sheet mesh has actual openings where the discs were removed.
 
@@ -29,13 +29,18 @@ checks belong to the punch.
 `custom.fracture_shell` opening damage. Each of the three welds
 releases independently under load. The next step rebuilds constraints.
 For single-precision contact, the longitudinal registration window is
-0.20 mm from the target. The feed hand ramps over a 152 mm
-stroke in 1.34 s. It starts lifting while still in contact once the
-rearmost corner of the sheet clears the front of the deck by 1 mm.
-The check projects the actual rotated edge onto the deck's feed axis.
-This lets the sheet leave its support before release even if it has
-turned slightly during withdrawal. The stroke is a hand target. The
-actual travel and release time depend on contact and slip. Only the three prepared cut sites can detach.
+0.20 mm from the target. Only the three prepared cut sites can detach.
+
+Once the ram returns, the feed finger lifts and lands 18 mm farther
+onto the paper to leave room for slip. A new contact load starts a
+152 mm withdrawal target over 1.34 s. The hand lifts vertically while
+still in contact once the last corner clears the front of the deck by
+1 mm. Lateral retreat waits for unloading and 12 mm of wrist rise.
+The sheet stays free to slide and rotate.
+
+Each world reports the stage, the signed clearance of the rotated edge
+along the feed axis and the loads on the paper and lever. Release time
+resets on renewed hand contact or loss of any chip's tray contact.
 
 Set `sim.num_envs` for independent CUDA worlds. Run
 `python -m benchmarks.check_hand_fixtures punch` for the isolation check.

@@ -99,6 +99,9 @@ class LintRoll(ContactSequence):
             "loaded_rolling_s": float(r["loaded"]),
             "peak_sleeve_N": float(r["peak"]),
             "held_off_sleeve_s": float(r["clean_hold"]),
+            "opposed_load_N": float(r["opposed_load"]),
+            "grip_breaks": int(r["grip_breaks"]),
+            "gap_breaks": int(r["gap_breaks"]),
             "clearance_after_m": float(r["lifted"]),
             "success": bool(
                 stage == 4

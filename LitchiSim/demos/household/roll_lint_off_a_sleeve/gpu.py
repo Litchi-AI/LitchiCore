@@ -47,6 +47,11 @@ class Record:
     prev_y: float
     lifted: float
     held: int
+    grip: float
+    lift_time: float
+    opposed_load: float
+    grip_breaks: int
+    gap_breaks: int
 
 
 @wp.struct
@@ -84,13 +89,16 @@ def _control(
         else:
             r.depth = wp.clamp(r.depth + 0.0016 * (r.touch - 1.35) * dt, -0.006, 0.005)
     elif s == 4:
-        goal = r.start + wp.vec3(0.0, 0.0, 0.113 * scurve(t, 1.35))
+        goal = r.start + wp.vec3(0.0, 0.0, 0.145 * scurve(r.lift_time, 1.35))
     axis = wp.vec3(1.0, 0.0, 0.0)
     err = wp.cross(xm[e, p.tool] * axis, axis)
-    r.trim = clamp3(r.trim + 2.0 * dt * err, 0.33)
+    # Without sleeve support the cantilevered barrel tips under gravity.
+    # Allow more wrist rotation to keep its axis level during the lift.
+    limit = 0.65 if s == 4 else 0.33
+    r.trim = clamp3(r.trim + 2.0 * dt * err, limit)
     rot = rotate(r.trim + 0.50 * err)
     correction = clamp3(0.30 * (goal - xp[e, p.barrel]), 0.007)
-    drive(e, ctrl, p.hand, goal + r.offset + correction, 0.98, rot, xyz(rot))
+    drive(e, ctrl, p.hand, goal + r.offset + correction, r.grip, rot, xyz(rot))
     drive(e, ctrl, p.other, p.rest, 0.0, wp.identity(n=3, dtype=float), wp.vec3())
     state[e] = r
 
@@ -144,6 +152,7 @@ def _observe(
     s = stages.index[e]
     r = state[e]
     r.touch = loads[e, 3]
+    r.opposed_load = wp.min(loads[e, 0], loads[e, 1])
     held = loads[e, 0] > 0.0 and loads[e, 1] > 0.0
     r.held = int(held)
     q = qpos[e, p.q]
@@ -171,12 +180,25 @@ def _observe(
     elif s == 2 or s == 3:
         advance = t > 1.34 and ((turns[s - 2] > 2.0 and held) or t > 1.58)
     elif s == 4:
+        # Only advance the lift while opposing pads carry the handle.
+        # The bounded position drives regulate the lighter side of the grasp.
+        if held:
+            r.lift_time += dt
+        r.grip = wp.clamp(r.grip + 0.08 * dt * (2.7 - r.opposed_load), 0.96, 1.0)
         r.lifted = distances[e, p.sensor]
         if held and r.touch == 0.0 and r.lifted > 0.037:
             r.clean_hold += dt
         else:
+            if r.clean_hold > 0.0:
+                if not held:
+                    r.grip_breaks += 1
+                if r.lifted <= 0.037:
+                    r.gap_breaks += 1
             r.clean_hold = 0.0
     if advance:
+        if s == 3:
+            # Rebase the target on the actual grasp after the return stroke.
+            r.offset = anchor(e, p.hand, xp, xm) - pos
         r.start = pos
         transition(e, stages)
     state[e] = r
@@ -203,6 +225,7 @@ class LintBatch(HandSequence):
         self.clearance = wp.full(self.n, world.clearance, dtype=float, device=self.device)
         self.initial = Record()
         self.initial.start = p.center
+        self.initial.grip = 0.98
         self.initial.offset = wp.vec3(*(world.pick - world.center))
         self.initial.prev_y = float(world.barrel.xpos[1])
         self.state = wp.full(self.n, self.initial, dtype=Record, device=self.device)

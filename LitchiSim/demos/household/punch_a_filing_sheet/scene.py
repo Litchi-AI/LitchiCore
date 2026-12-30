@@ -243,7 +243,11 @@ class FilingPunch(ContactSequence):
     @staticmethod
     def metrics(stage, r):
         return {
+            "stage": stage,
             "sheet_left_desk": bool(r["off_table"]),
+            "edge_clearance_m": float(r["edge_clearance"]),
+            "feed_load_N": float(r["feed_load"]),
+            "panel_load_N": float(r["panel_load"]),
             "sheet_y_m": float(r["relative"][1]),
             "sheet_x_m": float(r["relative"][0]),
             "fed_by_hand": bool(r["fed"]),

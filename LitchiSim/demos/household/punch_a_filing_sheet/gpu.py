@@ -44,6 +44,11 @@ class Paper:
     lever_exit: wp.vec3
     park: wp.vec3
     feed_height: float
+    pull_time: float
+    retreat_time: float
+    edge_clearance: float
+    feed_load: float
+    panel_load: float
     damage: wp.vec3
     peak: wp.vec3
     offsets: wp.vec3
@@ -75,10 +80,17 @@ def _control(
         hand = wp.lerp(p.feed_home, touch, blend(t, 0.55))
         hand[1] += 0.049 * blend(t - 0.62, 0.76)
     elif s == 3:
-        hand[1] -= 0.152 * blend(t, 1.34)
+        # Slip on the feed stroke leaves little paper behind the finger.
+        # Lift, move farther onto the tail and take up load before pulling.
+        shift = 0.018 * blend(t - 0.10, 0.15)
+        mark += xm[e, p.tail] * wp.vec3(0.0, shift, 0.0)
+        hand[1] += shift - 0.152 * blend(r.pull_time, 1.34)
         hand[2] += mark[2] - r.feed_height
+        hand[2] += 0.012 * (blend(t, 0.12) - blend(t - 0.23, 0.12))
     elif s == 4:
-        hand = wp.lerp(r.park, p.feed_home + wp.vec3(-0.105, -0.045, 0.040), blend(t, 0.65))
+        up = r.park + wp.vec3(0.0, 0.0, 0.018 * blend(t, 0.15))
+        away = p.feed_home + wp.vec3(-0.105, -0.045, 0.040)
+        hand = wp.lerp(up, away, blend(r.retreat_time, 0.50))
     ident = wp.identity(n=3, dtype=float)
     drive(e, ctrl, p.feed, hand, 0.55, ident, wp.vec3())
     high = p.contact + wp.vec3(0.0, 0.0, 0.040)
@@ -109,6 +121,13 @@ def _observe(
     rot = xm[e, p.sheet]
     rel = inv * (sheet - xp[e, p.base])
     r.relative = rel
+    # Include the farthest corner of the rotated sheet, even on failed feeds.
+    edge = inv * (gp[e, p.edge] - xp[e, p.base])
+    axes = inv * rot
+    extent = float(0.0)
+    for j in range(3):
+        extent += wp.abs(axes[1, j]) * p.edge_half[j]
+    r.edge_clearance = p.deck_front_y - (edge[1] + extent)
     # A sheet that fell off the desk can also cross the withdrawal line.
     # The articulated sheet's body origin is outside the contact panel.
     center = gp[e, p.panel] - p.desk
@@ -116,8 +135,10 @@ def _observe(
             or center[2] < p.desk_half[2] - p.half):
         r.off_table = 1
     r.lever = wp.max(r.lever, q[e, p.lever])
-    feed = loads[e, 0] + loads[e, 1] + loads[e, 2] > 0.0
-    panel = loads[e, 3] + loads[e, 4] + loads[e, 5] > 0.0
+    r.feed_load = loads[e, 0] + loads[e, 1] + loads[e, 2]
+    r.panel_load = loads[e, 3] + loads[e, 4] + loads[e, 5]
+    feed = r.feed_load > 0.0
+    panel = r.panel_load > 0.0
     if feed:
         r.fed = 1
     if s == 1 and panel:
@@ -165,18 +186,16 @@ def _observe(
         transition(e, stages)
     elif s == 2 and float(age(e, stages)) > 0.46 and not panel and q[e, p.ram] < 0.003:
         transition(e, stages)
-    elif s == 3 and feed:
-        # Wait until even the trailing corner of a tilted sheet clears
-        # the front lip of the deck before lifting the fingertip.
-        edge = inv * (gp[e, p.edge] - xp[e, p.base])
-        axes = inv * rot
-        extent = float(0.0)
-        for j in range(3):
-            extent += wp.abs(axes[1, j]) * p.edge_half[j]
-        if edge[1] + extent < p.deck_front_y - 0.001:
+    elif s == 3 and float(age(e, stages)) >= 0.35:
+        if feed or r.pull_time > 0.0:
+            r.pull_time += float(stages.dt)
+        if feed and edge[1] + extent < p.deck_front_y - 0.001:
             r.park = anchor(e, p.feed, xp, xm)
             transition(e, stages)
     elif s == 4:
+        # Keep the lateral target fixed until the fingertip is unloaded and clear.
+        if not feed and anchor(e, p.feed, xp, xm)[2] > r.park[2] + 0.012:
+            r.retreat_time += float(stages.dt)
         if not feed and not panel and tray == 3:
             r.stable += float(stages.dt)
         else:
