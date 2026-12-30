@@ -84,6 +84,7 @@ def build(cfg, config_path=None):
             frontend.add_scalar('task/'+name)
 
     def snapshot(frontend, time_s):
+        world.observe()
         for visual in visuals:
             R = world.data.xmat[visual.body].reshape(3, 3)
             frontend.update_pose(visual.name, world.data.xpos[visual.body]+R @ visual.position,
@@ -96,5 +97,5 @@ def build(cfg, config_path=None):
 
     return DemoSetup(dt=world.dt, duration=float(cfg['sim']['duration']),
                      every=int(cfg['render'].get('every', 10)),
-                     register=register, step=lambda t, inputs: world.step(), snapshot=snapshot,
+                     register=register, step=lambda t, inputs: world.step(inputs.get("scissors_action")), snapshot=snapshot,
                      verify=world.verify, runtime_backend=world)

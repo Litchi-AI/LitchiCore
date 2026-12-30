@@ -1,6 +1,8 @@
 # FR3 + Sharpa right hand, free articulated scissors, clamped cardstock.
 # SI units, Z up. No tool motor, weld, pose overwrite or timed fracture.
 sim:
+  device: cuda:0
+  num_envs: 1
   dt: 0.004
   substeps: 8
   duration: 5.0
@@ -18,6 +20,7 @@ scissors:
   initial_opening_rad: 0.587
   blade_face_gap_m: 0.00003
 control:
+  # Optional actions has one [closure_scale, dx_m, dy_m, dz_m] row per world.
   # Grasp targets in the scissors base frame. Finger angles follow the hand MJCF.
   # Thumb through the moving loop, middle and ring through the fixed loop.
   grasp:
@@ -69,6 +72,8 @@ material:
   center_from_pivot_m: [0.037, -0.001, -0.0063]
   euler_deg: [0, -3.5, 0]
   mesh_pitch_m: 0.002
+  # Optional offsets_m has one [u, v] translation per sheet in material space.
+  vertex_capacity: 1024
   young_modulus_Pa: 1500000000.0
   poisson_ratio: 0.3
   velocity_damping_s: 0.5

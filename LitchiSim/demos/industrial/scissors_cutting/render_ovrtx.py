@@ -42,6 +42,7 @@ def capture(cfg, output, resolution=(960, 720)):
             record()
             for step in range(round(setup.duration/setup.dt)):
                 setup.step(step*setup.dt, {})
+                world.observe()  # Explicit full-rate diagnostics for the capture trace.
                 if (step+1) % setup.every == 0:
                     record()
                 if (step+1) % 125 == 0:

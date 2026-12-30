@@ -1,12 +1,13 @@
 """Causal work budget for measured motion of the passive hinge."""
-import numpy as np
 import warp as wp
 
+from litchisim.engine.backend.custom import sheet_topology
 from litchisim.engine.backend.custom.swept_area import F, SweptArea
 
 
 @wp.struct
 class Closure:
+    tick: int
     anchor: wp.vec3d
     basis: wp.mat33d
     start: F
@@ -27,6 +28,7 @@ class Closure:
 class Process:
     state: wp.array(dtype=Closure)
     pending: wp.array(dtype=int)
+    any_pending: wp.array(dtype=int)
     path: wp.array(dtype=wp.vec3d)
     enabled: int
     bearing: F
@@ -51,8 +53,9 @@ def _open(p: Process, c: Closure):
 
 
 @wp.func
-def account(p: Process, angle: F, center: wp.vec3, basis: wp.mat33, friction: F):
-    c = p.state[0]
+def account(p: Process, e: int, angle: F, center: wp.vec3, basis: wp.mat33, friction: F):
+    c = p.state[e]
+    c.tick += 1
     c.closing = wp.max(F(0.), c.angle - angle)
     c.angle = angle
     c.center = wp.vec3d(center)
@@ -60,30 +63,34 @@ def account(p: Process, angle: F, center: wp.vec3, basis: wp.mat33, friction: F)
     amount = wp.max(F(0.), friction-p.bearing) * c.closing
     c.work += amount
     c.energy += amount
-    p.state[0] = c
+    p.state[e] = c
 
 
 @wp.kernel(enable_backward=False)
 def brake(p: Process, hinge: int, v: wp.array2d(dtype=float), loss: wp.array2d(dtype=float)):
-    c = p.state[0]
+    e = wp.tid()
+    c = p.state[e]
     if _open(p, c):
         c = _reset(c)
         c.energy = F(0.)
         c.brake = F(0.)
     value = p.bearing
-    if p.enabled != 0 and F(v[0, hinge]) <= F(1.e-8):
+    if p.enabled != 0 and F(v[e, hinge]) <= F(1.e-8):
         value += c.brake
-    loss[0, hinge] = float(value)
-    p.state[0] = c
+    loss[e, hinge] = float(value)
+    p.state[e] = c
 
 
 @wp.kernel(enable_backward=False)
 def _corners(p: Process, active: wp.array(dtype=int), corners: wp.array2d(dtype=wp.vec3d)):
-    i, j = wp.tid()
-    c = p.state[0]
-    closing = not _open(p, c) and c.closing > F(1.e-10)
+    row, j = wp.tid()
+    pieces = 2*(p.path.shape[0]-1)
+    e = row//pieces
+    i = row%pieces
+    c = p.state[e]
+    closing = (c.tick+1)%4 == 0 and not _open(p, c) and c.closing > F(1.e-10)
     if i == 0 and j == 0:
-        active[0] = int(closing)
+        active[e] = int(closing)
     if not closing:
         return
     n = p.path.shape[0]-1
@@ -98,15 +105,16 @@ def _corners(p: Process, active: wp.array(dtype=int), corners: wp.array2d(dtype=
     sy = F(2*((j//2) % 2)-1)
     sz = F(2*(j % 2)-1)
     offset = wp.vec3d(F(0.), sy * p.half_height, sz * p.half_width)
-    corners[i, j] = center + rot * (point + offset)
+    corners[row, j] = center + rot * (point + offset)
 
 
 @wp.kernel(enable_backward=False)
 def _decide(p: Process, active: wp.array(dtype=int), area: wp.array(dtype=F)):
-    c = p.state[0]
-    p.pending[0] = 0
+    e = wp.tid()
+    c = p.state[e]
+    p.pending[e] = 0
     c.preview = F(0.)
-    if active[0]:
+    if active[e]:
         n = p.path.shape[0]-1
         lever = F(0.)
         for i in range(n+1):
@@ -114,9 +122,9 @@ def _decide(p: Process, active: wp.array(dtype=int), area: wp.array(dtype=F)):
         lever /= F(n+1)
         clear = bool(True)
         for i in range(n):
-            if area[i] >= F(1.e-15):
-                c.preview += area[i]
-            if area[i+n] > F(1.e-15):
+            if area[2*e*n+i] >= F(1.e-15):
+                c.preview += area[2*e*n+i]
+            if area[2*e*n+i+n] > F(1.e-15):
                 clear = False
         if c.preview < F(1.e-15):
             c = _reset(c)
@@ -131,24 +139,34 @@ def _decide(p: Process, active: wp.array(dtype=int), area: wp.array(dtype=F)):
             c.peak = wp.max(c.peak, c.brake)
             enough = c.preview >= p.incremental_area or (required <= c.energy and clear)
             if enough and required <= c.energy*F(1.00000001):
-                p.pending[0] = 1
-    p.state[0] = c
+                p.pending[e] = 1
+                wp.atomic_max(p.any_pending, 0, 1)
+    p.state[e] = c
 
 
 @wp.kernel(enable_backward=False)
-def _debit(p: Process, actual_area: F):
-    c = p.state[0]
-    spent = actual_area * p.energy_density
+def _debit(p: Process, actual_area: wp.array(dtype=F), warm: wp.array(dtype=int)):
+    e = wp.tid()
+    if not p.pending[e]:
+        return
+    c = p.state[e]
+    if actual_area[e] > F(0.):
+        warm[e] = 0
+    spent = actual_area[e] * p.energy_density
     c.energy = wp.max(F(0.), c.energy-spent)
     c.fracture += spent
     if c.fracture > c.work + F(1.e-10):
         c.invalid = 1
-    p.pending[0] = 0
-    p.state[0] = _reset(c)
+    p.pending[e] = 0
+    p.state[e] = _reset(c)
 
 
 class CuttingWork:
-    def __init__(self, card, device):
+    def __init__(self, card, device, data):
+        self.data = data
+        self.card = card
+        self.batch = card.batch
+        self.n = n = data.nworld
         cfg = card.cfg
         c = Closure()
         c.anchor = c.center = wp.vec3d(*card.data.xpos[card.top])
@@ -156,8 +174,11 @@ class CuttingWork:
         c.start = c.angle = float(card.data.qpos[card.hinge_q])
         self.device = device
         self.params = p = Process()
-        p.state = wp.array([c], dtype=Closure, device=device)
-        p.pending = wp.zeros(1, dtype=int, device=device)
+        self.initial = wp.array([c]*n, dtype=Closure, device=device)
+        p.state = wp.clone(self.initial)
+        p.pending = wp.zeros(n, dtype=int, device=device)
+        p.any_pending = wp.zeros(1, dtype=int, device=device)
+        self.area = wp.zeros(n, dtype=F, device=device)
         p.path = wp.array(card.edge_local, dtype=wp.vec3d, device=device)
         p.bearing = card.bearing_friction
         p.enabled = int(cfg.get("cutting_enabled", True))
@@ -166,34 +187,41 @@ class CuttingWork:
         p.incremental_area = cfg.get("cut_increment_m", .0002)*cfg["kerf_m"]
         p.energy_density = cfg["thickness_m"]*cfg["fracture_energy_J_m2"]/cfg["kerf_m"]
         p.strength = cfg["shear_strength_Pa"]*cfg["thickness_m"]**2
-        self.sweep = SweptArea(1, 2*(len(card.edge_local)-1), device=device)
-        self.sweep.topology(card.sheet.uv, card.sheet.faces)
-        self.events = 0
+        self.sections = len(card.edge_local)-1
+        self.sweep = SweptArea(n, 2*self.sections, device=device)
+        self.graph = None
 
-    def sample(self, card):
+    def reset(self):
+        wp.copy(self.params.state, self.initial)
+        self.params.pending.zero_()
+        self.params.any_pending.zero_()
+        self.sweep.hulls.invalid.zero_()
+        self.area.zero_()
+
+    def _commit(self):
+        p = self.params
+        wp.launch(sheet_topology.subtract, self.n, inputs=[
+            self.batch.mesh, self.sweep.hulls, p.pending, self.sections, self.area])
+        self.batch.rebuild(self.data.time)
+        wp.launch(_debit, self.n, inputs=[p, self.area, self.card.contact.params.prior_size])
+
+    def sample(self):
         p, sweep = self.params, self.sweep
         if not p.enabled:
             return
-        vertices = wp.from_torch(card.sheet.state.x[None], dtype=wp.vec3d)
-        corners = sweep.hulls.corners
-        wp.launch(_corners, corners.shape, device=self.device, inputs=[p, sweep.active, corners])
-        area = sweep.measure(vertices)
-        wp.launch(_decide, 1, device=self.device, inputs=[p, sweep.active, area])
-        # Only the topology owner needs the previous and current poses.
-        if p.pending.numpy()[0]:
-            sweep.validate()
-            actual = card.cut(p.state.numpy()[0])
-            if not np.isfinite(actual) or actual < 0.:
-                raise RuntimeError("invalid removed material area")
-            sweep.topology(card.sheet.uv, card.sheet.faces)
-            wp.launch(_debit, 1, device=self.device, inputs=[p, actual])
-            self.events += 1
+        if self.graph is None:
+            with wp.ScopedCapture(device=self.device) as capture:
+                p.any_pending.zero_()
+                corners = sweep.hulls.corners
+                wp.launch(_corners, corners.shape, inputs=[p, sweep.active, corners])
+                area = sheet_topology.measure(sweep, self.batch.mesh)
+                wp.launch(_decide, self.n, inputs=[p, sweep.active, area])
+                wp.capture_if(p.any_pending, self._commit)
+            self.graph = capture.graph
+        wp.capture_launch(self.graph)
 
     def observe(self, card):
-        self.sweep.validate()
-        state = self.params.state.numpy()[0]
-        if state["invalid"]:
-            raise RuntimeError("fracture exceeded measured closing work")
+        state = self.params.state[:1].numpy()[0]
         card.resistance = float(state["brake"])
         card.peak_resistance = float(state["peak"])
         card.closing_work = float(state["work"])

@@ -2,11 +2,11 @@
 import numpy as np
 
 from litchisim.engine.backend.custom.cuttable_sheet import (
-    ElasticSheet as CuttableSheet, triangle_areas,
+    ElasticSheet as CuttableSheet, SheetGeometry, triangle_areas,
 )
 
 
-class ElasticSheet(CuttableSheet):
+class Coupon:
     def __init__(self, cfg, center, rotation, timestep, *, device="cuda"):
         width, length, pitch = (float(cfg[k]) for k in ('width_m', 'length_m', 'mesh_pitch_m'))
         positive = ('width_m', 'length_m', 'mesh_pitch_m', 'fracture_energy_J_m2', 'shear_strength_Pa', 'kerf_m')
@@ -25,9 +25,9 @@ class ElasticSheet(CuttableSheet):
         a = (np.arange(ny)[:, None]*(nx+1)+np.arange(nx)).ravel()
         faces = np.vstack((np.column_stack((a, a+1, a+nx+2)),
                            np.column_stack((a, a+nx+2, a+nx+1)))).astype(np.int32)
-        clamp_y = length*(.5-cfg.get('clamp_fraction', .1))-1e-10
+        self.clamp_y = length*(.5-cfg.get('clamp_fraction', .1))-1e-10
         super().__init__(cfg, uv, faces, center, rotation, timestep,
-                         pinned=lambda rest_uv: rest_uv[:, 1] >= clamp_y, device=device)
+                         pinned=lambda rest_uv: rest_uv[:, 1] >= self.clamp_y, device=device)
 
     def metrics(self):
         rest = self.rest_world(self.uv)
@@ -51,3 +51,11 @@ class ElasticSheet(CuttableSheet):
                     detached_mass_kg=float(self.mass[self.detached].sum()),
                     offcut_drop_m=drop, severed=bool(self.mass[self.detached].sum() >=
                         self.initial_mass*self.cfg.get('minimum_detached_mass_fraction', .15)))
+
+
+class SheetView(Coupon, SheetGeometry):
+    """Rest template and observation mirror. SheetBatch owns the live mesh."""
+
+
+class ElasticSheet(Coupon, CuttableSheet):
+    """Reference coupon for the standalone sheet and sweep checks."""

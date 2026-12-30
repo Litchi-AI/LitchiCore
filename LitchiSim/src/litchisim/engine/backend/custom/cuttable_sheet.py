@@ -5,8 +5,8 @@ the *current* triangles, including their interiors. New material coordinates,
 positions and velocities are interpolated on the parent triangle. Constraints,
 lumped masses and connected components are rebuilt from the surviving mesh.
 The sheet uses projective edge elasticity and quadratic hinge bending, solved
-implicitly in double precision on CUDA. Mesh clipping and topology assembly
-use host geometry at discrete cut events.
+implicitly in double precision on CUDA. ElasticSheet retains host clipping
+for reference tests. SheetBatch uses independent CUDA geometry and dynamics.
 """
 
 from __future__ import annotations
@@ -45,7 +45,9 @@ def triangulate_boundary(indices, records):
     return result
 
 
-class ElasticSheet:
+class SheetGeometry:
+    """Static mesh setup and host geometry for rendering a selected world."""
+
     def __init__(self, material, uv, faces, center, rotation, timestep, *, pinned, device="cuda"):
         """Build a flat sheet from rest coordinates (m) and a pin predicate in rest space.
 
@@ -82,11 +84,42 @@ class ElasticSheet:
         self.removed_area = 0.
         self.surgeries = 0
         self.cleanup_area = 0.
-        self._rebuild()
-        self.initial_mass = float(self.mass.sum())
+        self.initial_mass = self.initial_area*material['density_kg_m3']*material['thickness_m']
+        self.resolved_mass = material['density_kg_m3']*material['thickness_m']**3
 
     def rest_world(self, uv):
         return np.column_stack((uv, np.zeros(len(uv)))) @ self.rotation.T+self.center
+
+    def vertex_normals(self):
+        tri = self.x[self.faces]
+        normal = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
+        vertex_normal = np.zeros_like(self.x)
+        for corner in range(3):
+            np.add.at(vertex_normal, self.faces[:, corner], normal)
+        vertex_normal /= np.maximum(np.linalg.norm(vertex_normal, axis=1, keepdims=True), 1e-30)
+        return vertex_normal
+
+    def surface_mesh(self):
+        """Render both physical shell faces and the newly exposed cut rims."""
+        vertex_normal = self.vertex_normals()
+        offset = vertex_normal*self.cfg['thickness_m']*.5
+        vertices = np.vstack((self.x+offset, self.x-offset))
+        n = len(self.x)
+        edges = np.vstack((self.faces[:, [0, 1]], self.faces[:, [1, 2]], self.faces[:, [2, 0]]))
+        _, first, count = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
+        a, b = edges[first[count == 1]].T
+        sides = np.vstack((np.column_stack((b, a, a+n)), np.column_stack((b, a+n, b+n))))
+        faces = np.vstack((self.faces, self.faces[:, ::-1]+n, sides)).astype(np.int32)
+        return vertices, faces
+
+
+class ElasticSheet(SheetGeometry):
+    """Single-mesh reference with Qhull surgery and CUDA elastic response."""
+
+    def __init__(self, material, uv, faces, center, rotation, timestep, *, pinned, device="cuda"):
+        super().__init__(material, uv, faces, center, rotation, timestep, pinned=pinned, device=device)
+        self._rebuild()
+        self.initial_mass = float(self.mass.sum())
 
     def _rebuild(self):
         n = len(self.x)
@@ -483,25 +516,3 @@ class ElasticSheet:
         used, inverse = np.unique(self.faces, return_inverse=True)
         self.uv, self.x, self.v = self.uv[used], self.x[used], self.v[used]
         self.faces = inverse.reshape(-1, 3).astype(np.int32)
-
-    def vertex_normals(self):
-        tri = self.x[self.faces]
-        normal = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
-        vertex_normal = np.zeros_like(self.x)
-        for corner in range(3):
-            np.add.at(vertex_normal, self.faces[:, corner], normal)
-        vertex_normal /= np.maximum(np.linalg.norm(vertex_normal, axis=1, keepdims=True), 1e-30)
-        return vertex_normal
-
-    def surface_mesh(self):
-        """Render both physical shell faces and the newly exposed cut rims."""
-        vertex_normal = self.vertex_normals()
-        offset = vertex_normal*self.cfg['thickness_m']*.5
-        vertices = np.vstack((self.x+offset, self.x-offset))
-        n = len(self.x)
-        edges = np.vstack((self.faces[:, [0, 1]], self.faces[:, [1, 2]], self.faces[:, [2, 0]]))
-        _, first, count = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
-        a, b = edges[first[count == 1]].T
-        sides = np.vstack((np.column_stack((b, a, a+n)), np.column_stack((b, a+n, b+n))))
-        faces = np.vstack((self.faces, self.faces[:, ::-1]+n, sides)).astype(np.int32)
-        return vertices, faces

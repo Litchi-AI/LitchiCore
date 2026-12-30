@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from numbers import Integral
 
 import mujoco
 import numpy as np
 import torch
 import warp as wp
 
+from litchisim.engine.backend.custom.sheet_batch import summary
 from litchisim.engine.backend.custom.device import cuda_device
 from .device_contact import BladeContact
 from .device_robot import Servo
@@ -33,8 +35,13 @@ class ScissorsCuttingWorld:
         self.substeps = int(cfg["sim"]["substeps"])
         if self.dt <= 0 or self.substeps < 1:
             raise ValueError("positive dt and substeps are required")
-        if int(cfg["sim"].get("num_envs", 1)) != 1:
-            raise ValueError("a changing scissors mesh requires a separate topology per scene")
+        self.num_envs = n = cfg["sim"].get("num_envs", 1)
+        if not isinstance(n, Integral) or isinstance(n, bool) or n < 1:
+            raise ValueError("sim.num_envs must be a positive integer")
+        self.actions = np.asarray(cfg["control"].get("actions", np.tile([1., 0., 0., 0.], (n, 1))), np.float32)
+        if (self.actions.shape != (n, 4) or not np.isfinite(self.actions).all()
+                or np.any((self.actions[:, 0] < 0.) | (self.actions[:, 0] > 1.))):
+            raise ValueError("control.actions requires closure in [0, 1] and three finite offsets per world")
         self.device = cuda_device(cfg["sim"].get("device", "cuda:0"))
         if float(cfg["control"]["close_duration_s"]) <= 0:
             raise ValueError("closing duration must be positive")
@@ -72,9 +79,9 @@ class ScissorsCuttingWorld:
         if np.any((self.seated_fingers < lower) | (self.seated_fingers > upper)):
             raise ValueError("seated finger angles must be within hand joint limits")
         self.robot.initialize(p, R, self.seated_fingers)
-        self.card = CuttableCard(self.model, self.data, cfg["material"], self.card_center, self.card_rotation, self.device)
-        if self.card.sheet.component_count != 1:
-            raise AssertionError('workpiece must start as one connected sheet')
+        with wp.ScopedDevice(self.device):
+            self.card = CuttableCard(self.model, self.data, cfg["material"], self.card_center,
+                                     self.card_rotation, self.device, self.num_envs)
         self.robot_bodies = {i for i in range(self.model.nbody)
                              if self.model.body(i).name.startswith(("left_", "right_"))}
         if not cfg["control"].get("hand_tool_contact", True):
@@ -88,11 +95,12 @@ class ScissorsCuttingWorld:
         self.peak_grip_force = 0.0
         self.palm_error = 0.0
         self.phase = "grasp"
-        self.servo = Servo(self, self.device)
-        self.card.contact = BladeContact(self.card, self.servo.cuda.data)
-        # Share the same CUDA stream for all state updates and contact wrenches.
-        self.stream = torch.cuda.ExternalStream(wp.get_stream(self.device).cuda_stream, device=str(self.device))
-        torch.cuda.synchronize(str(self.device))
+        with wp.ScopedDevice(self.device):
+            self.servo = Servo(self, self.device)
+            self.card.contact = BladeContact(self.card, self.servo.cuda.data)
+            self.reset()
+        if np.any(self.card.batch.mesh.info.numpy()["components"] != 1):
+            raise AssertionError('each workpiece must start as one connected sheet')
 
     def tool_goal(self, time_s):
         if not self.tool_path:
@@ -217,15 +225,63 @@ class ScissorsCuttingWorld:
         fingers = fingers + close*np.asarray(cfg.get("closing_preload_rad", [0]*22))
         return position, R.as_matrix(), fingers
 
-    def step(self):
-        with wp.ScopedDevice(self.device), torch.cuda.stream(self.stream):
+    def reset(self, mask=None):
+        """Reset all worlds or those selected by a device bool vector."""
+        if mask is not None and (not isinstance(mask, wp.array) or mask.device != self.device
+                                 or mask.dtype != wp.bool or mask.shape != (self.num_envs,)):
+            raise ValueError("reset mask must be a CUDA Warp bool vector with one entry per world")
+        with wp.ScopedDevice(self.device):
+            self.servo.reset(mask)
+            self.card.batch.reset(self.servo.cuda.data.time, mask)
+        if mask is None:
+            self.trace.clear()
+        self._observed = -1
+
+    def set_action(self, action):
+        """Latch CUDA float32 [closure fraction, dx, dy, dz] for each servo."""
+        params = self.servo.params
+        policy = None
+        if isinstance(action, torch.Tensor):
+            if not action.is_cuda or action.dtype != torch.float32 or not action.is_contiguous():
+                raise ValueError("scissors_action must be a contiguous CUDA float32 tensor")
+            policy = wp.stream_from_torch(torch.cuda.current_stream(action.device))
+            if policy.device != self.device:
+                raise ValueError("action tensor belongs to another CUDA device")
+            wp.get_stream(self.device).wait_stream(policy)
+            action = wp.from_torch(action)
+        if (not isinstance(action, wp.array) or action.device != self.device or action.dtype != wp.float32
+                or action.shape != (self.num_envs, 4) or not action.is_contiguous):
+            raise ValueError("expected a contiguous (num_envs, 4) float32 action on the simulation GPU")
+        wp.copy(params.action, action)
+        if policy is not None:
+            # Permit an immediate in-place policy update after the device copy.
+            policy.wait_stream(wp.get_stream(self.device))
+
+    def step(self, action=None):
+        with wp.ScopedDevice(self.device):
+            if action is not None:
+                self.set_action(action)
             for _ in range(self.substeps):
-                self.servo.step(self.card)
-            self.servo.observe(self)
-            self.card.peak_contact = float(self.card.contact.peak)
-            self.trace.append(self.metrics())
+                self.servo.step()
+            self.card.batch.score()
+
+    def observe(self):
+        steps = self.servo.cuda.steps
+        if self._observed == steps:
+            return
+        self.servo.observe(self)
+        self.card.observe()
+        self._observed = steps
+        if self.trace and self.data.time < self.trace[-1]["time_s"]:
+            self.trace.clear()
+        if self.data.time and (not self.trace or self.trace[-1]["time_s"] != self.data.time):
+            self.trace.append(self._metrics())
 
     def metrics(self):
+        self.observe()
+        return self._metrics()
+
+    def _metrics(self):
         return {"time_s": float(self.data.time), "phase": self.phase,
                 "opening_rad": float(self.data.qpos[self.hinge_q]),
                 "grip_force_N": self.grip_force, "top_grip_force_N": self.top_grip_force,
@@ -234,20 +290,46 @@ class ScissorsCuttingWorld:
                 "tool_position_error_m": float(np.linalg.norm(self.data.xpos[self.bottom]-self.tool_goal(float(self.data.time)))),
                 **self.card.metrics()}
 
-    def verify(self):
-        result = self.metrics()
+    def scores(self):
+        """Independent grading on every world, including the original peak tests."""
         if self.model.nu or self.model.neq:
             raise AssertionError("scissors may have no actuator or attachment equality")
-        if not result["severed"] or result["offcut_drop_m"] < .015:
-            raise AssertionError(f"card not severed and separated: {result}")
-        if result['detached_mass_kg'] < self.card.sheet.initial_mass*self.cfg['material'].get('minimum_detached_mass_fraction', .15):
-            raise AssertionError('only a small chip detached, not a completed transverse cut')
-        if self.card.peak_resistance <= 0 or self.peak_grip_force <= .02:
-            raise AssertionError("cut lacks shear resistance or physical grip")
-        if result['area_balance_error_m2'] > 1e-10 or result['fracture_work_J'] > result['cut_work_J']+1e-10:
-            raise AssertionError('material surgery lost area or exceeded physical cutting work')
-        if max(item['maximum_resolved_edge_strain'] for item in self.trace) > .05:
-            raise AssertionError('resolved card strain exceeded this thin-sheet material model')
-        if max(item["tool_position_error_m"] for item in self.trace) > .025:
-            raise AssertionError("scissors slipped out of the grasp")
-        return result
+        servo = self.servo
+        batch = self.card.batch
+        info = batch.mesh.info.numpy()
+        result = summary(batch)
+        trace = servo.trace.numpy()
+        work = servo.work.params.state.numpy()
+        rigid = servo.cuda
+        overflow = rigid.data.overflow.numpy()
+        sweep = servo.work.sweep.hulls.invalid.numpy().reshape(self.num_envs, -1).max(axis=1)
+        strain = batch.op.peak_strain.numpy()
+        errors = batch.op.failed.numpy()
+        drift = trace["tool_peak"]
+        grip = trace["peak"]
+        valid = ((info["invalid"] == 0) & (errors == 0) & (trace["invalid"] == 0)
+                 & (trace["step"]+trace["reset_step"] == rigid.steps) & (work["invalid"] == 0)
+                 & (sweep == 0) & (rigid.invalid.numpy() == 0)
+                 & ((overflow.astype(np.int64) & ~rigid.iteration_flags) == 0)
+                 & (result["area_error"] <= 1.e-10)
+                 & (work["fracture"] <= work["work"]+1.e-10)
+                 & (strain <= .05) & (drift <= .025))
+        severed = info["detached"] >= self.card.sheet.initial_mass*self.card.cfg.get(
+            "minimum_detached_mass_fraction", .15)
+        success = valid & severed & (result["drop"] >= .015) & (work["peak"] > 0.) & (grip > .02)
+        return dict(success=success, valid=valid, severed=severed, solver_error=errors, sweep_error=sweep,
+                    mesh_error=info["invalid"], rigid_overflow=overflow, vertices=info["vertices"],
+                    components=info["components"], changes=info["changes"], detached_mass_kg=info["detached"],
+                    removed_area_m2=info["removed"], area_error_m2=result["area_error"],
+                    mass_kg=result["mass"], drop_m=result["drop"], severed_time_s=info["severed"],
+                    peak_strain=strain, peak_drift_m=drift, peak_grip_N=grip, peak_brake_Nm=work["peak"],
+                    peak_contact_N=self.card.contact.params.peak.numpy(), cut_work_J=work["work"],
+                    fracture_work_J=work["fracture"], contact_count_peak=self.card.contact.params.size.numpy())
+
+    def verify(self):
+        scores = self.scores()
+        failed = np.flatnonzero(~scores["success"])
+        if len(failed):
+            first = {key: value[failed[0]].item() for key, value in scores.items()}
+            raise AssertionError(f"{len(failed)} failed scissors worlds {failed[:10].tolist()}, first {first}")
+        return self.metrics()

@@ -1,6 +1,6 @@
 # Scissors cutting
 
-The [cuttable sheet backend](../../../src/litchisim/engine/backend/custom/cuttable_sheet.py) advances a planar elastic triangle mesh and clips it against convex world-space cutting volumes. This demo supplies the rectangular card, clamp, blade contact and cutting-work budget.
+The [cuttable sheet backend](../../../src/litchisim/engine/backend/custom/sheet_batch.py) advances a planar elastic triangle mesh and clips it against convex world-space cutting volumes. This demo supplies the rectangular card, clamp, blade contact and cutting-work budget.
 
 A dynamic Franka FR3 with a Sharpa Wave right hand holds articulated scissors
 and cuts a clamped elastic sheet. Material starts as one connected triangular
@@ -81,41 +81,99 @@ has not been calibrated or validated.
 
 ## Solver scope
 
-[`ElasticSheet`](../../../src/litchisim/engine/backend/custom/cuttable_sheet.py)
-predicts deformation and topology changes from mesh, material and cutting geometry.
-Test a loaded sheet with and without a prescribed cut, checking area and deflection.
+The default [scene](scene.py) builds one [SheetBatch](../../../src/litchisim/engine/backend/custom/sheet_batch.py)
+and one Newton MuJoCo Warp batch. The cuttable sheet predicts deformation
+and topology changes from mesh, material and cutting geometry.
+The standalone [reference](../../../src/litchisim/engine/backend/custom/cuttable_sheet.py)
+retains sparse operators and Qhull geometry for comparison.
 The [blade contact](device_contact.py) and [work budget](device_cut.py) supply
 boundary forces and the admissible cut area within that solve.
 
 ## CUDA execution
 
-The free tool, hand, arm torques and hinge feedback use MuJoCo Warp in
-[device_robot.py](device_robot.py). The model retains its 0.05 mm margins.
-MuJoCo Warp requires single-point convex mesh contact for these margins.
-This changes the distribution of grip loads relative to native MuJoCo. [BladeContact](device_contact.py) shares the
-Warp stream and rigid-body buffers with the double-precision sheet response.
-The material inverse is scaled and cached per topology. Unilateral contacts
-use a double-precision Cholesky factorization of the active compliance
-matrix with positive diagonal penalty. Match warm-start contacts by
-vertex and face key on CUDA. Compact the next indices and the repeat
-flag together. An empty set after removing every tensile reaction must
-still clear the forces and check the remaining penetrations. After blade
-projection, a CUDA kernel checks the updated positions of free vertices
-against the desk and ground. It uses the original contact normals and
-double-precision support heights. Points exactly at the contact height
-receive no floor penalty. The floor solver reuses its factorization
-while the index set and stiffness remain unchanged.
+The same CUDA path serves one world and a batch. The free tool, robot
+torques and hinge feedback use MuJoCo Warp in [device_robot.py](device_robot.py)
+with separate friction-loss rows and a per-world contact-force reduction.
+The model retains its 0.05 mm margins and single-point convex contact.
+Grip loads can differ from native MuJoCo. The sheet uses double precision.
+Each independent mesh has its own connectivity, velocities, consistent mass,
+component labels, pin constraints and compliance matrix.
 
-Each scene has a private evolving mesh. [CuttingWork](device_cut.py)
-uses the solved friction torque and actual hinge motion on CUDA. Every
-four substeps, [SweptArea](../../../src/litchisim/engine/backend/custom/swept_area.py)
-clips triangles in barycentric coordinates against each moving and current
-edge section to preview the required material area. The remaining work,
-reversal, final short increment and passive torque are evaluated on CUDA.
-A pending flag synchronizes at that sampling boundary. An accepted cut
-still uses host-side Qhull clipping and topology reconstruction. The
-actual area removed is debited from the budget. Iterative contact tests
-also synchronize with the host. The native episode supports one world.
+Every four substeps [CuttingWork](device_cut.py) tests each measured blade
+section and its current endpoint using the [convex sweep](../../../src/litchisim/engine/backend/custom/swept_area.py).
+A CUDA graph branch commits paid changes. The [topology kernels](../../../src/litchisim/engine/backend/custom/sheet_topology.py)
+clip parent triangles in barycentric coordinates. For each positive
+intersection, the three parent edges connect to support vertices of the
+convex overlap. Fans from the parent corners triangulate the remaining
+material. This also works when the cutter lies entirely inside the parent.
+Matching uses original edge and face identities. The resulting triangulation
+can differ from the reference's Qhull partition, changing the number and
+shape of small fragments. Short interior edges collapse only after link
+and orientation tests. The debit uses the actual lost rest area.
+
+Only changed worlds rebuild their operators. A mass-scaled symmetric
+factorization and inverse sweep supply the implicit response for the
+elastic iterations and both contact projections. [BladeContact](device_contact.py)
+matches warm-start keys and solves the active contact compliance system
+by diagonally preconditioned conjugate gradients. Tensile contacts leave
+before new penetrations enter. A separate support solve uses the original
+normals and post-blade positions. Both elastic retries and contact solves
+terminate on the device. The 512-point capacity applies separately to
+blade contacts and support points. Successive blocks reuse scratch matrices
+across groups of 256 worlds. The default mesh arena allows 1024
+vertices and twice as many faces per world. Set `material.vertex_capacity`
+between the initial vertex count and 2048. Each compliance matrix uses
+`8 * vertex_capacity**2` bytes, plus contact, rigid and mesh storage.
+Overflow or failed factorization invalidates the affected world.
+
+### Batch control and observation
+
+Set `sim.num_envs` to a positive integer. Optional `material.offsets_m`
+has one pair of in-plane offsets per world. Keep the clamped band inside
+the fixture. Optional `control.actions` provides one initial row per world.
+The default row is `[1, 0, 0, 0]`. The first entry scales the prescribed
+grasp closure from zero to one. The other three entries shift the target
+in world XYZ metres. The robot still tracks the target through bounded
+torques. A CUDA action stays active until the next update or reset.
+
+```python
+import warp as wp
+
+# With the scene built for two environments
+world = setup.runtime_backend
+action = wp.array([[1., 0., 0., 0.], [0., 0., 0., 0.]], dtype=float, device=world.device)
+setup.step(0., {"scissors_action": action})
+world.reset(wp.array([False, True], dtype=wp.bool, device=world.device))
+```
+
+Actions can also be contiguous CUDA float32 Torch tensors of shape
+`(num_envs, 4)`. Use `world.reset()` for a whole batch. Rendering,
+`world.metrics()` and `world.observe()` mirror only world zero. Request
+`world.scores()` at a verification boundary for per-world measurements.
+`world.verify()` enforces the full completion criteria in every world.
+The dedicated USD capture requests a full-rate trace explicitly.
+
+### Regression checks
+
+Set `OUT` to a fresh absolute directory under Harness output. The geometry
+check compares free deformation against a sparse solve and checks repeated
+through cuts, interior holes, a miss, retained mass and reset. The control
+check deliberately holds every second hand open and checks device transfers,
+selective reset and replay. Run each timing size in a fresh process.
+
+```bash
+python -m benchmarks.scissors_batch --geometry --output "$OUT/geometry.json"
+python -m benchmarks.scissors_batch --controls --num-envs 2 --output "$OUT/controls.json"
+python -m benchmarks.scissors_batch --num-envs 1 --output "$OUT/one.json"
+python -m benchmarks.scissors_batch --num-envs 64 --output "$OUT/batch.json"
+```
+
+Timed batches vary target X by up to 80 micrometres. Use `--nominal`
+for identical inputs. Use `--probe-steps` for partial capacity and timing
+checks. A partial trajectory cannot establish final task success.
+For a memory-constrained probe, `--vertex-capacity` changes only the
+reserve for new vertices. Keep that setting with the result. Increasing
+batch size does not change the mesh pitch, contact model or pass criteria.
 
 Run `python -m benchmarks.check_sweep --output outputs/scissors_cutting/sweep.json`
 for the moving and instantaneous convex section benchmark. This check
