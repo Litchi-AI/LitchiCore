@@ -13,6 +13,10 @@ def signal(env: Any, name: str) -> torch.Tensor:
     return env.runtime.signal(name)
 
 
+def fruit_offset(env: Any) -> torch.Tensor:
+    return signal(env, "fruit_pos") - signal(env, "knife_pos")
+
+
 def set_knife_velocity(env: Any, action: torch.Tensor) -> None:
     """Map policy coordinates ``(X, down, Y)`` to world ``(X, Y, Z)``."""
 
@@ -47,13 +51,14 @@ def downward_velocity_reward(
     target_speed: float = 0.10,
 ) -> torch.Tensor:
     velocity_z = signal(env, "knife_velocity")[:, 2]
-    return torch.clamp(
+    grasp = signal(env, "support_loaded") * signal(env, "knife_loaded")
+    return grasp * torch.clamp(
         -velocity_z / max(float(target_speed), 1.0e-6), min=0.0, max=1.0
     )
 
 
 def separation_bonus(env: Any) -> torch.Tensor:
-    return separated(env).reshape(env.num_envs)
+    return signal(env, "success").reshape(env.num_envs)
 
 
 def hand_cut_penalty(
@@ -76,7 +81,15 @@ def hand_cut_penalty(
 
 
 def success(env: Any) -> torch.Tensor:
-    return separated(env).reshape(env.num_envs) >= 0.5
+    return separation_bonus(env) >= 0.5
+
+
+def unsafe_split(env: Any) -> torch.Tensor:
+    return (separated(env).reshape(env.num_envs) >= 0.5) & ~success(env)
+
+
+def invalid_physics(env: Any) -> torch.Tensor:
+    return signal(env, "invalid_physics").reshape(env.num_envs) >= 0.5
 
 
 def hand_cut(env: Any) -> torch.Tensor:

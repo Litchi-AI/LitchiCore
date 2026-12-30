@@ -39,6 +39,8 @@ class _ContactFilters:
         pass
 
     def add_to_builder(self, builder, newton, body_indices, bodies):
+        # Retain the complete pre-cut asset template for Newton world replication.
+        self.builder = builder
         # A finite elastomer patch resists twisting/rolling as well as slip.
         # The default three-dimensional point cone omits those moments.
         # Contacts combine both shapes' modes. Keep sliding-only surfaces
@@ -274,7 +276,9 @@ class FruitContactWorld:
 
     def step(self, controller, diagnostic):
         self.interval.advance(self, controller)
-        sample = diagnostic.measure(self)
+        return self.observe(diagnostic.measure(self))
+
+    def observe(self, sample):
         values = sample['loads']
         accumulated = {name: values[i, :3] for i, name in enumerate(self.interval.sensors)}
         self.right_fruit_force = float(values[self.interval.sensors.index("right_fruit"), 3])

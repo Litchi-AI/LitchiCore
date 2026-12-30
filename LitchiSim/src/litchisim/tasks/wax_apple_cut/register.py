@@ -19,7 +19,7 @@ TASK_ID = "LitchiSim-WaxAppleCut-v0"
 def register_wax_apple_cut_task(
     backend_factory: Callable[[], SignalBackend],
     *,
-    device: str = "cpu",
+    device: str = "cuda:0",
     task_id: str = TASK_ID,
     hand_collision_penalty_weight: float = 25.0,
     hand_penetration_scale: float = 0.005,

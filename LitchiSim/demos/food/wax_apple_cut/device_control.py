@@ -188,7 +188,7 @@ def _tool_pose(pose: wp.transform):
 @wp.kernel
 def _plan(p: Settings, g: Geometry, c: Action, states: wp.array(dtype=HandState),
           poses: wp.array(dtype=wp.transform), fruit: int, tool: int, stride: int,
-          minimum: wp.array(dtype=D)):
+          minimum: wp.array(dtype=D), centers: wp.array(dtype=wp.vec3d)):
     e, side = wp.tid()
     row = e*2+side
     a = states[row]
@@ -223,7 +223,10 @@ def _plan(p: Settings, g: Geometry, c: Action, states: wp.array(dtype=HandState)
             a.tracking += amount*(offset-a.tracking)
         if a.loaded != 0 and c.open_right == 0 and minimum[e] > p.board+D(.001):
             a.reference = _calibrate(a.frame, _tool_pose(poses[e*stride+tool]), a.reference, amount)
-        target = wp.transformd(c.center + a.tracking, p.yaw) * wp.transform_inverse(a.reference)
+        center = c.center
+        if centers:
+            center = centers[e]
+        target = wp.transformd(center + a.tracking, p.yaw) * wp.transform_inverse(a.reference)
 
     if use_ik:
         q, ok = solve(p.arms[side], _flange(target), a.seed, 900)
@@ -394,6 +397,7 @@ class Controller:
                                     wp.quatd(*kin._right_hand_root_rotation.as_quat()))
         self.states = wp.array([left, right]*count, dtype=HandState, device=d)
         self.loaded = False
+        self.latest_loads = getattr(world.interval, 'loads', None)
 
     def action(self, t, offset, inputs):
         from litchisim.engine.robot.workcell.motion import minimum_jerk
@@ -411,7 +415,7 @@ class Controller:
         a.left = Joints(*left)
         return a, phase
 
-    def boundaries(self, action, poses, fruit, tool, target):
+    def boundaries(self, action, poses, fruit, tool, target, *, centers=None):
         d, n = self.device, self.count
         stride = len(poses)//n
         if (stride*n != len(poses) or min(fruit, tool) < 0 or max(fruit, tool) >= stride
@@ -422,7 +426,7 @@ class Controller:
             wp.launch(_lowest, (n, 128), device=d,
                       inputs=[self.nodes, poses, tool, stride, self.minimum])
         wp.launch(_plan, (n, 2), device=d, inputs=[self.params, self.geometry, action, self.states,
-                  poses, fruit, tool, stride, self.minimum])
+                  poses, fruit, tool, stride, self.minimum, centers])
         wp.launch(_boundaries, (n, len(self.names)), device=d, inputs=[self.geometry, self.states, target])
 
     def prepare(self, world, t, offset, inputs):
@@ -438,6 +442,7 @@ class Controller:
         return phase
 
     def feedback(self, loads):
+        self.latest_loads = loads
         wp.launch(_feedback, (self.count, 2), device=self.device, inputs=[self.params, self.states, loads])
 
     def snapshot(self, kin):

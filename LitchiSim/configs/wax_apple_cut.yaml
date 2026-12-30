@@ -251,8 +251,9 @@ tactile_sensor:
     contact_level: 5
     smoothing_sigma_px: 1.0
 
-# The old voxel RL template does not include hand-fruit contact dynamics.
-# The coupled scene rejects rl.enabled until that backend is migrated.
+# The registered CUDA task runs physical pickup once, then starts each policy
+# at cut_start with independent Newton contacts and an intact material grid.
+# Workspace bounds constrain the wrist reference. The knife remains free.
 rl:
   enabled: false
   initial_knife_velocity: [0.0, 0.0, 0.0]

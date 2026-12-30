@@ -18,8 +18,10 @@ def _solid(field: wp.array2d(dtype=Any), e: int, i: int):
 
 
 @wp.kernel(enable_backward=False)
-def _runs(field: wp.array2d(dtype=Any), nz: int, tree: wp.array2d(dtype=int)):
+def _runs(field: wp.array2d(dtype=Any), nz: int, tree: wp.array2d(dtype=int), active: wp.array(dtype=int)):
     e, i = wp.tid()
+    if active and active[e] == 0:
+        return
     if not _solid(field, e, i):
         tree[e, i] = -1
         return
@@ -64,8 +66,10 @@ def union_edge(tree: wp.array2d(dtype=int), e: int, a: int, b: int):
 
 
 @wp.kernel(enable_backward=False)
-def _join(field: wp.array2d(dtype=Any), ny: int, nz: int, tree: wp.array2d(dtype=int)):
+def _join(field: wp.array2d(dtype=Any), ny: int, nz: int, tree: wp.array2d(dtype=int), active: wp.array(dtype=int)):
     e, i = wp.tid()
+    if active and active[e] == 0:
+        return
     if not _solid(field, e, i):
         return
     start = i % nz == 0 or not _solid(field, e, i - 1)
@@ -79,8 +83,10 @@ def _join(field: wp.array2d(dtype=Any), ny: int, nz: int, tree: wp.array2d(dtype
 
 
 @wp.kernel(enable_backward=False)
-def _sizes(field: wp.array2d(dtype=Any), nz: int, tree: wp.array2d(dtype=int)):
+def _sizes(field: wp.array2d(dtype=Any), nz: int, tree: wp.array2d(dtype=int), active: wp.array(dtype=int)):
     e, i = wp.tid()
+    if active and active[e] == 0:
+        return
     if not _solid(field, e, i):
         return
     z = i % nz
@@ -97,8 +103,10 @@ def _sizes(field: wp.array2d(dtype=Any), nz: int, tree: wp.array2d(dtype=int)):
 
 @wp.kernel(enable_backward=False)
 def _emit(tree: wp.array2d(dtype=int), minimum: int,
-          count: wp.array(dtype=int), pairs: wp.array2d(dtype=wp.vec2i)):
+          count: wp.array(dtype=int), pairs: wp.array2d(dtype=wp.vec2i), active: wp.array(dtype=int)):
     e, i = wp.tid()
+    if active and active[e] == 0:
+        return
     v = tree[e, i]
     if v <= -2 - minimum:
         slot = wp.atomic_add(count, e, 1)
@@ -145,7 +153,28 @@ class VoxelComponents:
         self.count = wp.empty(worlds, dtype=int, device=self.device)
         self.pairs = wp.empty((worlds, capacity), dtype=wp.vec2i, device=self.device)
 
-    def compute(self, field, *, min_voxels=1):
+    def view(self, worlds):
+        """Use a prefix of this workspace for a smaller, sequential batch.
+
+        All three scratch arrays alias the original. Only one view may be in
+        use at a time. Consume results before the next compute on either view.
+        """
+        from copy import copy
+
+        if not 0 < worlds <= self.shape[0]:
+            raise ValueError("invalid voxel workspace view size")
+        result = copy(self)
+        result.shape = (worlds, self.shape[1])
+        result.tree = self.tree[:worlds]
+        result.count = self.count[:worlds]
+        result.pairs = self.pairs[:worlds]
+        return result
+
+    def compute(self, field, *, min_voxels=1, active=None):
+        """An optional int32 mask leaves inactive trees untouched and reports zero pairs."""
+        if active is not None and (active.device != self.device or active.dtype != wp.int32
+                                   or active.shape != (self.shape[0],)):
+            raise ValueError("expected a CUDA int32 connectivity mask per world")
         if (field.shape != self.shape or field.device != self.device or not field.is_contiguous
                 or field.dtype not in (wp.float32, wp.uint8)):
             raise ValueError("expected a contiguous CUDA field matching the voxel workspace")
@@ -160,7 +189,7 @@ class VoxelComponents:
             (_sizes, [field, nz, self.tree]),
             (_emit, [self.tree, minimum, self.count, self.pairs]),
         ):
-            wp.launch(kernel, self.shape, inputs=args, device=self.device)
+            wp.launch(kernel, self.shape, inputs=[*args, active], device=self.device)
 
     def labels(self, out):
         """Resolve all material labels for mesh transfer, ignoring size filters."""

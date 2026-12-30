@@ -24,7 +24,7 @@ from . import mdp
 def make_wax_apple_cut_env_cfg(
     backend_factory: Callable[[], SignalBackend],
     *,
-    device: str = "cpu",
+    device: str = "cuda:0",
     training: bool = True,
     hand_collision_penalty_weight: float = 25.0,
     hand_penetration_scale: float = 0.005,
@@ -41,6 +41,14 @@ def make_wax_apple_cut_env_cfg(
             },
             "required_signals": (
                 "knife_pos",
+                "knife_velocity",
+                "fruit_pos",
+                "support_forces",
+                "knife_forces",
+                "support_loaded",
+                "knife_loaded",
+                "success",
+                "invalid_physics",
                 "damage_fraction",
                 "cut_coverage",
                 "cut_separation",
@@ -52,13 +60,18 @@ def make_wax_apple_cut_env_cfg(
                 "ik_failure",
             ),
             "deltas": {"damage_delta": "damage_fraction"},
-            "rebuild_on_reset": True,
+            "rebuild_on_reset": False,
             "reuse_initial_state_on_first_reset": True,
         },
     )
     actor_terms = {
         "knife_pos": ObservationTermCfg(func=mdp.knife_position, scale=5.0),
         "knife_vel": ObservationTermCfg(func=mdp.knife_velocity, scale=8.0),
+        "fruit_offset": ObservationTermCfg(func=mdp.fruit_offset, scale=10.0),
+        "support_forces": ObservationTermCfg(func=mdp.signal, params={"name": "support_forces"}),
+        "knife_forces": ObservationTermCfg(func=mdp.signal, params={"name": "knife_forces"}, scale=.1),
+        "support_loaded": ObservationTermCfg(func=mdp.signal, params={"name": "support_loaded"}),
+        "knife_loaded": ObservationTermCfg(func=mdp.signal, params={"name": "knife_loaded"}),
         "damage": ObservationTermCfg(func=mdp.damage_fraction),
         "coverage": ObservationTermCfg(func=mdp.cut_coverage),
         "separated": ObservationTermCfg(func=mdp.separated),
@@ -129,6 +142,8 @@ def make_wax_apple_cut_env_cfg(
         terminations={
             "time_out": TerminationTermCfg(func=mdp.time_out, time_out=True),
             "success": TerminationTermCfg(func=mdp.success),
+            "unsafe_split": TerminationTermCfg(func=mdp.unsafe_split),
+            "invalid_physics": TerminationTermCfg(func=mdp.invalid_physics),
             "hand_cut": TerminationTermCfg(func=mdp.hand_cut),
             "ik_failure": TerminationTermCfg(func=mdp.ik_failure),
             "knife_out_of_bounds": TerminationTermCfg(
@@ -140,6 +155,9 @@ def make_wax_apple_cut_env_cfg(
             ),
         },
         metrics={
+            "success": MetricsTermCfg(func=mdp.separation_bonus),
+            "support_loaded": MetricsTermCfg(func=mdp.signal, params={"name": "support_loaded"}),
+            "knife_loaded": MetricsTermCfg(func=mdp.signal, params={"name": "knife_loaded"}),
             "damage_fraction": MetricsTermCfg(func=mdp.damage_fraction),
             "cut_separation": MetricsTermCfg(func=mdp.cut_separation),
             "blade_hand_clearance": MetricsTermCfg(

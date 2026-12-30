@@ -10,7 +10,7 @@ import warp as wp
 import yaml
 
 from .batched_backend import BatchedWaxAppleCutBackend
-from .scene import WaxAppleCutSceneBackend, build
+from .scene import build
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_CONFIG = _REPOSITORY_ROOT / "configs" / "wax_apple_cut.yaml"
@@ -36,9 +36,8 @@ def load_wax_apple_cut_rl_config(
         cfg = yaml.safe_load(stream)
     if not isinstance(cfg, dict):
         raise ValueError(f"Wax-apple cut config must be a YAML mapping: {path}")
-    cfg.setdefault("sim", {})["device"] = os.environ.get(
-        "LITCHISIM_RL_DEVICE", "cpu"
-    )
+    device = os.environ.get("LITCHISIM_RL_DEVICE", "cuda:0")
+    cfg.setdefault("sim", {})["device"] = "cuda:0" if device == "cuda" else device
     cfg.setdefault("diagnostics", {})["every"] = 0
     cfg.setdefault("rl", {})["enabled"] = True
     return cfg
@@ -46,30 +45,28 @@ def load_wax_apple_cut_rl_config(
 
 def make_wax_apple_cut_backend(
     config_path: str | Path | None = None,
-) -> WaxAppleCutSceneBackend | BatchedWaxAppleCutBackend:
-    num_envs = int(
-        os.environ.get(
-            "LITCHISIM_NUM_ENVS",
-            os.environ.get("LITCHISIM_LEMON_CUT_NUM_ENVS", "1"),
-        )
-    )
-    visualize = os.environ.get(
-        "LITCHISIM_VISUALIZE",
-        os.environ.get("LITCHISIM_LEMON_CUT_VISUALIZE", "0"),
-    ) == "1"
+    *,
+    num_envs: int | None = None,
+    device: str | None = None,
+    visualize: bool | None = None,
+) -> BatchedWaxAppleCutBackend:
+    if num_envs is None:
+        num_envs = int(os.environ.get("LITCHISIM_NUM_ENVS", "1"))
+    if visualize is None:
+        visualize = os.environ.get("LITCHISIM_VISUALIZE", "0") == "1"
     if visualize and num_envs != 1:
         raise ValueError("wax-apple visualization supports exactly one environment")
     path = _resolve_config_path(config_path)
     cfg = load_wax_apple_cut_rl_config(path)
+    cfg["rl"]["num_envs"] = num_envs
+    if device is not None:
+        cfg["sim"]["device"] = "cuda:0" if device == "cuda" else device
+    device = cfg["sim"]["device"]
+    if not device.startswith("cuda") or num_envs < 1:
+        raise ValueError("wax-apple training needs CUDA and at least one world")
     wp.init()
-    setup = build(cfg, path)
-    backend = setup.runtime_backend
-    if not isinstance(backend, WaxAppleCutSceneBackend):
+    with wp.ScopedDevice(device):
+        backend = build(cfg, path).runtime_backend
+    if not isinstance(backend, BatchedWaxAppleCutBackend):
         raise TypeError("wax-apple cut scene did not expose its RL backend")
-    if visualize:
-        return backend
-    return BatchedWaxAppleCutBackend(
-        backend.training_template,
-        num_envs=num_envs,
-        device=os.environ.get("LITCHISIM_RL_DEVICE", "cpu"),
-    )
+    return backend

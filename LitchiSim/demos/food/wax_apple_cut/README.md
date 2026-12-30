@@ -115,8 +115,6 @@ continue in Newton with hand, board, mutual, and blade contacts. The unsevered
 cut remains geometric: bulk fruit reaction forces on the cutting blade and
 fruit deformation are not modeled. Tool grasp, gravity, board and hand
 contacts are dynamic throughout, with blade-fragment contacts after severing.
-The old batched voxel RL path has no hand-fruit contact solver; this scene
-currently rejects `rl.enabled` rather than reporting a physical grasp there.
 
 After the downward stroke, `task.times.clear_board` specifies when the
 knife target returns to its raised position. The right wrist keeps the
@@ -185,10 +183,82 @@ the native material occupancy. This evaluates through and partial cuts
 against an offline six-face reference for each world. Use the native
 OVRTX command above to verify a complete episode.
 
+### Policy-controlled cut
+
+The registration module `demos.food.wax_apple_cut.rl_task` exposes
+`LitchiSim-WaxAppleCut-v0` through the standard signal runtime. Select an
+indexed CUDA device such as `cuda:0`. The [factory](rl_backend.py) enables
+`rl.enabled` in memory. The checked-in demo still runs the entire scripted
+sequence, including post-cut fragment contacts and withdrawal.
+
+Each run first simulates the original approach and pickup on CUDA. At
+`task.times.cut_start`, [ContactBatch](batched_contact.py) replicates the
+Newton model and restores the solved joint and body states, controller
+memory, last boundary poses, forces and solver warm starts. The material
+is initially intact in every world. Selected resets restore the same
+pickup and clear only those worlds' fracture histories and clocks.
+
+A policy sends three normalized actions in X, vertical, Y order. The
+default vertical velocity is −0.035 m/s and more negative values lower
+the wrist. The bounded reference moves the right arm through the native
+FR3 controller. Both hands continue force regulation. The observed knife
+position and velocity come from the free rigid body. The actor also sees
+fruit offset, measured finger and palm loads, both grasp predicates,
+damage, projected cut coverage, blade clearance and its previous action.
+
+[Fracture](batched_fracture.py) uses successive solved knife and fruit
+transforms. Both loaded grasps are required, with sustained opposing
+support and a half-voxel visible triangle test at first damage. A CUDA
+mesh query finds candidate triangles among the nearest edge samples.
+Coverage is the fraction of occupied YZ columns with removed material.
+The separation distance is the distance between the two bulk voxel
+centroids at fracture. Reward uses new material removal, measured
+downward velocity under load, safe completion and action and hand-contact
+costs. An unsafe split ends the episode without the success bonus.
+
+The policy episode ends at disconnection. A completed world holds its
+measured body state, forces, controller and material history through the
+rest of the policy interval. A valid cut requires exactly two bulk
+six-face components at the configured size threshold. The padded field
+must also keep at least one of these components free of even diagonal
+contact with any other material island. This conservative test rejects
+ambiguous Marching Cubes bridges and can delay termination. The RL path
+does not construct post-cut rigid fragments. Use the scripted run for
+fragment motion and the closed-mesh collider transfer. As in the script,
+the intact blade sweep erodes material geometrically and does not apply
+a bulk cutting reaction to the tool.
+
+Use an empty output directory, hydrated assets and the CUDA environment
+of the scripted demo. The mixed control compares descent with a miss and
+checks the registered observations, rewards, isolation and selected reset.
+
+```bash
+python -m benchmarks.check_wax_rl --controls --num-envs 2 --output "$OUT/controls.json"
+python -m benchmarks.check_wax_rl --num-envs 1 --output "$OUT/native-1.json"
+```
+
+The cut control applies a slight inward wrist velocity while descending,
+so both pieces can exceed the bulk threshold. The miss raises the tool.
+A repeated pickup may settle differently, so compare load histories and
+per-world outcomes along with speed.
+
+The second command measures complete native physics ticks and validates
+the cut separately. Repeat with larger batches as memory allows. The
+default grid keeps two float32 distance arrays per world. The original
+body field and blade geometry are immutable. Visibility and connectivity
+reuse scratch for up to 256 worlds per CUDA batch, including partial
+batches. All material distances and contact histories remain independent.
+The memory check covers voxel and visibility buffers only. Newton needs
+additional space. The contact graph needs an even number of substeps.
+Any detected solver overflow invalidates the episode.
+
 ## Solver scope
 
 The [scene](scene.py) uses
 [`WarpRigidCut`](../../../src/litchisim/engine/backend/custom/voxel_cut.py) to
 update the voxel field as the blade sweeps through the fruit. Count the sweep and
 resulting cut as one prediction. Arm motion and remeshing for display stay outside
-this count.
+this count. The [policy backend](batched_backend.py) uses the same
+`VoxelSweeps.advance` and `VoxelComponents.compute` kernels, with per-world
+activation masks. Native Newton contact, hand control and the terminal
+bridge check are coupled stages of the same task.

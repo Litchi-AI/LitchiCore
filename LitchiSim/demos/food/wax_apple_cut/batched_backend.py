@@ -1,13 +1,4 @@
-"""Device-batched topology backend for wax-apple RL training.
-
-The visual demo keeps one changing Marching-Cubes mesh and one articulated
-robot.  Training does not need to rebuild that surface after every action.  It
-shares the immutable signed fruit field across environments, gives every world
-an independent cut mask, and updates all masks and connectivity labels in
-batched Warp launches.  Cartesian knife actions remain fully interactive.
-"""
-
-from __future__ import annotations
+"""CUDA training from physical pickup to the first certified disconnection."""
 
 from collections.abc import Mapping
 
@@ -15,600 +6,283 @@ import numpy as np
 import torch
 import warp as wp
 
-from .scene import WaxAppleTrainingTemplate
+from litchisim.engine.backend.custom.voxel_components import VoxelComponents
+from litchisim.engine.backend.custom.voxel_cut import VoxelSweeps
+
+from . import batched_fracture as cut
+from .batched_contact import ContactBatch
+from .device import _record_pose
+from .device_control import D
 
 
-@wp.func
-def _point_segment_distance_sq(point: wp.vec3, a: wp.vec3, b: wp.vec3):
-    edge = b - a
-    denominator = wp.dot(edge, edge)
-    alpha = float(0.0)
-    if denominator > 1.0e-16:
-        alpha = wp.clamp(wp.dot(point - a, edge) / denominator, 0.0, 1.0)
-    delta = point - (a + alpha * edge)
-    return wp.dot(delta, delta)
-
-
-@wp.kernel
-def _accumulate_batched_blade_sweep(
-    body_field: wp.array(dtype=float),
-    cut_field: wp.array(dtype=float),
-    previous_edges: wp.array(dtype=wp.vec3),
-    current_edges: wp.array(dtype=wp.vec3),
-    separated: wp.array(dtype=wp.int32),
-    cell_count: int,
-    origin: wp.vec3,
-    spacing: float,
-    ny: int,
-    nz: int,
-    radius: float,
-    sweep_samples: int,
-    changed: wp.array(dtype=wp.int32),
-    removed_count: wp.array(dtype=wp.int32),
-):
-    tid = wp.tid()
-    env_id = tid // cell_count
-    cell_id = tid - env_id * cell_count
-    if (
-        separated[env_id] != 0
-        or body_field[cell_id] <= 0.0
-        or cut_field[tid] >= 1.0
-    ):
-        return
-    plane = ny * nz
-    i = cell_id // plane
-    remainder = cell_id - i * plane
-    j = remainder // nz
-    k = remainder - j * nz
-    point = origin + spacing * wp.vec3(float(i), float(j), float(k))
-    previous_a = previous_edges[2 * env_id]
-    previous_b = previous_edges[2 * env_id + 1]
-    current_a = current_edges[2 * env_id]
-    current_b = current_edges[2 * env_id + 1]
-    minimum_distance_sq = float(1.0e20)
-    denominator = float(wp.max(sweep_samples - 1, 1))
-    for sample in range(sweep_samples):
-        alpha = float(sample) / denominator
-        a = previous_a + alpha * (current_a - previous_a)
-        b = previous_b + alpha * (current_b - previous_b)
-        minimum_distance_sq = wp.min(
-            minimum_distance_sq,
-            _point_segment_distance_sq(point, a, b),
-        )
-    if minimum_distance_sq <= radius * radius:
-        cut_field[tid] = 1.0
-        wp.atomic_add(changed, env_id, 1)
-        wp.atomic_add(removed_count, env_id, 1)
-
-
-@wp.kernel
-def _init_batched_component_labels(
-    body_field: wp.array(dtype=float),
-    cut_field: wp.array(dtype=float),
-    active: wp.array(dtype=wp.int32),
-    cell_count: int,
-    labels: wp.array(dtype=wp.int32),
-):
-    tid = wp.tid()
-    env_id = tid // cell_count
-    cell_id = tid - env_id * cell_count
-    if (
-        active[env_id] != 0
-        and body_field[cell_id] > 0.0
-        and cut_field[tid] < 0.5
-    ):
-        labels[tid] = tid
-    else:
-        labels[tid] = -1
-
-
-@wp.kernel
-def _propagate_batched_component_labels(
-    labels: wp.array(dtype=wp.int32),
-    next_labels: wp.array(dtype=wp.int32),
-    cell_count: int,
-    nx: int,
-    ny: int,
-    nz: int,
-    changed: wp.array(dtype=wp.int32),
-):
-    tid = wp.tid()
-    current = labels[tid]
-    if current < 0:
-        next_labels[tid] = -1
-        return
-    env_id = tid // cell_count
-    cell_id = tid - env_id * cell_count
-    plane = ny * nz
-    i = cell_id // plane
-    remainder = cell_id - i * plane
-    j = remainder // nz
-    k = remainder - j * nz
-    smallest = current
-    if i > 0:
-        neighbor = labels[tid - plane]
-        if neighbor >= 0:
-            smallest = wp.min(smallest, neighbor)
-    if i + 1 < nx:
-        neighbor = labels[tid + plane]
-        if neighbor >= 0:
-            smallest = wp.min(smallest, neighbor)
-    if j > 0:
-        neighbor = labels[tid - nz]
-        if neighbor >= 0:
-            smallest = wp.min(smallest, neighbor)
-    if j + 1 < ny:
-        neighbor = labels[tid + nz]
-        if neighbor >= 0:
-            smallest = wp.min(smallest, neighbor)
-    if k > 0:
-        neighbor = labels[tid - 1]
-        if neighbor >= 0:
-            smallest = wp.min(smallest, neighbor)
-    if k + 1 < nz:
-        neighbor = labels[tid + 1]
-        if neighbor >= 0:
-            smallest = wp.min(smallest, neighbor)
-
-    # Pointer jumping makes label propagation logarithmic on the long, thin
-    # paths left by a nearly complete cut instead of advancing one voxel per
-    # launch as the visualization-oriented implementation does.
-    ancestor = labels[smallest]
-    if ancestor >= 0:
-        smallest = wp.min(smallest, ancestor)
-        grandparent = labels[ancestor]
-        if grandparent >= 0:
-            smallest = wp.min(smallest, grandparent)
-    next_labels[tid] = smallest
-    if smallest != current:
-        wp.atomic_add(changed, env_id, 1)
-
-
-@wp.kernel
-def _count_batched_component_voxels(
-    labels: wp.array(dtype=wp.int32),
-    component_counts: wp.array(dtype=wp.int32),
-):
-    tid = wp.tid()
-    label = labels[tid]
-    if label >= 0:
-        wp.atomic_add(component_counts, label, 1)
-
-
-@wp.kernel
-def _count_batched_large_components(
-    labels: wp.array(dtype=wp.int32),
-    component_counts: wp.array(dtype=wp.int32),
-    cell_count: int,
-    min_voxels: int,
-    large_component_count: wp.array(dtype=wp.int32),
-):
-    tid = wp.tid()
-    label = labels[tid]
-    if label == tid and component_counts[tid] >= min_voxels:
-        wp.atomic_add(large_component_count, tid // cell_count, 1)
+@wp.kernel(enable_backward=False)
+def _reset_grid(ids: wp.array(dtype=wp.int64), body: wp.array(dtype=float),
+                distance: wp.array2d(dtype=float), field: wp.array2d(dtype=float),
+                columns: wp.array2d(dtype=int),
+                removed: wp.array(dtype=int), status: wp.array2d(dtype=int),
+                normal: wp.array(dtype=wp.vec3),
+                velocity: wp.array(dtype=wp.vec3)):
+    row, i = wp.tid()
+    e = int(ids[row])
+    distance[e, i] = 1.e6
+    field[e, i] = body[i]
+    if i == 0:
+        removed[e] = 0
+        for j in range(3):
+            status[e, j] = 0
+        normal[e] = wp.vec3(1., 0., 0.)
+        velocity[e] = wp.vec3()
+    if i < columns.shape[1]:
+        columns[e, i] = 0
 
 
 class BatchedWaxAppleCutBackend:
-    """One shared voxel topology template with independent device worlds."""
+    """One Newton world per policy. Only immutable geometry and pickup are shared."""
 
     accepts_torch = True
     supports_snapshot_reset = True
+    view_up = "z"
 
-    def __init__(
-        self,
-        template: WaxAppleTrainingTemplate,
-        *,
-        num_envs: int,
-        device: str,
-    ) -> None:
-        if num_envs <= 0:
-            raise ValueError("wax-apple num_envs must be positive")
-        self.template = template
-        self.num_envs = int(num_envs)
-        self.device = wp.get_device(device)
-        self.torch_device = torch.device(str(self.device))
-        self.physics_dt = float(template.physics_dt)
-        self.dimensions = tuple(int(value) for value in template.dimensions)
-        self.cell_count = int(np.prod(self.dimensions, dtype=np.int64))
-        self.total_cell_count = self.num_envs * self.cell_count
-        if template.body_field.shape != (self.cell_count,):
-            raise ValueError("wax-apple template body field shape is inconsistent")
+    def __init__(self, world, controller, diagnostic, direction, minimum, *, num_envs):
+        n = self.num_envs = int(num_envs)
+        self.device = d = world.interval.device
+        self.torch_device = torch.device(str(d))
+        if n < 1 or not d.is_cuda:
+            raise ValueError("wax-apple training requires a positive batch size and CUDA")
+        self.physics_dt = world.dt
+        cfg, fruit = world.cfg["rl"], world.cfg["fruit"]
+        self.minimum = minimum
+        self.threshold = float(controller.params.threshold)
+        self.min_clearance = float(world.cfg["task"]["minimum_blade_hand_clearance"])
+        self.radius = float(fruit["kerf_radius"])
+        self.samples = int(fruit["sweep_samples"])
+        self.every = int(fruit["connectivity_every"])
+        self.lower = wp.vec3d(*cfg["knife_workspace_lower"])
+        self.upper = wp.vec3d(*cfg["knife_workspace_upper"])
+        self.direction = wp.vec3d(*direction)
+        self.origin = wp.vec3d(*world.initial_center)
+        self.profile = world.interval.profile
+        self.s = diagnostic.params
+        volume = world.volume
+        self.spacing = volume.voxel_size
+        self.initial_count = volume.initial_inside_voxel_count
+        self.dimensions = volume.dimensions
+        nx, ny, nz = self.dimensions
+        self.cells = nx*ny*nz
+        # Current distances and the last committed field must stay distinct.
+        # First-contact and union-find storage is scratch, needed only during a
+        # check. Reuse it across fixed-size batches in the same CUDA graph.
+        tile = min(256, n)
+        required = (n * (self.cells * 8 + ny * nz * 4)
+                    + tile * (self.cells * 4 + len(volume.device_vertices) * 32))
+        if required > d.total_memory:
+            raise MemoryError(f"{n} wax-apple worlds require at least {required} bytes for "
+                              f"voxel and visibility buffers alone, device capacity is {d.total_memory}")
+        if self.cells * max(self.dimensions) >= 2**31 or self.every < 1:
+            raise ValueError("unsupported voxel moment range or connectivity interval")
+        mask = volume.initial_body_field.reshape(self.dimensions) > 0
+        if mask[1:-1, 1:-1, 1:-1].sum() != mask.sum():
+            raise ValueError("wax-apple connectivity needs one empty voxel of exterior padding")
+        self.projected = int(mask.any(axis=0).sum())
+        self.sweeps = VoxelSweeps(volume._body_field, self.dimensions, volume.bounds_lower,
+                                  self.spacing, worlds=n)
+        self.columns = wp.empty((n, ny*nz), dtype=int, device=d)
+        # Rendering can remesh its own volume without moving these initial vertices.
+        self.vertices = wp.clone(volume.device_vertices)
+        self.keys = wp.empty((tile, len(self.vertices)), dtype=D, device=d)
+        self.points = wp.empty(self.keys.shape, dtype=wp.vec3d, device=d)
+        self.moments = wp.empty((tile, 2, 3), dtype=int, device=d)
+        self.bridge = wp.empty(tile, dtype=int, device=d)
+        topology = VoxelComponents(self.dimensions, worlds=tile,
+                                   capacity=self.initial_count//minimum+1, device=d)
+        self.tiles = []
+        for first in range(0, n, tile):
+            last = min(first + tile, n)
+            rows = last - first
+            t = topology
+            if rows != tile:
+                # The last partial batch can use the initial rows of scratch.
+                t = topology.view(rows)
+            self.tiles.append((first, last, t))
+        self.nodes = controller.nodes
+        self.faces = wp.array(world.knife_mesh.faces, dtype=wp.vec3i, device=d)
+        self.mesh = wp.Mesh(points=wp.array(world.knife_mesh.vertices, dtype=wp.vec3, device=d),
+                            indices=wp.array(world.knife_mesh.faces.ravel(), dtype=int, device=d))
+        self.m = m = cut.Measurements()
+        for name in ("frame", "damage_frames", "active", "check", "separated", "coverage",
+                     "held", "loaded", "support_lost", "seen", "failure"):
+            setattr(m, name, wp.empty(n, dtype=int, device=d))
+        for name in ("clearance", "closest", "support", "min_support", "grip_error", "aligned", "visible2",
+                     "first_gap", "peak_push"):
+            setattr(m, name, wp.empty(n, dtype=D, device=d))
+        m.center = wp.empty(n, dtype=wp.vec3d, device=d)
+        m.path = wp.empty((n, 4), dtype=wp.vec3d, device=d)
+        m.edges = wp.empty((n, 2, len(self.profile)), dtype=wp.vec3, device=d)
+        m.boxes = wp.empty((n, len(self.s.parts)), dtype=wp.transformd, device=d)
+        m.separation = wp.empty(n, dtype=float, device=d)
+        self.previous = wp.empty((n*2, 4), dtype=D, device=d)
+        self.command = wp.empty(n, dtype=wp.vec3, device=d)
+        self.worlds = wp.array(np.arange(n, dtype=np.int64), device=d)
+        self.rigid = ContactBatch(world, controller, n)
+        self._stream = wp.Stream(d)
+        self.reset()
+        # The uncaptured MuJoCo Warp solver reads its convergence flag on the
+        # host. Compile against a disposable pickup copy, restore all worlds and
+        # use a conditional CUDA graph even for the first policy tick.
+        caller = wp.stream_from_torch(torch.cuda.current_stream(self.torch_device))
+        self._stream.wait_stream(caller)
+        with wp.ScopedStream(self._stream):
+            self._advance()
+            with wp.ScopedCapture(device=d) as capture:
+                self._advance()
+            self.graph = capture.graph
+        caller.wait_stream(self._stream)
+        self.reset()
+        self.set_knife_velocity(torch.as_tensor(cfg.get("initial_knife_velocity", [0.]*3),
+                                                 device=self.torch_device).expand(n, 3))
 
-        self._body_field = wp.array(
-            template.body_field, dtype=float, device=self.device
-        )
-        self._cut_field = wp.zeros(
-            self.total_cell_count, dtype=float, device=self.device
-        )
-        self.cut_field_torch = wp.to_torch(self._cut_field).reshape(
-            self.num_envs, self.cell_count
-        )
-        self._labels = wp.empty(
-            self.total_cell_count, dtype=wp.int32, device=self.device
-        )
-        self._next_labels = wp.empty(
-            self.total_cell_count, dtype=wp.int32, device=self.device
-        )
-        self._component_counts = wp.zeros(
-            self.total_cell_count, dtype=wp.int32, device=self.device
-        )
+    def set_knife_velocity(self, velocity):
+        value = torch.as_tensor(velocity, dtype=torch.float32, device=self.torch_device)
+        if self.num_envs == 1 and value.shape == (3,):
+            value = value[None]
+        if value.shape != (self.num_envs, 3):
+            raise ValueError("expected one world XYZ wrist velocity per environment")
+        wp.to_torch(self.command).copy_(value.detach())
 
-        self.knife_velocity_torch = torch.zeros(
-            (self.num_envs, 3), dtype=torch.float32, device=self.torch_device
-        )
-        initial_position = torch.as_tensor(
-            template.initial_knife_position,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._initial_knife_position = initial_position
-        self.knife_position_torch = initial_position.repeat(self.num_envs, 1)
-        edge_offsets = torch.as_tensor(
-            template.cutting_edge_offsets,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._edge_offsets = edge_offsets
-        self.previous_edges_torch = (
-            self.knife_position_torch[:, None, :] + edge_offsets[None, :, :]
-        ).contiguous()
-        self.current_edges_torch = self.previous_edges_torch.clone()
-        self._previous_edges = wp.from_torch(
-            self.previous_edges_torch.reshape(-1, 3), dtype=wp.vec3
-        )
-        self._current_edges = wp.from_torch(
-            self.current_edges_torch.reshape(-1, 3), dtype=wp.vec3
-        )
+    def _measure(self, ids, previous):
+        r = self.rigid
+        wp.launch(cut.geometry, (len(ids), len(self.s.parts)), device=self.device, inputs=[
+            ids, r.controller.geometry, self.s, self.m, r.controller.states, r.loads,
+            r.a.body_q, previous, r.tool, r.stride, self.direction])
+        wp.launch(cut.clearance, (len(ids), len(self.s.parts), 128), device=self.device,
+                  inputs=[ids, self.s, self.m])
 
-        def _int_buffer() -> tuple[wp.array, torch.Tensor]:
-            value = wp.zeros(self.num_envs, dtype=wp.int32, device=self.device)
-            return value, wp.to_torch(value)
+    def reset(self, env_ids=None):
+        d, w = self.device, self.sweeps
+        ids = wp.to_torch(self.worlds) if env_ids is None else torch.as_tensor(
+            env_ids, dtype=torch.long, device=self.torch_device).flatten().contiguous()
+        if ids.numel() == 0:
+            return
+        torch._assert_async(((ids >= 0) & (ids < self.num_envs)).all(), "invalid wax-apple reset index")
+        # Make all Torch command writes and subsequent observations ordered with Warp.
+        with wp.ScopedStream(wp.stream_from_torch(torch.cuda.current_stream(self.torch_device)), sync_exit=True):
+            indices = wp.from_torch(ids)
+            self.rigid.reset(indices)
+            wp.launch(cut.reset, len(ids), device=d, inputs=[indices, self.rigid.action.center, self.m])
+            wp.launch(_reset_grid, (len(ids), self.cells), device=d, inputs=[
+                indices, w.body, w.distance, w.combined, self.columns,
+                w.removed, w.status, w.normal, self.command])
+            self._measure(indices, None)
 
-        self._changed, self.changed_torch = _int_buffer()
-        self._removed_count, self.removed_count_torch = _int_buffer()
-        self._separated, self.separated_torch = _int_buffer()
-        self._active, self.active_torch = _int_buffer()
-        self._connectivity_changed, self.connectivity_changed_torch = _int_buffer()
-        self._large_component_count, self.large_component_count_torch = _int_buffer()
-        self.frame_torch = torch.zeros(
-            self.num_envs, dtype=torch.int32, device=self.torch_device
-        )
-        self.damage_frames_torch = torch.zeros_like(self.frame_torch)
-        self.blade_hand_collision_count_torch = torch.zeros_like(self.frame_torch)
+    def _advance(self):
+        r, n, d = self.rigid, self.num_envs, self.device
+        m, w = self.m, self.sweeps
+        wp.launch(cut.command, n, device=d, inputs=[
+            m, self.command, self.physics_dt, self.lower, self.upper])
+        wp.launch(_record_pose, n, device=d, inputs=[r.a.body_q, r.tool, r.stride, self.previous])
+        for row in range(2):
+            if row == 1:
+                r.advance(m.center, m.separated)
+            wp.launch(cut.material_edge, (n, len(self.profile)), device=d, inputs=[
+                m, r.a.body_q, r.fruit, r.tool, r.stride, self.profile, self.origin, row])
+        self._measure(self.worlds, self.previous)
+        for first, last, _ in self.tiles:
+            dim = (last-first, len(self.vertices))
+            wp.launch(cut.surface_distances, dim, device=d, inputs=[
+                m, first, self.s, self.vertices, r.a.body_q, r.fruit, r.tool, r.stride,
+                self.origin, self.points, self.keys])
+            wp.launch(cut.visible, dim, device=d, inputs=[
+                m, first, self.points, self.keys, self.mesh.id, self.nodes, self.faces,
+                self.radius+self.spacing, self.spacing*.5])
+        wp.launch(cut.gate, n, device=d, inputs=[m, r.overflow, self.spacing*.5])
+        w.advance(m.edges, radius=self.radius, sweep_samples=self.samples, active=m.active)
+        wp.launch(cut.schedule, n, device=d, inputs=[m, w.status, w.removed, r.start, self.every])
+        wp.launch(cut.projection, w.shape, device=d, inputs=[
+            m, w.status, w.body, w.combined, self.columns])
+        for first, last, t in self.tiles:
+            t.compute(w.combined[first:last], min_voxels=self.minimum, active=m.check[first:last])
+            self.moments.zero_()
+            self.bridge.zero_()
+            wp.launch(cut.components, t.shape, device=d, inputs=[
+                t.count, t.pairs, t.tree, *self.dimensions[1:], self.moments, self.bridge])
+            wp.launch(cut.split, last-first, device=d, inputs=[
+                m, first, t.count, t.pairs, self.moments, self.bridge, self.spacing])
 
-        self._workspace_lower = torch.as_tensor(
-            template.workspace_lower,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._workspace_upper = torch.as_tensor(
-            template.workspace_upper,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._hand_box_positions = torch.as_tensor(
-            template.hand_box_positions,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._hand_box_rotations = torch.as_tensor(
-            template.hand_box_rotations,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._hand_box_lower = torch.as_tensor(
-            template.hand_box_lower,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._hand_box_upper = torch.as_tensor(
-            template.hand_box_upper,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        edge_length = float(
-            np.linalg.norm(
-                template.cutting_edge_offsets[1]
-                - template.cutting_edge_offsets[0]
-            )
-        )
-        sample_count = max(
-            2,
-            int(np.ceil(edge_length / template.hand_collision_spacing)) + 1,
-        )
-        self._edge_alphas = torch.linspace(
-            0.0,
-            1.0,
-            sample_count,
-            dtype=torch.float32,
-            device=self.torch_device,
-        )
-        self._blade_hand_clearance = torch.full(
-            (self.num_envs,),
-            float(template.initial_hand_clearance),
-            device=self.torch_device,
-        )
-        self._minimum_blade_hand_clearance = self._blade_hand_clearance.clone()
-        self._blade_hand_collision_window = torch.zeros_like(
-            self._blade_hand_clearance
-        )
-        self._blade_hand_penetration_window = torch.zeros_like(
-            self._blade_hand_clearance
-        )
-        self._global_frame = 0
-
-    def set_knife_velocity(self, velocity: torch.Tensor | np.ndarray) -> None:
-        value = torch.as_tensor(
-            velocity, dtype=torch.float32, device=self.torch_device
-        ).reshape(self.num_envs, 3)
-        if not bool(torch.isfinite(value).all().item()):
-            raise ValueError("knife velocity must be finite")
-        self.knife_velocity_torch.copy_(value)
-
-    def _support_blade_metrics(self) -> tuple[torch.Tensor, torch.Tensor]:
-        def _sample(edges: torch.Tensor) -> torch.Tensor:
-            return edges[:, :1, :] + self._edge_alphas[None, :, None] * (
-                edges[:, 1:2, :] - edges[:, :1, :]
-            )
-
-        points = torch.cat(
-            (_sample(self.previous_edges_torch), _sample(self.current_edges_torch)),
-            dim=1,
-        )
-        delta = points[:, None, :, :] - self._hand_box_positions[None, :, None, :]
-        local = torch.einsum("ebni,bij->ebnj", delta, self._hand_box_rotations)
-        lower_gap = local - self._hand_box_lower[None, :, None, :]
-        upper_gap = self._hand_box_upper[None, :, None, :] - local
-        outside = torch.maximum(
-            torch.maximum(-lower_gap, -upper_gap), torch.zeros_like(local)
-        )
-        outside_distance = torch.linalg.vector_norm(outside, dim=-1)
-        inside = ((lower_gap >= 0.0) & (upper_gap >= 0.0)).all(dim=-1)
-        inside_depth = torch.minimum(lower_gap, upper_gap).amin(dim=-1)
-        signed_distance = torch.where(inside, -inside_depth, outside_distance)
-        clearance = signed_distance.amin(dim=(1, 2)) - float(
-            self.template.kerf_radius
-        )
-        penetration = torch.clamp(-clearance, min=0.0)
-        return clearance, penetration
-
-    def _run_connectivity(self, active: torch.Tensor) -> None:
-        self.active_torch.copy_(active.to(torch.int32))
-        wp.launch(
-            _init_batched_component_labels,
-            dim=self.total_cell_count,
-            inputs=[
-                self._body_field,
-                self._cut_field,
-                self._active,
-                self.cell_count,
-                self._labels,
-            ],
-            device=self.device,
-        )
-        for _ in range(sum(self.dimensions)):
-            self._connectivity_changed.zero_()
-            wp.launch(
-                _propagate_batched_component_labels,
-                dim=self.total_cell_count,
-                inputs=[
-                    self._labels,
-                    self._next_labels,
-                    self.cell_count,
-                    self.dimensions[0],
-                    self.dimensions[1],
-                    self.dimensions[2],
-                    self._connectivity_changed,
-                ],
-                device=self.device,
-            )
-            self._labels, self._next_labels = self._next_labels, self._labels
-            if not bool(torch.any(self.connectivity_changed_torch).item()):
-                break
-        self._component_counts.zero_()
-        self._large_component_count.zero_()
-        wp.launch(
-            _count_batched_component_voxels,
-            dim=self.total_cell_count,
-            inputs=[self._labels, self._component_counts],
-            device=self.device,
-        )
-        wp.launch(
-            _count_batched_large_components,
-            dim=self.total_cell_count,
-            inputs=[
-                self._labels,
-                self._component_counts,
-                self.cell_count,
-                int(self.template.min_component_voxels),
-                self._large_component_count,
-            ],
-            device=self.device,
-        )
-        newly_separated = active & (self.large_component_count_torch >= 2)
-        self.separated_torch.copy_(
-            torch.maximum(self.separated_torch, newly_separated.to(torch.int32))
-        )
-
-    def step(self) -> None:
-        self.previous_edges_torch.copy_(self.current_edges_torch)
-        self.knife_position_torch.add_(self.knife_velocity_torch * self.physics_dt)
-        self.knife_position_torch.copy_(
-            torch.maximum(
-                torch.minimum(self.knife_position_torch, self._workspace_upper),
-                self._workspace_lower,
-            )
-        )
-        self.current_edges_torch.copy_(
-            self.knife_position_torch[:, None, :] + self._edge_offsets[None, :, :]
-        )
-        self._changed.zero_()
-        wp.launch(
-            _accumulate_batched_blade_sweep,
-            dim=self.total_cell_count,
-            inputs=[
-                self._body_field,
-                self._cut_field,
-                self._previous_edges,
-                self._current_edges,
-                self._separated,
-                self.cell_count,
-                wp.vec3(*[float(value) for value in self.template.bounds_lower]),
-                float(self.template.voxel_size),
-                self.dimensions[1],
-                self.dimensions[2],
-                float(self.template.kerf_radius),
-                int(self.template.sweep_samples),
-                self._changed,
-                self._removed_count,
-            ],
-            device=self.device,
-        )
-        clearance, penetration = self._support_blade_metrics()
-        collision = penetration > 0.0
-        self._blade_hand_clearance.copy_(clearance)
-        self._minimum_blade_hand_clearance.copy_(
-            torch.minimum(self._minimum_blade_hand_clearance, clearance)
-        )
-        self._blade_hand_collision_window.copy_(
-            torch.maximum(
-                self._blade_hand_collision_window, collision.to(torch.float32)
-            )
-        )
-        self._blade_hand_penetration_window.copy_(
-            torch.maximum(self._blade_hand_penetration_window, penetration)
-        )
-        self.blade_hand_collision_count_torch.add_(collision.to(torch.int32))
-        self.damage_frames_torch.add_((self.changed_torch > 0).to(torch.int32))
-        self.frame_torch.add_(1)
-        self._global_frame += 1
-
-        if self._global_frame % int(self.template.connectivity_every) == 0:
-            candidates = (
-                (self.damage_frames_torch > 0) & (self.separated_torch == 0)
-            )
-            if bool(torch.any(candidates).item()):
-                self._run_connectivity(candidates)
+    def step(self):
+        caller = wp.stream_from_torch(torch.cuda.current_stream(self.torch_device))
+        self._stream.wait_stream(caller)
+        wp.capture_launch(self.graph, stream=self._stream)
+        caller.wait_stream(self._stream)
 
     def read_signals(self) -> Mapping[str, torch.Tensor]:
-        damage = self.removed_count_torch.to(torch.float32) / float(
-            self.template.initial_inside_voxel_count
-        )
-        travel = max(
-            float(self.template.initial_knife_position[2])
-            - float(self.template.finish_knife_z),
-            1.0e-6,
-        )
-        depth = torch.clamp(
-            (
-                float(self.template.initial_knife_position[2])
-                - self.knife_position_torch[:, 2]
-            )
-            / travel,
-            min=0.0,
-            max=1.0,
-        )
-        separated = self.separated_torch.to(torch.float32)
-        separation = separated * max(
-            2.0 * float(self.template.split_speed) * self.physics_dt,
-            1.0e-6,
-        )
-        zeros = torch.zeros(self.num_envs, device=self.torch_device)
-        ones = torch.ones(self.num_envs, device=self.torch_device)
-        collision = self._blade_hand_collision_window.clone()
-        penetration = self._blade_hand_penetration_window.clone()
-        signals = {
-            "knife_pos": self.knife_position_torch,
-            "knife_velocity": self.knife_velocity_torch,
-            "tactile_force": torch.zeros(
-                (self.num_envs, 3), device=self.torch_device
-            ),
-            "contact_count": torch.full(
-                (self.num_envs,),
-                float(self.template.contact_count),
-                device=self.torch_device,
-            ),
+        r, m, n = self.rigid, self.m, self.num_envs
+        def values(data):
+            return wp.to_torch(data).to(torch.float32)
+
+        poses = values(r.a.body_q).view(n, r.stride, 7)
+        velocities = values(r.a.body_qd).view(n, r.stride, 6)
+        forces = values(r.loads).view(n, 12, 4)[:, :, :3]
+        magnitude = torch.linalg.vector_norm(forces, dim=-1)
+        clearance = values(m.clearance)
+        minimum = values(m.closest)
+        separated = values(m.separated)
+        held, loaded = values(m.held), values(m.loaded)
+        damage = values(self.sweeps.removed) / self.initial_count
+        invalid = ((values(r.overflow) != 0) | (values(self.sweeps.status)[:, 2] != 0)
+                   | ~torch.isfinite(poses).all(dim=(1, 2)) | ~torch.isfinite(forces).all(dim=(1, 2)))
+        # Keep the scripted task's grip, load, alignment and safety checks.
+        success = ((separated == 1) & (held == 1) & (loaded == 1)
+                   & (values(m.damage_frames) >= 2) & (values(m.support_lost) == 0)
+                   & (values(m.first_gap) >= 0) & (values(m.first_gap) <= .5*self.spacing)
+                   & (values(m.peak_push) <= .05) & (values(m.seen) == 30)
+                   & (values(m.grip_error) <= .012) & (values(m.aligned) >= .995)
+                   & (minimum >= self.min_clearance) & (values(m.min_support) >= self.min_clearance)
+                   & (values(m.failure) == 0) & ~invalid)
+        return {
+            "knife_pos": poses[:, r.tool, :3].clone(),
+            "knife_velocity": velocities[:, r.tool, :3].clone(),
+            "fruit_pos": poses[:, r.fruit, :3].clone(),
+            "tactile_force": forces[:, :5].sum(1),
+            "contact_count": (magnitude[:, :5] >= self.threshold).sum(1).float(),
+            "support_forces": magnitude[:, :5],
+            "knife_forces": magnitude[:, 5:11],
+            "support_loaded": held,
+            "knife_loaded": loaded,
             "damage_fraction": damage,
-            "severed_fraction": separated,
-            "cut_depth_fraction": depth,
-            "cut_span_fraction": (depth > 0.0).to(torch.float32),
-            "cut_coverage": depth,
-            "cut_plane_rmse": zeros,
-            "cut_plane_alignment": torch.full(
-                (self.num_envs,),
-                float(self.template.knife_front_parallel),
-                device=self.torch_device,
-            ),
-            "cut_planarity": torch.full(
-                (self.num_envs,),
-                float(self.template.knife_front_parallel),
-                device=self.torch_device,
-            ),
-            "cut_separation": separation,
-            "separation_x": separation,
-            "tilt_outward": zeros,
+            "cut_coverage": values(m.coverage) / self.projected,
+            "cut_separation": values(m.separation).clone(),
             "separated": separated,
-            "blade_hand_clearance": self._blade_hand_clearance,
-            "blade_hand_penetration": penetration,
-            "blade_hand_collision": collision,
-            "blade_support_hand_collision": collision,
-            "blade_support_hand_penetration": penetration,
-            "blade_hand_collision_count": self.blade_hand_collision_count_torch.to(
-                torch.float32
-            ),
-            "minimum_blade_hand_clearance": self._minimum_blade_hand_clearance,
-            # Headless training executes the fixed-orientation Cartesian TCP
-            # target directly.  The original visual backend retains true IK
-            # and is used for checkpoint cross-validation.
-            "ik_failure": zeros,
-            "volume_aabb": zeros,
-            "kinetic_energy": zeros,
-            "potential_energy": zeros,
-            "Jp_mean": ones,
-            "Jp_std": zeros,
+            "success": success.float(),
+            "blade_hand_clearance": clearance,
+            "blade_hand_penetration": (-minimum).clamp_min(0.),
+            "blade_hand_collision": (minimum <= 0.).float(),
+            "minimum_blade_hand_clearance": minimum,
+            "minimum_support_clearance": values(m.min_support),
+            "cut_plane_alignment": values(m.aligned),
+            "ik_failure": values(m.failure),
+            "invalid_physics": invalid.float(),
         }
-        self._blade_hand_collision_window.zero_()
-        self._blade_hand_penetration_window.zero_()
-        return signals
 
-    def reset(self, env_ids: torch.Tensor | None = None) -> None:
-        if env_ids is None:
-            env_ids = torch.arange(self.num_envs, device=self.torch_device)
-        ids = torch.as_tensor(
-            env_ids, dtype=torch.long, device=self.torch_device
-        ).reshape(-1)
-        self.cut_field_torch[ids] = 0.0
-        self.knife_velocity_torch[ids] = 0.0
-        self.knife_position_torch[ids] = self._initial_knife_position
-        initial_edges = (
-            self._initial_knife_position[None, :] + self._edge_offsets
-        )
-        self.previous_edges_torch[ids] = initial_edges
-        self.current_edges_torch[ids] = initial_edges
-        for value in (
-            self.changed_torch,
-            self.removed_count_torch,
-            self.separated_torch,
-            self.active_torch,
-            self.connectivity_changed_torch,
-            self.large_component_count_torch,
-            self.frame_torch,
-            self.damage_frames_torch,
-            self.blade_hand_collision_count_torch,
-        ):
-            value[ids] = 0
-        self._blade_hand_clearance[ids] = float(
-            self.template.initial_hand_clearance
-        )
-        self._minimum_blade_hand_clearance[ids] = float(
-            self.template.initial_hand_clearance
-        )
-        self._blade_hand_collision_window[ids] = 0.0
-        self._blade_hand_penetration_window[ids] = 0.0
+    def scene_step(self, _time, inputs):
+        if "knife_v" in inputs:
+            self.set_knife_velocity(inputs["knife_v"])
+        self.step()
 
-    def close(self) -> None:
-        return None
+    def verify(self):
+        success = self.read_signals()["success"]
+        if not bool(success.all()):
+            raise AssertionError(f"wax-apple task failed in worlds {(success == 0).nonzero().flatten().tolist()}")
 
+    def display(self, world, controller):
+        """Mirror the current first world for an explicitly requested visual frame."""
+        wp.synchronize_stream(self._stream)
+        wp.copy(world.solver.state_0.body_q, self.rigid.a.body_q, count=self.rigid.stride)
+        controller.states = self.rigid.controller.states[:2]
+        controller.latest_loads = self.rigid.loads[:12]
+        volume = world.volume
+        wp.copy(volume._combined_field, self.sweeps.combined[0])
+        wp.copy(volume._removed, self.sweeps.removed, count=1)
+        volume._rebuild_surface()
 
-__all__ = ["BatchedWaxAppleCutBackend"]
+    def close(self):
+        self.graph = None

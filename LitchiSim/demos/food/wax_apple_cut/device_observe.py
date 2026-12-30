@@ -92,17 +92,14 @@ def _distances(s: Samples, volume: wp.array(dtype=wp.vec3), offsets: wp.array(dt
         wp.atomic_min(s.closest, j, wp.length(local-nodes[i]))
 
 
-@wp.kernel
-def _separation(s: Samples):
-    i, j = wp.tid()
-    a, b = s.path[0], s.path[1]
-    c, d = s.path[2], s.path[3]
+@wp.func
+def _box_clearance(s: Samples, i: int, j: int, box: wp.transformd,
+                   a: wp.vec3d, b: wp.vec3d, c: wp.vec3d, d: wp.vec3d):
     length = wp.max(wp.length(b-a), wp.length(d-c))
     travel = wp.max(wp.length(c-a), wp.length(d-b))
     along = wp.max(1, int(wp.ceil(length/s.spacing)))
     steps = wp.max(1, int(wp.ceil(travel/s.spacing)))
     closest = D(1.e30)
-    box = s.boxes[i]
     for k in range(j, along+1, 128):
         u = D(k)/D(along)
         for w in range(steps+1):
@@ -114,7 +111,14 @@ def _separation(s: Samples):
             signed = wp.length(wp.max(outside, wp.vec3d()))
             signed += wp.min(D(0.), wp.max(outside[0], wp.max(outside[1], outside[2])))
             closest = wp.min(closest, signed)
-    wp.atomic_min(s.distance, i, closest-s.radius)
+    return closest-s.radius
+
+
+@wp.kernel
+def _separation(s: Samples):
+    i, j = wp.tid()
+    gap = _box_clearance(s, i, j, s.boxes[i], s.path[0], s.path[1], s.path[2], s.path[3])
+    wp.atomic_min(s.distance, i, gap)
 
 
 @wp.kernel
@@ -195,7 +199,7 @@ class HandGeometry:
         wp.launch(_distances, (10, max(len(vertices), len(c.nodes))), device=d,
                   inputs=[s, vertices, self.offsets, self.labels, self.bodies, poses, c.nodes, tool])
         wp.launch(_separation, (len(self.names), 128), device=d, inputs=[s])
-        wp.launch(_summary, 1, device=d, inputs=[s, poses, tool, c.states, world.interval.loads, self.result])
+        wp.launch(_summary, 1, device=d, inputs=[s, poses, tool, c.states, c.latest_loads, self.result])
         out = self.result.numpy()[0]
         if out["failed"]:
             raise RuntimeError(f'FR3 IK outside the calibrated tolerance, arm mask {out["failed"]}')

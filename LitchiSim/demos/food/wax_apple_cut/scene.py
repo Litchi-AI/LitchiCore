@@ -6,7 +6,6 @@ from dataclasses import dataclass
 import math
 import mujoco
 from pathlib import Path
-from typing import Any, Callable, Mapping
 
 from loguru import logger
 import numpy as np
@@ -218,36 +217,6 @@ class _BladeHandProximity:
     part_name: str | None
 
 
-@dataclass(frozen=True)
-class WaxAppleTrainingTemplate:
-    """Immutable geometry shared by every headless wax-apple RL world."""
-
-    physics_dt: float
-    body_field: np.ndarray
-    dimensions: tuple[int, int, int]
-    bounds_lower: np.ndarray
-    voxel_size: float
-    initial_inside_voxel_count: int
-    initial_knife_position: np.ndarray
-    finish_knife_z: float
-    cutting_edge_offsets: np.ndarray
-    workspace_lower: np.ndarray
-    workspace_upper: np.ndarray
-    kerf_radius: float
-    sweep_samples: int
-    connectivity_every: int
-    min_component_voxels: int
-    split_speed: float
-    knife_front_parallel: float
-    contact_count: float
-    hand_box_positions: np.ndarray
-    hand_box_rotations: np.ndarray
-    hand_box_lower: np.ndarray
-    hand_box_upper: np.ndarray
-    hand_collision_spacing: float
-    initial_hand_clearance: float
-
-
 def _points_aabb_signed_distance(
     points: np.ndarray,
     lower: np.ndarray,
@@ -336,66 +305,6 @@ def _blade_left_hand_proximity(
         collision=minimum <= 0.0,
         part_name=nearest_name,
     )
-
-
-class WaxAppleCutSceneBackend:
-    """Expose this exact Warp rigid-cut scene through the unified RL API."""
-
-    num_envs = 1
-    view_up = "z"
-
-    def __init__(
-        self,
-        setup: DemoSetup,
-        read_signals: Callable[[], Mapping[str, Any]],
-        *,
-        initial_velocity: np.ndarray,
-        training_template: WaxAppleTrainingTemplate,
-        device: str = "cpu",
-    ) -> None:
-        self.physics_dt = float(setup.dt)
-        self.device = str(device)
-        self._setup = setup
-        self._read_signals = read_signals
-        self._knife_velocity = np.asarray(
-            initial_velocity, dtype=np.float32
-        ).reshape(3).copy()
-        self.training_template = training_template
-        self._time = 0.0
-
-    def set_knife_velocity(self, velocity: np.ndarray) -> None:
-        value = np.asarray(velocity, dtype=np.float32)
-        if value.shape != (3,) or not np.isfinite(value).all():
-            raise ValueError("knife velocity must be a finite XYZ vector")
-        self._knife_velocity[:] = value
-
-    def step(self) -> None:
-        self._setup.step(self._time, {"knife_v": self._knife_velocity.copy()})
-        self._time += self.physics_dt
-
-    def read_signals(self) -> Mapping[str, Any]:
-        signals = {
-            name: np.asarray(value).copy()
-            for name, value in self._read_signals().items()
-        }
-        signals["knife_velocity"] = self._knife_velocity.copy()
-        return signals
-
-    def render(self, mode: str | None = None) -> None:
-        del mode
-        return None
-
-    def register_frontend(self, frontend: Any) -> None:
-        self._setup.register(frontend)
-
-    def snapshot_frontend(self, frontend: Any, time_s: float) -> None:
-        self._setup.snapshot(frontend, time_s)
-
-    def verify(self) -> None:
-        self._setup.verify()
-
-    def close(self) -> None:
-        return None
 
 
 def _resolve(raw: str | Path, config_path: Path | None = None) -> Path:
@@ -823,10 +732,9 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
     rl_cfg = cfg.get("rl", {}) or {}
     rl_enabled = bool(rl_cfg.get("enabled", False))
     if rl_enabled:
-        raise NotImplementedError(
-            "The contact-coupled wax-apple task currently supports scripted execution; "
-            "the batched voxel RL backend does not solve hand-fruit contact."
-        )
+        import warp as wp
+        if not wp.get_device(sim_cfg.get("device")).is_cuda:
+            raise ValueError("wax-apple contact training requires CUDA")
     scene_cfg = cfg.get("scene", {}) or {}
     fruit_cfg = cfg.get("fruit", {}) or {}
     asset_cfg = cfg.get("assets", {}) or {}
@@ -878,12 +786,8 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
         robot_cfg[key] = str(_resolve(robot_cfg[key], config_path))
     kin = DualFr3SharpaKinematics(robot_cfg)
     motion = _build_motion(cfg, kin, fruit_position)
-    initial_motion_time = motion.cut_start if rl_enabled else 0.0
-    left_q, right_q, left_hand_q, right_hand_q, phase = motion.sample(
-        initial_motion_time
-    )
-    if rl_enabled:
-        phase = "rl_cut"
+    initial_motion_time = 0.0
+    left_q, right_q, left_hand_q, right_hand_q, phase = motion.sample(initial_motion_time)
     right_q = motion.knife_approach_q.copy()
     right_hand_q = motion.knife_open_hand_q.copy()
     kin.set_dual_arm_q(left_q, right_q)
@@ -1003,10 +907,8 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
         "blade_hand_max_penetration_latched": 0.0,
         "blade_hand_collision_count": 0,
         "blade_hand_nearest_part": None,
-        "rl_ik_failure": False,
         "tactile_proximity": None,
     }
-    split_speed = float(fruit_cfg.get("split_speed", 0.025))
     kerf_radius = float(fruit_cfg.get("kerf_radius", 0.0018))
     connectivity_every = max(1, int(fruit_cfg.get("connectivity_every", 6)))
     min_component_voxels = max(1, int(fruit_cfg.get("min_component_voxels", 64)))
@@ -1014,14 +916,6 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
         cuttable.initial_inside_voxel_count * float(fruit_cfg.get("minimum_fragment_fraction", 0.1))
     ))
     sweep_samples = max(2, int(fruit_cfg.get("sweep_samples", 8)))
-    workspace_lower = np.asarray(
-        rl_cfg.get("knife_workspace_lower", (0.30, -0.05, 0.055)),
-        dtype=np.float32,
-    )
-    workspace_upper = np.asarray(
-        rl_cfg.get("knife_workspace_upper", (0.50, 0.02, 0.18)),
-        dtype=np.float32,
-    )
     hand_collision_spacing = float(
         rl_cfg.get("hand_collision_spacing", 0.001)
     )
@@ -1079,65 +973,13 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
     state["blade_hand_collision"] = initial_proximity.collision
     state["blade_hand_nearest_part"] = initial_proximity.part_name
 
-    hand_box_positions: list[np.ndarray] = []
-    hand_box_rotations: list[np.ndarray] = []
-    hand_box_lower: list[np.ndarray] = []
-    hand_box_upper: list[np.ndarray] = []
-    for part in kin.all_visual_parts:
-        if "robot/left_sharpa/" not in part.name:
-            continue
-        position, quaternion = kin.visual_pose(part)
-        rotation = Rotation.from_quat(
-            np.asarray(quaternion, dtype=np.float64)
-        ).as_matrix()
-        vertices = np.asarray(part.vertices, dtype=np.float32)
-        hand_box_positions.append(np.asarray(position, dtype=np.float32))
-        hand_box_rotations.append(rotation.astype(np.float32))
-        hand_box_lower.append(vertices.min(axis=0))
-        hand_box_upper.append(vertices.max(axis=0))
-    if not hand_box_positions:
-        raise RuntimeError("left Sharpa visual collision geometry is missing")
+    if rl_enabled:
+        from .batched_backend import BatchedWaxAppleCutBackend
 
-    contact_threshold = float(
-        (cfg.get("tactile_sensor", {}) or {}).get("contact_threshold_m", 0.006)
-    )
-    training_template = WaxAppleTrainingTemplate(
-        physics_dt=dt,
-        body_field=cuttable.initial_body_field,
-        dimensions=cuttable.dimensions,
-        bounds_lower=cuttable.bounds_lower.copy(),
-        voxel_size=cuttable.voxel_size,
-        initial_inside_voxel_count=cuttable.initial_inside_voxel_count,
-        initial_knife_position=current_knife[:3, 3].astype(np.float32, copy=True),
-        finish_knife_z=float(
-            (cfg.get("task", {}) or {}).get(
-                "knife_center_heights", (0.20, 0.16, 0.075)
-            )[2]
-        ),
-        cutting_edge_offsets=(
-            world_edge(current_knife) - current_knife[:3, 3][None, :]
-        ).astype(np.float32),
-        workspace_lower=workspace_lower,
-        workspace_upper=workspace_upper,
-        kerf_radius=kerf_radius,
-        sweep_samples=sweep_samples,
-        connectivity_every=connectivity_every,
-        min_component_voxels=min_component_voxels,
-        split_speed=split_speed,
-        knife_front_parallel=float(state["knife_front_parallel"]),
-        contact_count=float(
-            sum(
-                distance <= contact_threshold
-                for distance in state["support_distances"].values()
-            )
-        ),
-        hand_box_positions=np.stack(hand_box_positions),
-        hand_box_rotations=np.stack(hand_box_rotations),
-        hand_box_lower=np.stack(hand_box_lower),
-        hand_box_upper=np.stack(hand_box_upper),
-        hand_collision_spacing=hand_collision_spacing,
-        initial_hand_clearance=initial_proximity.clearance,
-    )
+        backend = BatchedWaxAppleCutBackend(
+            contact_world, controller, diagnostic, expected_axis, min_component_voxels,
+            num_envs=rl_cfg.get("num_envs", 1),
+        )
 
     def register(frontend) -> None:
         for i,(size,center) in enumerate(contact_world.rack_parts):
@@ -1332,6 +1174,20 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
         state["frame"] += 1
 
     def snapshot(frontend, _time_s: float) -> None:
+        separated, distance = contact_world.separated, contact_world.piece_separation
+        if rl_enabled:
+            # Explicit display boundary. The pickup used for reset is immutable.
+            backend.display(contact_world, controller)
+            sample = contact_world.observe(diagnostic.measure(contact_world))
+            current = contact_world.knife_pose
+            observe(_time_s, current, sample)
+            separated = bool(backend.m.separated.numpy()[0])
+            distance = float(backend.m.separation.numpy()[0])
+            gap = float(backend.m.clearance.numpy()[0])
+            state.update(phase="rl_cut", previous_knife=current, blade_hand_clearance=gap,
+                         blade_hand_collision=gap <= 0., blade_hand_penetration=max(0., -gap),
+                         component_count=1+int(separated),
+                         first_damage_visible_gap=max(0., float(backend.m.first_gap.numpy()[0])))
         controller.snapshot(kin)
         if proximity_sensor is not None:
             state["tactile_proximity"] = proximity_sensor.sample(
@@ -1412,9 +1268,9 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
             "cut/progress", float(removed) / max(cuttable.initial_inside_voxel_count, 1)
         )
         frontend.update_scalar("cut/component_count", float(state["component_count"]))
-        frontend.update_scalar("cut/separated", float(contact_world.separated))
+        frontend.update_scalar("cut/separated", float(separated))
         frontend.update_scalar("cut/surface_faces", float(len(cuttable.faces)))
-        frontend.update_scalar("cut/piece_separation_m", contact_world.piece_separation)
+        frontend.update_scalar("cut/piece_separation_m", distance)
         frontend.update_scalar("sensors/right_sharpa/fruit_contact_force_N",contact_world.right_fruit_force)
         for finger, distance in state["support_distances"].items():
             frontend.update_scalar(f"sensors/left_sharpa/{finger}_contact_force_N", contact_world.hand_forces[finger])
@@ -1495,81 +1351,6 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
             state["minimum_blade_hand_clearance"],
         )
 
-    rl_start_z = float(current_knife[2, 3])
-    rl_finish_z = float(
-        (cfg.get("task", {}) or {}).get("knife_center_heights", (0.20, 0.16, 0.075))[2]
-    )
-
-    def read_rl_signals() -> Mapping[str, Any]:
-        removed = cuttable.removed_voxel_count
-        damage_fraction = float(
-            removed / max(cuttable.initial_inside_voxel_count, 1)
-        )
-        knife_center = np.asarray(state["previous_knife"][:3, 3], dtype=np.float32)
-        travel = max(rl_start_z - rl_finish_z, 1.0e-6)
-        depth_fraction = float(
-            np.clip((rl_start_z - float(knife_center[2])) / travel, 0.0, 1.0)
-        )
-        contact_threshold = float(
-            (cfg.get("tactile_sensor", {}) or {}).get("contact_threshold_m", 0.006)
-        )
-        contact_count = float(
-            sum(
-                distance <= contact_threshold
-                for distance in state["support_distances"].values()
-            )
-        )
-        collision = bool(
-            state["blade_hand_collision_latched"]
-            or state["blade_hand_collision"]
-        )
-        penetration = max(
-            float(state["blade_hand_max_penetration_latched"]),
-            float(state["blade_hand_penetration"]),
-        )
-        separated = float(cuttable.separated)
-        signals = {
-            "knife_pos": knife_center,
-            "tactile_force": np.zeros(3, dtype=np.float32),
-            "contact_count": contact_count,
-            "damage_fraction": damage_fraction,
-            "severed_fraction": separated,
-            "cut_depth_fraction": depth_fraction,
-            "cut_span_fraction": float(depth_fraction > 0.0),
-            "cut_coverage": depth_fraction,
-            "cut_plane_rmse": 0.0,
-            "cut_plane_alignment": float(state["knife_front_parallel"]),
-            "cut_planarity": float(state["knife_front_parallel"]),
-            "cut_separation": cuttable.piece_separation,
-            "separation_x": cuttable.piece_separation,
-            "tilt_outward": 0.0,
-            "separated": separated,
-            "blade_hand_clearance": float(state["blade_hand_clearance"]),
-            "blade_hand_penetration": penetration,
-            "blade_hand_collision": float(collision),
-            # Shared lemon-cut runtime names retained so this backend plugs
-            # into the repository-wide protocol without special casing.
-            "blade_support_hand_collision": float(collision),
-            "blade_support_hand_penetration": penetration,
-            "blade_hand_collision_count": float(
-                state["blade_hand_collision_count"]
-            ),
-            "minimum_blade_hand_clearance": float(
-                state["minimum_blade_hand_clearance"]
-            ),
-            "ik_failure": float(state["rl_ik_failure"]),
-            # Keep the shared privileged-observation contract available even
-            # though this rigid Warp backend has no MPM constitutive state.
-            "volume_aabb": 0.0,
-            "kinetic_energy": 0.0,
-            "potential_energy": 0.0,
-            "Jp_mean": 1.0,
-            "Jp_std": 0.0,
-        }
-        state["blade_hand_collision_latched"] = False
-        state["blade_hand_max_penetration_latched"] = 0.0
-        return signals
-
     setup = DemoSetup(
         dt=dt,
         duration=duration,
@@ -1581,14 +1362,10 @@ def build(cfg: dict, config_path: Path | None = None) -> DemoSetup:
     )
     setup.contact_world = contact_world
     if rl_enabled:
-        setup.runtime_backend = WaxAppleCutSceneBackend(
-            setup,
-            read_rl_signals,
-            initial_velocity=np.asarray(
-                rl_cfg.get("initial_knife_velocity", (0.0, 0.0, 0.0)),
-                dtype=np.float32,
-            ),
-            training_template=training_template,
-            device=str(cuttable.device),
-        )
+        setup.runtime_backend = backend
+        setup.step = backend.scene_step
+        setup.verify = backend.verify
+        setup.close = backend.close
+        backend.register_frontend = register
+        backend.snapshot_frontend = snapshot
     return setup

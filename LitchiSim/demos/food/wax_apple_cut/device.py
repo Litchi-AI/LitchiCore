@@ -54,6 +54,19 @@ def _load(matrix: wp.array2d(dtype=wp.vec3), index: int, steps: int, out: wp.arr
 
 
 @wp.kernel(enable_backward=False)
+def _record_pose(body: wp.array(dtype=wp.transform), tool: int, stride: int,
+                 out: wp.array2d(dtype=wp.float64)):
+    """Keep the solved tool pose at the start of each policy integration tick."""
+    e = wp.tid()
+    pose = body[e * stride + tool]
+    x, q = wp.transform_get_translation(pose), wp.transform_get_rotation(pose)
+    for k in range(3):
+        out[2 * e, k] = wp.float64(x[k])
+    for k in range(4):
+        out[2 * e + 1, k] = wp.float64(q[k])
+
+
+@wp.kernel(enable_backward=False)
 def _material_edge(body: wp.array(dtype=wp.transform), fruit: int, tool: int, origin: wp.vec3d,
                    profile: wp.array(dtype=wp.vec3d), last: wp.array(dtype=wp.vec3),
                    row: int, edges: wp.array2d(dtype=wp.vec3)):
@@ -67,6 +80,11 @@ def _material_edge(body: wp.array(dtype=wp.transform), fruit: int, tool: int, or
     edges[row, i] = wp.vec3(wp.quat_rotate_inv(q, wp.vec3d(delta)) + origin)
 
 
+@wp.kernel(enable_backward=False)
+def _record_overflow(flags: wp.array(dtype=int), result: wp.array(dtype=int)):
+    result[0] = result[0] | flags[0] | flags[1]
+
+
 class ContactStep:
     """A new graph belongs to each immutable contact topology."""
 
@@ -74,6 +92,12 @@ class ContactStep:
         self.device = world.solver.state_0.body_q.device
         if not self.device.is_cuda:
             raise ValueError("cooperative contact requires CUDA")
+        self.overflow = None
+        if world.cfg.get("rl", {}).get("enabled", False):
+            s = world.solver
+            kind = s.solver.ObservableKind
+            s.observables = s.solver.observables({kind.CONTACT_F, kind.OVERFLOW}, contacts=s.contacts)
+            self.overflow = wp.zeros(1, dtype=int, device=self.device)
         self.steps = int(world.options.get("substeps", 4))
         self.names = tuple(world.driven_names)
         self.com = wp.array([world.driven_com[k] for k in self.names], dtype=wp.vec3d, device=self.device)
@@ -111,6 +135,9 @@ class ContactStep:
             s.apply_kinematic_buffers(world.driven_indices)
             s.sync_kinematics()
             s.step()
+            if self.overflow is not None:
+                wp.launch(_record_overflow, 1, device=self.device,
+                          inputs=[s.observables.overflow, self.overflow])
             if world.separated:
                 for body in world.fruit_indices:
                     s.damp_body_velocity(

@@ -65,13 +65,13 @@ def _point_segment_distance_sq(point: wp.vec3, a: wp.vec3, b: wp.vec3):
 
 @wp.kernel(enable_backward=False)
 def _sweep_frame(edges: wp.array3d(dtype=wp.vec3), normal: wp.array(dtype=wp.vec3),
-                 status: wp.array2d(dtype=int)):
+                 status: wp.array2d(dtype=int), active: wp.array(dtype=int)):
     # Keep the final non-degenerate segment normal for piece activation.
     # Reject the entire input before any segment changes the volume.
     e = wp.tid()
     status[e, 0] = 0
     status[e, 1] = 0
-    if status[e, 2] != 0:
+    if status[e, 2] != 0 or (active and active[e] == 0):
         return
     value = normal[e]
     for i in range(edges.shape[2]):
@@ -126,8 +126,11 @@ def _accumulate_blade_sweep(
     sweep_samples: int,
     changed: wp.array2d(dtype=wp.int32),
     samples: wp.array2d(dtype=wp.vec3),
+    active: wp.array(dtype=int),
 ):
     e, tid = wp.tid()
+    if active and active[e] == 0:
+        return
     if changed[e, 2] != 0 or body_field[tid] < -2.0 * spacing:
         return
     previous_a, previous_b = edges[e, 0, edge-1], edges[e, 0, edge]
@@ -231,9 +234,11 @@ class VoxelSweeps:
             self.body, self.distance, self.combined, self.status, edge,
         ], device=self.device)
 
-    def advance(self, edges, *, radius: float, sweep_samples: int = 8, points=None):
+    def advance(self, edges, *, radius: float, sweep_samples: int = 8, points=None, active=None):
         """Enqueue all segments. Status gives count, last active segment and invalid input.
 
+        An optional int32 active mask disables entire worlds without changing
+        their history. Their per-step counts and last active edge become zero.
         By default distances are measured on the uniform material grid. For
         deforming material, supply current CUDA vec3 sample positions shaped
         like the per-world field, in the same frame as the edges. Material
@@ -252,11 +257,14 @@ class VoxelSweeps:
         radius = float(radius)
         if not np.isfinite(radius) or radius <= 0. or samples < 2:
             raise ValueError("positive finite radius and at least two samples required")
-        wp.launch(_sweep_frame, self.shape[0], inputs=[edges, self.normal, self.status], device=self.device)
+        if active is not None and (active.device != self.device or active.dtype != wp.int32
+                                   or active.shape != (self.shape[0],)):
+            raise ValueError("expected a CUDA int32 sweep mask per world")
+        wp.launch(_sweep_frame, self.shape[0], inputs=[edges, self.normal, self.status, active], device=self.device)
         for i in range(1, edges.shape[2]):
             wp.launch(_accumulate_blade_sweep, self.shape, inputs=[
                 self.body, self.removed, i, self.distance, self.origin, self.spacing, self.ny, self.nz,
-                edges, radius, samples, self.status, points,
+                edges, radius, samples, self.status, points, active,
             ], device=self.device)
             self._combine(i)
 
