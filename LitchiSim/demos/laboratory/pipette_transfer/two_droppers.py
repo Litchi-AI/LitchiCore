@@ -12,7 +12,6 @@ from litchisim.engine.mujoco_fixture import fixture_setup
 from litchisim.render.ovrtx.workcell_scenery import laboratory, surround
 
 from .geometry import (
-    FLASK_PROFILE,
     box,
     column_mesh,
     flask_mesh,
@@ -28,71 +27,54 @@ COLORS = [(0.024, 0.52, 0.446), (0.88, 0.24, 0.035)]
 RECEIVER = np.array([0.43, -0.12, 0.002])
 
 
-@wp.kernel
-def _feed(
-    a: _Setup,
-    b: _Setup,
-    sample: wp.array3d(dtype=float),
-    first: wp.array(dtype=_Record),
-    second: wp.array(dtype=_Record),
+@wp.func
+def _sample(
+    p: _Setup, e: int, tool: int, sample: wp.array3d(dtype=float), other: wp.float64,
 ):
-    k = first[0].tick + 1
-    i = k * 4
-    a.tips[k] = wp.vec3d(
-        wp.float64(sample[i, 0, 0]),
-        wp.float64(sample[i, 0, 1]),
-        wp.float64(sample[i, 0, 2]),
+    p.tips[2 * e] = p.tips[2 * e + 1]
+    p.tips[2 * e + 1] = wp.vec3d(
+        wp.float64(sample[e, tool, 0]),
+        wp.float64(sample[e, tool, 1]),
+        wp.float64(sample[e, tool, 2]),
     )
-    b.tips[k] = wp.vec3d(
-        wp.float64(sample[i, 1, 0]),
-        wp.float64(sample[i, 1, 1]),
-        wp.float64(sample[i, 1, 2]),
-    )
-    a.commands[k] = wp.float64(sample[i, 0, 6])
-    b.commands[k] = wp.float64(sample[i, 1, 6])
-    a.other[0] = second[0].received
-    b.other[0] = first[0].received
+    p.commands[e] = wp.float64(sample[e, tool, 6])
+    p.other[e] = other
 
 
-def clearance(samples, px):
-    pos = samples[:, :3]
-    view = pos[(pos[:, 2] < 0.097) & (pos[:, 1] < -0.05)]
-    low = (pos[:, 2] < 0.097) & (pos[:, 1] < -0.05)
-    if len(view) == 0:
-        raise AssertionError("tool never entered source")
-    direction = samples[low, 3:6]
-    # Check the whole cannula at all profile breakpoints and its tip.
-    # The conservative 2.8 mm cylinder encloses the tapered glass tip.
-    distance = 1.0
-    for z in [*list(0.002 + FLASK_PROFILE[:, 0]), view[:, 2]]:
-        u = (z - view[:, 2]) / direction[:, 2]
-        valid = (u >= 0.0) & (u <= 0.115)
-        offsets = view[:, :2] + direction[:, :2] * u[:, None] - np.array([px, -0.12])
-        margin = (
-            np.interp(z - 0.002, FLASK_PROFILE[:, 0], FLASK_PROFILE[:, 1])
-            - 0.0028
-            - np.linalg.norm(offsets, axis=1)
-        )
-        if valid.any():
-            distance = min(distance, margin[valid].min())
-    return float(distance)
+@wp.kernel(enable_backward=False)
+def _feed(
+    a: _Setup, b: _Setup, sample: wp.array3d(dtype=float),
+    first: wp.array(dtype=_Record), second: wp.array(dtype=_Record),
+):
+    e = wp.tid()
+    # Sample both contributions before advancing either liquid. The initial
+    # receiver volume appears once in each tool's free-surface calculation.
+    _sample(a, e, 0, sample, second[e].received)
+    _sample(b, e, 1, sample, first[e].received)
+
+
+@wp.kernel(enable_backward=False)
+def _mix(
+    a: _Setup, first: wp.array(dtype=_Record), second: wp.array(dtype=_Record),
+    receiver: wp.array(dtype=wp.float64),
+):
+    e = wp.tid()
+    left, right = first[e], second[e]
+    volume = a.initial_receiver + left.received + right.received
+    receiver[e] = volume
+    if volume > a.volumes[a.volumes.shape[0] - 1] or not wp.isfinite(volume):
+        left.invalid = 3
+        first[e] = left
 
 
 class Pair:
     def __init__(self, cfg):
-        if cfg["sim"].get("num_envs", 1) != 1:
-            raise ValueError("The two-tool station records a single bench.")
         self.cfg = cfg
         self.dt = 0.004
         self.duration = 28.8
-        self.hw = h = Hardware(cfg)
-        self.rigid = fixture_setup(
-            cfg, h, observe=h.gpu.observe, validate=h.gpu.validate
-        )
         self.sources = [np.array([px, -0.12, 0.002]) for px in [0.32, 0.54]]
         self.flows = []
         self.props = []
-        count = round(self.duration / self.dt) + 1
         self.receiver_pos = RECEIVER
         for i, src in enumerate(self.sources):
             task = SimpleNamespace(
@@ -107,12 +89,18 @@ class Pair:
             self.flows.append(
                 DropperRun(
                     task,
-                    np.tile([src[0], 0.042, 0.063], (count, 1)),
-                    np.zeros(count),
+                    [src[0], 0.042, 0.063],
                     maximum=36,
                 )
             )
             self.props.append(task)
+        self.hw = h = Hardware(cfg, self.flows, self.props[0].fluid)
+        self.rigid = fixture_setup(cfg, h, observe=h.gpu.observe, validate=h.gpu.validate)
+        self.n, self.device = h.gpu.n, h.gpu.device
+        self.receiver = wp.full(self.n, value=self.props[0].receiver,
+                                dtype=wp.float64, device=self.device)
+        self.all_worlds = wp.ones(self.n, dtype=bool, device=self.device)
+        self.graphs = {}
         self.source_pos = self.sources[0]
         self.static = PipetteTask.static_meshes(self)
         self.static.extend(
@@ -131,27 +119,89 @@ class Pair:
         )
         self.drop = trimesh.creation.icosphere(subdivisions=2)
         self.steps = 0
+        self.events = []
+        self.success = None
+        self.metrics = {}
 
-    def step(self, t, inputs):
-        for _ in range(4):
-            self.hw.step()
+    def set_action(self, action, mask=None):
+        """Hold CUDA hand goals until the next command. None restores the reference."""
+        g = self.hw.gpu
+        if action is None:
+            g.override.zero_()
+            return
+        if (not isinstance(action, wp.array) or action.dtype != wp.float32
+                or action.device != self.device or action.shape != (self.n, 7)
+                or not action.is_contiguous):
+            raise ValueError("expected a contiguous (num_envs, 7) CUDA float32 action")
+        if mask is not None:
+            self._check_mask(mask)
+        wp.copy(g.actions, action)
+        if mask is None:
+            g.override.fill_(True)
+        else:
+            wp.copy(g.override, mask)
+
+    def _advance_liquid(self, k):
         a, b = self.flows
         wp.launch(
-            _feed,
-            1,
-            inputs=[a.setup, b.setup, self.hw.gpu.record, a.records, b.records],
-            device=a.device,
+            _feed, self.n, inputs=[a.setup, b.setup, self.hw.gpu.sample, a.records, b.records],
         )
-        a.step()
-        b.step()
-        self.steps += 1
+        a._enqueue(k)
+        b._enqueue(k)
+        wp.launch(_mix, self.n, inputs=[a.setup, a.records, b.records, self.receiver])
 
-    def reset(self):
-        self.steps = 0
-        self.hw.gpu.reset()
-        for f in self.flows:
-            f.reset()
-            f.setup.other.zero_()
+    def step(self, t=None, inputs=None):
+        if inputs is not None and "action" in inputs:
+            self.set_action(inputs["action"], inputs.get("action_mask"))
+        for _ in range(4):
+            self.hw.step()
+        k = self.steps % 2
+        if self.steps == 0:
+            with wp.ScopedDevice(self.device):
+                self._advance_liquid(k)
+        else:
+            if k not in self.graphs:
+                with wp.ScopedDevice(self.device), wp.ScopedCapture(device=self.device) as capture:
+                    self._advance_liquid(k)
+                self.graphs[k] = capture.graph
+            wp.capture_launch(self.graphs[k])
+        self.steps += 1
+        for flow in self.flows:
+            flow.steps = self.steps
+
+    def _check_mask(self, mask):
+        if (not isinstance(mask, wp.array) or mask.device != self.device
+                or mask.dtype != wp.bool or mask.shape != (self.n,) or not mask.is_contiguous):
+            raise ValueError("expected a contiguous CUDA bool mask with one entry per world")
+
+    def reset(self, mask=None):
+        """Restart selected benches. Keep both particle buffers aligned with running peers."""
+        if mask is not None:
+            self._check_mask(mask)
+        else:
+            mask = self.all_worlds
+            self.steps = 0
+            self.hw.gpu.rigid.steps = 0
+        self.events = []
+        self.success = None
+        self.metrics = {}
+        a, b = self.flows
+        with wp.ScopedDevice(self.device):
+            self.hw.gpu.reset_selected(mask)
+            for flow in self.flows:
+                flow.reset_live(mask)
+                flow.steps = self.steps
+            wp.launch(_mix, self.n, inputs=[a.setup, a.records, b.records, self.receiver])
+
+    def observations(self):
+        """Live GPU buffers. Clone at an observation boundary to retain history."""
+        g = self.hw.gpu
+        return dict(
+            time=g.stages.clock, qpos=g.rigid.data.qpos, qvel=g.rigid.data.qvel,
+            tip_axis_compression=g.sample, contact_loads=g.loads, reactions=g.reactions,
+            chamber=tuple(f.states for f in self.flows),
+            transfer=tuple(f.records for f in self.flows), receiver=self.receiver,
+        )
 
     def register(self, front):
         self.rigid.register(front)
@@ -206,7 +256,7 @@ class Pair:
                 f"liquid/source{i}",
                 reservoir_mesh(float(rec["source"])).apply_translation(self.sources[i]),
             )
-            flying = (f.released.numpy()[0] > 0) & (f.landed.numpy()[0] == 0)
+            flying = (f.released[:1].numpy()[0] > 0) & (f.landed[:1].numpy()[0] == 0)
             r = (self.props[i].fluid.detachment_volume * 0.75 / np.pi) ** (1.0 / 3)
             for k in range(f.maximum):
                 vertices = self.drop.vertices * (r if flying[k] else 0.0)
@@ -227,46 +277,66 @@ class Pair:
         deform("liquid/mix", reservoir_mesh(float(volume)).apply_translation(RECEIVER))
 
     def verify(self):
-        self.hw.gpu.observe()
-        self.hw.gpu.validate()
-        sample = self.hw.gpu.record.numpy()[1 : 4 * self.steps + 1]
-        record = self.hw.gpu.track.numpy()[0]
+        g = self.hw.gpu
+        g.observe()
+        g.validate()
+        sample = g.sample.numpy()
+        record = g.track.numpy()
         out = self.hw.measurements()
+        limits = self.cfg["verification"]
         self.events = []
+        self.success = np.ones(self.n, bool)
         for i, f in enumerate(self.flows):
-            rec, s, _ = f.read()
-            trace = sample[:, i]
-            hold = float(record[i]["held"])
-            gap = clearance(trace, self.sources[i][0])
-            stow = np.linalg.norm(trace[-1, :3] - [self.sources[i][0], 0.042, 0.063])
-            f.validate(self.cfg["verification"], True)
-            if hold < 8.0 or stow > 0.006 or gap < 0.001:
-                raise AssertionError((i, hold, stow, gap))
-            for k in range(int(rec["emitted"])):
-                self.events.append(
-                    {
-                        "tool": i + 1,
-                        "release_s": int(f.released.numpy()[0, k]) * self.dt,
-                        "landed_s": int(f.landed.numpy()[0, k]) * self.dt,
-                        "destination": int(f.destinations.numpy()[0, k]),
-                    }
-                )
-            out.update(
-                {
-                    f"tool_{i + 1}_" + k: v
-                    for k, v in {
-                        "opposed_s": hold,
-                        "stowed_error_m": float(stow),
-                        "neck_clearance_m": gap,
-                        "maximum_aspirated_ul": float(s["peak"]) * 1.0e9,
-                        "received_ul": float(rec["received"]) * 1.0e9,
-                        "drop_count": int(rec["emitted"]),
-                        "balance_m3": float(rec["worst"]),
-                        "spilled_ul": float(rec["spilled"]) * 1.0e9,
-                    }.items()
-                }
+            rec, state = f.records.numpy(), f.states.numpy()
+            hold = record[:, i]["held"]
+            gap = record[:, i]["gap"]
+            parked = [self.sources[i][0], 0.042, 0.063]
+            stow = np.linalg.norm(sample[:, i, :3] - parked, axis=1)
+            self.success &= (
+                (rec["invalid"] == 0)
+                & (rec["worst"] <= limits["maximum_mass_balance_error_m3"])
+                & (rec["gap"] >= 0.001)
+                & (hold >= 8.0) & (stow <= 0.006) & (gap >= 0.001)
+                & (record[:, i]["entered"] != 0)
+                & (state["peak"] >= limits["minimum_aspirated_m3"])
+                & (rec["received"] >= limits["minimum_received_m3"])
+                & (rec["emitted"] >= limits["minimum_drops"])
+                & (rec["spilled"] <= 1.e-12)
             )
-        out["success"] = True
+            released = f.released[:1].numpy()[0]
+            landed = f.landed[:1].numpy()[0]
+            dest = f.destinations[:1].numpy()[0]
+            for k in range(int(rec[0]["emitted"])):
+                self.events.append(
+                    dict(tool=i + 1, release_s=int(released[k]) * self.dt,
+                         landed_s=int(landed[k]) * self.dt, destination=int(dest[k]))
+                )
+            metrics = dict(
+                opposed_s=float(hold[0]), stowed_error_m=float(stow[0]),
+                neck_clearance_m=float(gap[0]),
+                maximum_aspirated_ul=float(state[0]["peak"]) * 1.e9,
+                received_ul=float(rec[0]["received"]) * 1.e9,
+                drop_count=int(rec[0]["emitted"]), balance_m3=float(rec[0]["worst"]),
+                spilled_ul=float(rec[0]["spilled"]) * 1.e9,
+                minimum_received_ul=float(rec["received"].min()) * 1.e9,
+                worst_balance_m3=float(rec["worst"].max()),
+                minimum_neck_clearance_m=float(gap.min()),
+                minimum_tip_clearance_m=float(rec["gap"].min()),
+                maximum_stowed_error_m=float(stow.max()),
+                minimum_opposed_s=float(hold.min()),
+                maximum_spilled_ul=float(rec["spilled"].max()) * 1.e9,
+                invalid_worlds=int(np.count_nonzero(rec["invalid"])),
+                missed_clearance=int(np.count_nonzero(np.minimum(gap, rec["gap"]) < 0.001)),
+                missed_transfer=int(np.count_nonzero(rec["received"] < limits["minimum_received_m3"])),
+            )
+            out.update({f"tool_{i + 1}_{key}": val for key, val in metrics.items()})
+        failed = np.flatnonzero(~self.success)
+        out.update(success=not failed.size, worlds=self.n, successes=int(self.success.sum()))
+        self.metrics = out
+        if failed.size:
+            raise AssertionError(
+                f"failed {len(failed)} of {self.n} benches, first IDs {failed[:8]}, metrics {out}"
+            )
         return out
 
 

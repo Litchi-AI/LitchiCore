@@ -234,7 +234,7 @@ def capture(cfg, path, fps, resolution):
             fps=fps,
             measurements=result,
             robot_control="Panda effort control with Wuji compliance and free pipettes",
-            bulb_model="twin spring cheeks measured on CUDA; one-way fluid coupling",
+            bulb_model="spring cheeks with gas pressure feedback and gravitational liquid loading",
             events=task.events,
             samples=frontend.samples,
         )

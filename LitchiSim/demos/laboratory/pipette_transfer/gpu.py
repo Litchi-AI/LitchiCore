@@ -1,4 +1,4 @@
-"""GPU coupling of a prescribed tool, two reservoirs and Newton particle flight."""
+"""GPU coupling of measured or prescribed tools, two reservoirs and Newton particle flight."""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ class _Setup:
     volumes: wp.array(dtype=F)
     tips: wp.array(dtype=wp.vec3d)
     commands: wp.array(dtype=F)
+    live: int
 
 
 @wp.struct
@@ -92,12 +93,14 @@ def _pump(
     a = records[e]
     a.tick += 1
     t = a.tick
-    tip = p.tips[t]
+    # Live droppers keep only their own previous and current measured tips.
+    k = wp.where(p.live == 1, 2 * e + 1, t)
+    tip = p.tips[k]
     height = _level(p, a.source)
     z = tip[2] - p.source[2]
     immersed = _distance(tip, p.source) < F(0.008) and F(0.0) < z and z < height
     depth = wp.where(immersed, height - z, F(0.0))
-    compression = scale[e] * p.commands[t]
+    compression = scale[e] * p.commands[wp.where(p.live == 1, e, t)]
     if compression < F(0.0) or compression > F(1.0) or not wp.isfinite(compression):
         a.invalid = 1
     state = advance(model, states[e], compression, immersed, depth, a.source)
@@ -109,7 +112,7 @@ def _pump(
             break
         i = e * released.shape[1] + a.emitted
         q[i] = wp.vec3(tip - wp.vec3d(F(0.0), F(0.0), p.offset))
-        v[i] = wp.vec3((tip - p.tips[t - 1]) / p.dt)
+        v[i] = wp.vec3((tip - p.tips[k - 1]) / p.dt)
         released[e, a.emitted] = t
         a.emitted += 1
         state.pendant -= model.drop
@@ -133,7 +136,7 @@ def _collect(
     a = records[e]
     s = states[e]
     airborne = F(0.0)
-    tip = p.tips[a.tick]
+    tip = p.tips[wp.where(p.live == 1, 2 * e + 1, a.tick)]
     for j in range(a.emitted):
         if landed[e, j] != 0:
             continue
@@ -195,10 +198,45 @@ def _collect(
     records[e] = a
 
 
+@wp.kernel(enable_backward=False)
+def _reset_tools(
+    mask: wp.array(dtype=bool), p: _Setup, tip: wp.vec3d,
+    initial: CapillaryState, seed: _Record,
+    states: wp.array(dtype=CapillaryState), records: wp.array(dtype=_Record),
+):
+    e = wp.tid()
+    if mask[e]:
+        states[e] = initial
+        records[e] = seed
+        p.tips[2 * e] = tip
+        p.tips[2 * e + 1] = tip
+        p.commands[e] = F(0.0)
+        p.other[e] = F(0.0)
+
+
+@wp.kernel(enable_backward=False)
+def _reset_particles(
+    mask: wp.array(dtype=bool), released: wp.array2d(dtype=int),
+    landed: wp.array2d(dtype=int), destinations: wp.array2d(dtype=int),
+    q0: wp.array(dtype=wp.vec3), v0: wp.array(dtype=wp.vec3),
+    q1: wp.array(dtype=wp.vec3), v1: wp.array(dtype=wp.vec3),
+):
+    e, j = wp.tid()
+    if mask[e]:
+        i = e * released.shape[1] + j
+        released[e, j] = 0
+        landed[e, j] = 0
+        destinations[e, j] = 0
+        q0[i] = wp.vec3(0.0, 0.0, -5.0)
+        q1[i] = q0[i]
+        v0[i] = wp.vec3()
+        v1[i] = wp.vec3()
+
+
 class DropperRun:
     """Advance all liquid and Newton state on the selected GPU, including event capture."""
 
-    def __init__(self, task, tips, commands, maximum=64):
+    def __init__(self, task, tips, commands=None, maximum=64):
         import newton
         from newton.solvers import SolverSemiImplicit
 
@@ -223,14 +261,20 @@ class DropperRun:
         p.offset = 1.6 * radius
         p.neck_limit = float(FLASK_PROFILE[:, 1].max()) + 0.003
         p.dt = self.dt
+        p.live = int(commands is None)
         self.seed = _Record()
         self.seed.source = task.source
         self.seed.receiver = task.receiver
         self.seed.gap = 1.0e6
         with wp.ScopedDevice(self.device):
             p.other = wp.zeros(n, dtype=F)
-            p.tips = wp.array(tips, dtype=wp.vec3d)
-            p.commands = wp.array(commands, dtype=F)
+            if commands is None:
+                self.parked = wp.vec3d(*tips)
+                p.tips = wp.full(2 * n, value=self.parked, dtype=wp.vec3d)
+                p.commands = wp.zeros(n, dtype=F)
+            else:
+                p.tips = wp.array(tips, dtype=wp.vec3d)
+                p.commands = wp.array(commands, dtype=F)
             p.heights = wp.array(FLASK_PROFILE[:, 0], dtype=F)
             p.radii = wp.array(FLASK_PROFILE[:, 1], dtype=F)
             p.volumes = wp.array([reservoir_volume(z) for z in FLASK_PROFILE[:, 0]], dtype=F)
@@ -293,8 +337,23 @@ class DropperRun:
             ],
         )
 
+    def reset_live(self, mask):
+        """Reset selected live tools in both ping-pong buffers without rewinding peers."""
+        wp.launch(
+            _reset_tools, self.nworld,
+            inputs=[mask, self.setup, self.parked, self.initial, self.seed, self.states, self.records],
+            device=self.device,
+        )
+        a, b = self.buffers
+        wp.launch(
+            _reset_particles, self.released.shape,
+            inputs=[mask, self.released, self.landed, self.destinations,
+                    a.particle_q, a.particle_qd, b.particle_q, b.particle_qd],
+            device=self.device,
+        )
+
     def step(self):
-        if self.steps + 1 >= len(self.commands):
+        if self.commands is not None and self.steps + 1 >= len(self.commands):
             raise RuntimeError("dropper reference exhausted")
         k = self.steps % 2
         if k not in self.graphs:
