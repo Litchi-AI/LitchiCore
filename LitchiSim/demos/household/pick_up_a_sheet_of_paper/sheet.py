@@ -206,13 +206,25 @@ class PaperSim:
         self.solids = list(solids)
         hand_cfg = newton.ModelBuilder.ShapeConfig(mu=spec.hand_friction ** 2, margin=spec.hand_margin_m,
                                                    has_shape_collision=True)
+        inactive_cfg = newton.ModelBuilder.ShapeConfig(mu=spec.hand_friction ** 2, margin=spec.hand_margin_m,
+                                                       density=0.0, has_shape_collision=False,
+                                                       has_particle_collision=False)
         sdf_cache = Path(wp.config.kernel_cache_dir or ".").parent / "paper_sheet_sdf"
+        active_tokens = ("thumb_", "index_", "middle_")
+        use_active_filter = groups is not None and any(
+            any(tok in s.name for tok in active_tokens) for s in self.solids
+        )
         for k, s in enumerate(self.solids):
             b = builder.add_body(xform=wp.transform(wp.vec3(*solid_q[0, k, :3]), wp.quat(*solid_q[0, k, 3:])),
                                  mass=0.0, is_kinematic=True, label=s.name)
-            mesh = newton.Mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces).ravel())
-            mesh.build_sdf(device=self.device, max_resolution=spec.sdf_resolution, cache_dir=sdf_cache)
-            builder.add_shape_mesh(b, mesh=mesh, cfg=hand_cfg, label=s.name)
+            active = not use_active_filter or any(tok in s.name for tok in active_tokens)
+            if active:
+                mesh = newton.Mesh(np.asarray(s.vertices, np.float32), np.asarray(s.faces).ravel())
+                mesh.build_sdf(device=self.device, max_resolution=spec.sdf_resolution, cache_dir=sdf_cache)
+                builder.add_shape_mesh(b, mesh=mesh, cfg=hand_cfg, label=s.name)
+            else:
+                # Preserve body/shape indices for PinchPlanner without adding far CAD meshes to MeshContactData.
+                builder.add_shape_sphere(b, radius=1e-4, cfg=inactive_cfg, label=s.name)
             group_of.append(1 + int(groups[k]) if groups is not None else 1)
         offsets = np.zeros(1) if offsets is None else np.asarray(offsets, dtype=np.float32)
         if offsets.ndim != 1 or not len(offsets) or not np.isfinite(offsets).all() or offsets[0] != 0.0:
@@ -258,10 +270,10 @@ class PaperSim:
                                   integrate_with_external_rigid_solver=True, friction_epsilon=spec.friction_eps_m_s,
                                   particle_enable_self_contact=False)
         vbd_membrane.configure(self.solver, true_membrane=True, compression=spec.compression)
-        # Maintain full candidate and replay tables. Only the active records
-        # are compacted: reserve two whole surfaces per sheet across the batch.
-        # The desktop and all 27 collision bodies still test every feature.
-        budget = 2 * (model.particle_count + model.edge_count + model.tri_count)
+        # Maintain full candidate and replay tables. Newton 1.9 full-surface mesh
+        # contact emits unfiltered VT/TV/EE feature records before VBD filtering
+        # (~50k peak per world across the desk and active Sharpa finger meshes).
+        budget = max(2 * (model.particle_count + model.edge_count + model.tri_count), 65536 * self.worlds)
         self.peak_contacts = wp.zeros(1, dtype=int, device=dev)
         # There is no free rigid body. The kinematic fingers and fixed
         # desk contact the sheet through the full soft surface only.

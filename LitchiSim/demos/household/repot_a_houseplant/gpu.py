@@ -246,7 +246,7 @@ class RepotBatch(HandSequence):
         self.p = p = Garden()
         p.grip, p.rake = hand_binding(world.hand, self.device), hand_binding(world.rake, self.device)
         p.mark, p.rake_home = wp.vec3(*world.crown_mark), wp.vec3(*world.rake_home)
-        p.rake_bed = wp.vec3(*(np.array([NEW_X + 0.021, 0.034, BENCH + 0.0245]) - world.rake_skin))
+        p.rake_bed = wp.vec3(*(np.array([NEW_X + 0.021, 0.034, BENCH + 0.0225]) - world.rake_skin))
         p.plant = soil.root_id
         self.planter = world.model.body("planter").id
         p.new_x, p.bench, p.start_z = NEW_X, BENCH, world.initial_z

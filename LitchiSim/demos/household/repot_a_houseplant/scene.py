@@ -52,7 +52,7 @@ class Repotting(ContactSequence):
             base=[-0.42, -0.17, 0.044],
             yaw=13,
             adapter=70,
-            opening=0.045,
+            opening=0.070,
             closing=2 * gap - 0.036,
         )
         self.rake_home = np.array([NEW_X + 0.089, 0.102, BENCH + 0.17])

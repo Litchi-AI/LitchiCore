@@ -129,6 +129,12 @@ class CompiledSolver(newton.solvers.SolverMuJoCo):
             # Preserve authored margins and leave the controller's model alone.
             compiled = copy(compiled)
             compiled.opt.disableflags |= mj.mjtDisableBit.mjDSBL_MULTICCD | mj.mjtDisableBit.mjDSBL_NATIVECCD
+        if compiled.opt.ccd_tolerance < 1.0e-4:
+            # MJWarp GJK uses epsilon = 0.5 * ccd_tolerance^2 in FP32; MuJoCo's
+            # 1e-6 default underflows below FP32 noise on curved/mesh pairs.
+            if compiled is self.mj_model:
+                compiled = copy(compiled)
+            compiled.opt.ccd_tolerance = 1.0e-4
         self.mjw_model = self._mujoco_warp.put_model(compiled, batch_sizes=self._batch_sizes)
         self.mjw_data = self._mujoco_warp.put_data(
             self.mj_model,
@@ -161,7 +167,7 @@ class CompiledSolver(newton.solvers.SolverMuJoCo):
         """
         if self._preserved is None:
             d = self.mjw_data
-            self._preserved = [(v, wp.empty_like(v)) for v in (d.time, d.qpos, d.qvel, d.act) if v.size]
+            self._preserved = [(v, wp.empty_like(v)) for v in (d.time, d.qpos, d.qvel, d.act, d.qacc_warmstart, d.qacc) if v.size]
         for value, saved in self._preserved:
             wp.copy(saved, value)
         self.advance(dt)
