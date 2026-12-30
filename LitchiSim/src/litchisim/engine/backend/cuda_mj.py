@@ -63,10 +63,16 @@ def _guard(
     nefc: wp.array(dtype=int),
     max_contacts: int,
     max_rows: int,
+    overflow: wp.array(dtype=int),
+    iteration_flags: int,
     invalid: wp.array(dtype=int),
 ):
     e = wp.tid()
-    if nacon[0] > max_contacts or nefc[e] > max_rows:
+    # Newton clears the native overflow mask before advancing each tick.
+    # Latch transient collision failures, including a truncated EPA hull,
+    # even when the number of contacts eventually fits. Iteration counters
+    # are reported separately by the solver.
+    if nacon[0] > max_contacts or nefc[e] > max_rows or (overflow[e] & ~iteration_flags) != 0:
         invalid[e] = 1
     for j in range(q.shape[1]):
         if not wp.isfinite(q[e, j]):
@@ -146,7 +152,8 @@ class CudaMjStep:
         wp.launch(
             _guard,
             self.num_envs,
-            inputs=[d.qpos, d.qvel, d.nacon, d.nefc, d.naconmax, d.njmax, self.invalid],
+            inputs=[d.qpos, d.qvel, d.nacon, d.nefc, d.naconmax, d.njmax,
+                    d.overflow, self.iteration_flags, self.invalid],
             device=self.device,
         )
 
@@ -177,5 +184,5 @@ class CudaMjStep:
         flags = self.invalid.numpy()
         if flags.any():
             i = int(np.flatnonzero(flags)[0])
-            reason = "contact or constraint capacity exceeded" if flags[i] == 1 else "non-finite rigid state"
+            reason = "rigid solver overflow or invalid acceleration" if flags[i] == 1 else "non-finite rigid state"
             raise RuntimeError(f"{reason} in world {i}")

@@ -196,7 +196,7 @@ class WorldReset:
         # The nail models have no actuators or mocaps. Control and FK rebuild
         # the remaining derived data before the next native solve.
         for a in (d.qpos, d.qvel, d.qacc_warmstart, d.qacc, d.time, d.qfrc_applied,
-                  d.qfrc_bias, d.xfrc_applied, rigid.invalid, *history):
+                  d.qfrc_bias, d.xfrc_applied, d.overflow, rigid.invalid, *history):
             if a.shape[0] != rigid.num_envs or not a.is_contiguous:
                 raise ValueError("expected a contiguous array with one row per world")
             target = a.flatten()

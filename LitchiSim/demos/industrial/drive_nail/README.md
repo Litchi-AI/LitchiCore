@@ -30,6 +30,19 @@ The [default configuration](../../../configs/drive_nail.yaml) selects the drive 
 
 The [original hammering task](../../industrial/hammer_nail/README.md) supplies the [depth-dependent resistance law](../../../src/litchisim/engine/backend/custom/nail_batch.py). Its original Panda setup and full seating goal remain available separately as `hammer-nail`. This task uses the shared pilot hole and computes the force bound from current embedment with opposite reactions on the nail and board. The inward limit is 1.65 times the withdrawal limit throughout both tasks, representing greater resistance to advancement. The workpiece is rigid, with no splitting, crushing, or bending model. The force ratio, dimensions and friction are illustrative. No additional solver ID is introduced.
 
+[The hammer face and nail cap](../pull_nail/scene.py) use a dedicated
+steel contact pair. Its 0.75 ms response time is three steps at 4 kHz.
+It reduces transient penetration on impact while keeping the friction,
+impedance and zero contact margin of the original pair. The time constant
+is a numerical model parameter. MuJoCo's reference safety limit still
+applies at lower integration rates. Convex contact refinement uses
+a 0.1 micrometre tolerance on the float32 GPU path. Transient native
+storage errors invalidate the affected world through the next reset.
+
+The wrist seats the nail in the wider part of the tapered claw, then
+tilts the hammer to release it. The nail can jam or slide out under
+contact and gravity. Nothing changes its pose at the release command.
+
 Seven distinct impacts must advance the nail by more than 14 mm in total and leave it 24 to 27 mm deep. The reported gap measures the centre of the cap underside along the board normal. A side view keeps the same crop for the last five blows. The evaluator checks grip at impact, approach speed, centring, travel in the first 20 ms of each tap, overlap, board drift and arm speed. The pull requires separate measured claw loads, tip clearance, release and settlement. Hovering should leave the depth effectively unchanged. Missing with the claw should leave the driven nail in place.
 
 The [framing clip](https://www.pexels.com/video/house-framer-pulling-nails-out-of-board-with-hammer-20663033/) informs the claw approach and tool proportions. The preceding blows, continuous turn and final release are simulated additions. The [shared materials](../../industrial/measure_board/README.md#materials-and-lighting) follow the board and tool in local coordinates. The close views use the same time samples as the wide shot.
@@ -47,4 +60,11 @@ history needed for the separate pull command.
 
 ```sh
 python -m benchmarks.check_claw --task drive --num-envs 2 --episode --negative
+python -m benchmarks.check_claw --task both --num-envs 8 --episode --output "$RUN_ROOT/drive-pull.json"
 ```
+
+The second command scores the uninterrupted motion in every world.
+It checks both the seven blows and the extraction, including release
+and rest on the wood. A missed grade produces a nonzero exit code
+after the report has been written. Use separate `drive` and `pull`
+runs for hover and lateral miss controls.

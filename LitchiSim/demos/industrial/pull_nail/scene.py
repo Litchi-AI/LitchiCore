@@ -68,7 +68,9 @@ def model(hz=4000, offset=0.0, depth=DEPTH, bearing=0.09, rolling=0.00008):
         tolerance="1e-9",
         jacobian="sparse",
         impratio="7",
-        ccd_tolerance="1e-9",
+        # Match the native float32 convex penetration tolerance (0.1 um).
+        # Nanometre refinement can exhaust the EPA horizon at flat contacts.
+        ccd_tolerance="1e-7",
     )
     world = root.find("worldbody")
     for side, base in zip(
@@ -179,6 +181,19 @@ def model(hz=4000, offset=0.0, depth=DEPTH, bearing=0.09, rolling=0.00008):
     )
     part(tool, "shaft", [0, 0, 94], [9.7, 7.4, 75], 67)
     part(tool, "handle", [0, 0, GRAB], [17.8, WIDTH, 57.0], 72, mu=1.20)
+    # Steel on steel responds faster than the generic wood and tool
+    # contacts. Keep the same friction and impedance as the mixed pair.
+    E(
+        root.find("contact"),
+        "pair",
+        geom1="head",
+        geom2="face",
+        condim=3,
+        friction=[0.28, 0.28, 0.00012, 0.00001, 0.00001],
+        solref=[0.00075, 1],
+        solimp=[0.965, 0.997, 0.00018],
+        margin=0,
+    )
     m = mj.MjModel.from_xml_string(et.tostring(root, encoding="unicode"))
     assert m.nq == 79 and m.nv == 76 and m.neq == m.nmocap == 0
     return m

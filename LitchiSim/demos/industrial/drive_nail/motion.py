@@ -76,6 +76,10 @@ def trajectory(depth, mode):
     # Present the thin leading edges almost flat under the low cap.
     tilt = -0.212
     roll = 0.40
+    # Seat the shank in the open portion of the tapered claw. Driving
+    # all the way into the throat can wedge the shank during release.
+    seat = -0.25
+    release = -0.54
     keys.extend(
         [
             [t + 0.63, -64, 0, 161, 1.50, k],
@@ -87,14 +91,14 @@ def trajectory(depth, mode):
     )
     for ts, ax, az, a in [
         [2.55, 18, 4.52, tilt],
-        [3.12, -4.75, 3.62, tilt],
-        [3.36, -4.75, 2.02, tilt + 0.02],
-        [4.24, -5.35, -0.2, roll],
-        [4.4, -5.35, -0.1, roll],
+        [3.12, seat, 3.62, tilt],
+        [3.36, seat, 2.02, tilt + 0.02],
+        [4.24, seat - 0.6, -0.2, roll],
+        [4.4, seat - 0.6, -0.1, roll],
         [4.90, 13, 44, roll],
         [5.39, 88, 64, 0.04],
-        [5.98, 117, 75, -0.43],
-        [6.21, 117, 75, -0.43],
+        [5.98, 117, 75, release],
+        [6.21, 117, 75, release],
         [6.80, 119, 96, -0.21],
         [7.26, 125, 103, 0.0],
         [7.46, 125, 103, 0.0],

@@ -26,7 +26,7 @@ def build(args):
         batch.reset()
         return batch, batch.law.state.ticks, None
 
-    if args.task == "drive":
+    if args.task in ("drive", "both"):
         from demos.industrial.drive_nail.simulate import evaluate, make_batch
         control = "hover"
     else:
@@ -52,7 +52,7 @@ def episode(args, batch, evaluate):
     reports = [evaluate(data) for data in result]
     failures = []
     for i, report in enumerate(reports):
-        if args.task == "drive":
+        if args.task in ("drive", "both"):
             from demos.industrial.drive_nail.simulate import TURN
             row = result[i]
             a = row["trace"][:round(TURN*int(row["hz"]))]
@@ -92,7 +92,20 @@ def reset_check(batch, ticks):
     v = r.data.qvel.numpy().copy()
     if n > 1:
         assert not np.allclose(q[0, :7], q[1, :7])
+    # The guard must latch a transient solver overflow until reset
+    # without clearing diagnostics from any neighbor.
+    batch.validate()
+    flags = r.data.overflow.numpy().copy()
+    assert flags.shape == (n,)
+    r.data.overflow[:1].fill_(int(r.solver.import_mujoco()[1].OverflowType.EPA_HORIZON))
+    r.check_step()
+    r.data.overflow[:1].zero_()
+    r.check_step()
+    np.testing.assert_array_equal(r.invalid.numpy(), active.astype(np.int32))
     batch.reset(mask)
+    np.testing.assert_array_equal(r.invalid.numpy(), 0)
+    np.testing.assert_array_equal(r.data.overflow.numpy()[:1], 0)
+    np.testing.assert_array_equal(r.data.overflow.numpy()[1:], flags[1:])
     np.testing.assert_array_equal(ticks.numpy(), np.where(active, 0, 10))
     np.testing.assert_array_equal(r.data.qpos.numpy()[0], before[0])
     np.testing.assert_array_equal(r.data.qpos.numpy()[1:], q[1:])
@@ -142,12 +155,12 @@ def check(args, batch, ticks):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--task", choices=("hammer", "pull", "drive"), required=True)
+    ap.add_argument("--task", choices=("hammer", "pull", "drive", "both"), required=True)
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument("--num-envs", type=int, default=2)
     ap.add_argument("--steps", type=int, default=64)
     ap.add_argument("--warmup", type=int, default=64)
-    ap.add_argument("--episode", action="store_true", help="score complete drive or pull recordings")
+    ap.add_argument("--episode", action="store_true", help="score complete drive, pull or continuous drive-and-pull recordings")
     ap.add_argument("--negative", action="store_true", help="alternate positive and missed controls")
     ap.add_argument("--output", type=Path)
     args = ap.parse_args()
@@ -155,6 +168,8 @@ def main():
         ap.error("all counts must be positive")
     if args.negative and (not args.episode or args.num_envs < 2):
         ap.error("negative controls require --episode and at least two worlds")
+    if args.negative and args.task == "both":
+        ap.error("check negative controls on the individual drive and pull tasks")
     if args.episode and args.task == "hammer":
         ap.error("use check_nail.py --demo for a full hammer episode")
     start = time.perf_counter()
