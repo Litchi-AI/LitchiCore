@@ -136,7 +136,18 @@ def check_reset(env):
         for state in states for field in ("body_q", "body_qd", "joint_q", "joint_qd")
     ]
     saved = [v.clone() for v in buffers]
+    # Exercise the per-world capacity latch outside the scored rollout.
+    # Synthetic flags must never conceal a real capacity failure.
+    from demos.food.cherry_tomato_pick import mdp
+
+    if env.runtime.signal("solver_overflow").count_nonzero():
+        raise AssertionError("Unexpected solver overflow before reset")
+    backend.batch.capacity[-1, 0] = 1
+    env.runtime.refresh()
+    torch.testing.assert_close(mdp.workspace_violation(env), torch.arange(n, device=device) == n - 1)
     env.reset(env_ids=ids)
+    if env.runtime.signal("solver_overflow").count_nonzero() or mdp.workspace_violation(env).any():
+        raise AssertionError("Selected reset retained an invalid state")
     for current, old in zip(buffers, saved, strict=True):
         torch.testing.assert_close(current, old, atol=0, rtol=0)
     for k in ("hand_closure", "attachment_load", "fruit_detached", "tactile_pressure_Pa"):

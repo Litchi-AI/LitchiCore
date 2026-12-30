@@ -251,7 +251,11 @@ class PickBatch:
         fruit = self.fruit.clone()
         values["fruit_detached"] = fruit[:, :, 0]
         values["fruit_attachment_load"] = fruit[:, :, 1]
-        values["solver_overflow"] = self.capacity[:, :1].float()
+        # A truncated contact set cannot certify a harvest. Mask only this
+        # snapshot so reading signals cannot mutate the physical history.
+        overflow = self.capacity[:, :1]
+        values["solver_overflow"] = overflow.float()
+        values["success"].masked_fill_(overflow != 0, 0.0)
         if self.pressure is not None:
             values["tactile_pressure_Pa"] = self.pressure.clone()
         return values

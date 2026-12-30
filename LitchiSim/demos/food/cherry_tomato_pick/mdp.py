@@ -156,7 +156,12 @@ def dropped(env: Any) -> torch.Tensor:
 def workspace_violation(env: Any) -> torch.Tensor:
     left = signal(env, "left_tcp_pose")
     right = signal(env, "right_tcp_pose")
-    return ~(torch.isfinite(left).all(dim=-1) & torch.isfinite(right).all(dim=-1))
+    invalid = ~(torch.isfinite(left).all(dim=-1) & torch.isfinite(right).all(dim=-1))
+    # Legacy host-controlled presets do not expose a CUDA capacity signal.
+    overflow = env.runtime.signals().get("solver_overflow")
+    if overflow is not None:
+        invalid |= overflow.reshape(env.num_envs) != 0
+    return invalid
 
 
 def detached_metric(env: Any) -> torch.Tensor:

@@ -273,9 +273,12 @@ The [rollout](batch.py) consumes a CUDA tensor of shape `(worlds, 10)`.
 Every physics step updates both arms, contacts, loads, pressure and
 control history on the device. The controller holds both arms on an IK
 failure in that world. The `solver_overflow` signal retains the solver
-capacity flags until reset. Reject rollouts with nonzero flags. Selected
-resets clear both Newton state buffers, warm starts, attachments and
-feedback in place. Training samples XY, strength and mass on the GPU
+capacity flags until reset. Nonzero flags suppress success and terminate
+the affected episode as an invalid state. Newton reports shared contact
+buffer overflow in every world and local constraint overflow only in the
+affected world. Selected resets clear both Newton state buffers, warm
+starts, capacity flags, attachments and feedback in place.
+Training samples XY, strength and mass on the GPU
 using each world's episode counter. Identical seeds reproduce the new
 sampler's sequence, which differs from the host sampler.
 
