@@ -66,10 +66,11 @@ def _commands(motion, dt, horizon):
     t = np.arange(horizon + 1) * dt
     q = np.stack([grip_offset(time, motion)[0] for time in t])
     velocity = np.diff(q, axis=0) / dt
-    cmd = np.ones((horizon, 5), np.float32)
+    cmd = np.ones((horizon, 7), np.float32)
     cmd[:, 2] = np.where((t[:-1] >= motion.fill_start_s) & (t[:-1] < motion.fill_end_s + dt), 1, -1)
     cmd[:, 3] = velocity[:, 2] / 0.25
     cmd[:, 4] = velocity[:, 0] / 0.75
+    cmd[:, 5:] = q[:-1, [2, 0]]
     return cmd
 
 
@@ -109,6 +110,7 @@ class TrainingBatch:
         self._table = torch.as_tensor(_commands(motion, self.dt, self.horizon), device=self.device)
         self._all = torch.ones(num_envs, device=self.device, dtype=torch.bool)
         self._clock = wp.to_torch(self.state.tick)
+        self._jaw = wp.to_torch(self.state.jaw)
         self._input = wp.to_torch(self._action)
         self._outputs = tuple(wp.to_torch(a) for a in (self._obs, self._reward, self._success, self._failure))
 
@@ -188,7 +190,15 @@ class TrainingBatch:
         return self._outputs[0].clone()
 
     def nominal_actions(self):
-        return self._table.index_select(0, self._clock.clamp_max(self.horizon - 1))
+        # Track the commanded carriage path. A small velocity bias would
+        # otherwise accumulate throughout the entire fill and lift.
+        row = self._table.index_select(0, self._clock.clamp_max(self.horizon - 1))
+        command = row[:, :5].contiguous()
+        error = row[:, 5:] - self._jaw[:, :2].flip(1)
+        error -= error.clamp(-0.0001, 0.0001)
+        command[:, 3].add_(error[:, 0], alpha=5.0 / 0.25)
+        command[:, 4].add_(error[:, 1], alpha=5.0 / 0.75)
+        return command.clamp_(-1., 1.)
 
     @torch.no_grad()
     def step(self, actions):
@@ -203,5 +213,5 @@ class TrainingBatch:
         if self._graph is not None:
             torch.cuda.synchronize(self.device)
             self._graph = self._grid = self._partial = self.state = self.model = None
-            self._table = self._all = self._clock = self._input = self._outputs = None
+            self._table = self._all = self._clock = self._jaw = self._input = self._outputs = None
             self._action = self._obs = self._reward = self._success = self._failure = None

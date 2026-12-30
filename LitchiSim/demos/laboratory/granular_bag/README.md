@@ -59,7 +59,11 @@ and call `reset(mask)` with a CUDA boolean vector of length N for the
 finished worlds before reading the next observation. There is no internal
 reset. Only the nominal controller reads a per-world step index. It
 samples the lift and shake from [motion.py](motion.py) and opens the
-hopper during the fill. Replace its output with any normalized CUDA
+hopper during the fill. A proportional velocity correction tracks the
+measured carriage position on both axes with gain 5/s and a 0.1 mm
+deadband. It operates only in `nominal_actions()`, including when used
+as a residual reference. The commanded speeds stay within their limits.
+Direct actions bypass this controller. Replace its output with any normalized CUDA
 float32 action tensor of shape (N, 5).
 
 | Action index | Meaning for inputs from −1 to +1 |
@@ -91,7 +95,11 @@ are horizontal x, y and the heights of the left and right bottom edges.
 `step()` returns a float32 reward and two boolean flags per world. The
 reward is the change in a potential of 6 times the retained fraction,
 8 times that fraction times normalized lift, and 4 times normalized
-loaded travel. It charges for pressure squared and blocked flow.
+loaded travel, plus up to 2 for centering and settling. The last term
+multiplies retained fraction, normalized lift and normalized travel by
+`2 / (1 + abs(x)/0.012 + norm(body_speed)/0.035 + abs(grain_vx)/0.03)`
+in SI units. Moving away again forfeits the corresponding credit.
+The reward charges for pressure squared and blocked flow.
 Lift saturates at a 75 mm rise of the lower edge. Loaded travel integrates
 the absolute lateral velocity of the grain center of mass at policy
 cadence with the full dose inside and the floor raised. It saturates at

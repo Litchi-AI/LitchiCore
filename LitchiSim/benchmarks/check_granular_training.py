@@ -115,6 +115,19 @@ def check(batch):
     assert torch.equal(replay[:, 0], replay[:, 10])
     assert wp.to_torch(s.tick).tolist()[:2] == [660, 180]
     check_impulse(b)
+    # A constant 0.5% lateral velocity bias would integrate to 7.5 mm
+    # after two seconds. Compare feedback with a direct speed command.
+    b.reset(None)
+    for _ in range(60):
+        action = b.nominal_actions()
+        action[0, 4] += 0.005
+        action[1, 4] = 0.005
+        action[2, 4] -= 0.005
+        b.step(action)
+    x = wp.to_torch(s.jaw)[:, 0]
+    assert 0.0 < x[0] < 0.001 and -0.001 < x[2] < 0.0
+    assert 0.0074 < x[1] < 0.0076
+    assert torch.equal(x[3:], torch.zeros_like(x[3:]))
     b.reset(None)
     assert torch.equal(b.observe(), initial)
     assert not wp.to_torch(s.active).any()

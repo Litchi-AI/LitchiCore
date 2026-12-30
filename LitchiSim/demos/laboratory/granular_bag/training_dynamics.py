@@ -346,7 +346,11 @@ def measure(m: Model, s: State, dt: float, obs: wp.array2d[float], reward: wp.ar
     failure[e] = failed
     # Potential differences pay for delivered material, retained elevation
     # and actual loaded motion. A lost grip forfeits the carried load.
-    value = 6.0 * fill + 8.0 * fill * lift + 4.0 * agitation
+    # Pay for actual centering and settling after loaded agitation. The
+    # potential difference removes this credit again if the bag drifts.
+    residual = wp.abs(b[0]) / 0.012 + wp.length(w) / 0.035 + wp.abs(center[2]) / 0.03
+    stability = fill * lift * agitation / (1.0 + residual)
+    value = 6.0 * fill + 8.0 * fill * lift + 4.0 * agitation + 2.0 * stability
     if failed:
         value = -2.0
     effort = wp.length_sq(s.normal[e]) / (2.0 * m.compression * m.compression)
