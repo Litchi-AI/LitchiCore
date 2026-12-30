@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from litchisim.engine.frontend import HeadlessFrontend
+
 from demos.food.press_a_pot_of_coffee.appearance import glass
 
 from .basin import DRAIN_Z, NOZZLE
@@ -75,6 +77,8 @@ def show_water(setup, world):
             )
 
     def update(fe, t):
+        if isinstance(fe, HeadlessFrontend):
+            return
         snapshot(fe, t)
         skin = geometry()
         core = skin.copy()

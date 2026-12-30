@@ -5,6 +5,7 @@ from scipy.spatial.transform import Rotation
 import warp as wp
 
 from .lever import rack_radius
+from .online import Gate, LeverBatch
 
 _ACTIVE = wp.constant(int(newton.ParticleFlags.ACTIVE))
 
@@ -80,10 +81,19 @@ def _grip(d: Draw, required: wp.float64, p: Parameters):
 def _advance(draw: wp.array(dtype=Draw), p: Parameters, time: wp.float64, step: int,
              lever: wp.array2d(dtype=wp.float64), law: wp.array(dtype=wp.float64),
              axis: wp.array(dtype=wp.vec3d), load: wp.array(dtype=wp.float64),
-             force: wp.array(dtype=wp.vec3d), points: wp.array(dtype=wp.vec3)):
+             force: wp.array(dtype=wp.vec3d), points: wp.array(dtype=wp.vec3),
+             gate: wp.array(dtype=Gate), overshoot: wp.float64):
     d = draw[0]
-    d.rate = _flow(time, p, lever, law)
-    d.volume += d.rate * p.dt
+    if gate.shape[0] > 0:
+        # Intersect the last valve interval with the material step. The
+        # integral preserves a finite dose even if the supply runs out
+        # between MPM updates or the command changes during an interval.
+        target = gate[0].volume - gate[0].rate * overshoot
+        d.rate = wp.max(wp.float64(0.), target - d.volume) / p.dt
+        d.volume = wp.max(d.volume, target)
+    else:
+        d.rate = _flow(time, p, lever, law)
+        d.volume += d.rate * p.dt
     n = wp.float64(p.layer)
     owed = d.volume / (p.h * p.h * p.h) - wp.float64(d.emitted - p.initial)
     d.spawn = 0
@@ -220,6 +230,12 @@ class Inlet:
         m = machine
         self.machine = m
         self.device = m.model.device
+        self.lever = trace if isinstance(trace, LeverBatch) else None
+        if self.lever is not None:
+            trace = self.lever.trace
+            self.gate = self.lever.state
+        else:
+            self.gate = wp.empty(0, dtype=Gate, device=self.device)
         if trace.device != self.device or trace.dtype != wp.float64 or trace.ndim != 2 or trace.shape[1] != 5:
             raise ValueError("expected a resident five-column CUDA hinge trace")
         self.trace = trace
@@ -241,7 +257,8 @@ class Inlet:
         self.force = wp.zeros(1, dtype=wp.vec3d, device=self.device)
         self.failures = wp.zeros(2, dtype=int, device=self.device)
         self.samples = wp.array(layer_samples(m, m.model.particle_count), dtype=wp.vec3d, device=self.device)
-        self.law = wp.array(m.law.table_q, dtype=wp.float64, device=self.device)
+        table = m.law.table_q if self.lever is None else np.empty(0)
+        self.law = wp.array(table, dtype=wp.float64, device=self.device)
         pose, velocity, axis, load = kinematics(m, self.count)
         self.pose = wp.array(pose, dtype=wp.transform, device=self.device)
         self.velocity = wp.array(velocity, dtype=wp.spatial_vector, device=self.device)
@@ -283,8 +300,12 @@ class Inlet:
             self.force.zero_()
             wp.launch(_reaction, len(ids), inputs=[impulses, ids, m.mpm.collider_body_index, m.body_cup,
                       m.dt, self.force], device=self.device)
+        overshoot = 0.
+        if self.lever is not None:
+            overshoot = self.lever.advance_to(m.time + m.dt - self.warm)
         wp.launch(_advance, 1, inputs=[self.draw, self.params, m.time - self.warm, self.step, self.trace,
-                  self.law, self.axis, self.load, self.force, state.particle_q], device=self.device)
+                  self.law, self.axis, self.load, self.force, state.particle_q,
+                  self.gate, overshoot], device=self.device)
         s = state.mpm
         data = m.mpm._mpm_model
         wp.launch(_activate, len(m.layer), inputs=[self.draw, self.params, self.samples, state.particle_q,
@@ -306,6 +327,9 @@ class Inlet:
             raise RuntimeError("nonfinite active soft-serve particles")
         m.emitted = int(d['emitted'])
         m.valve_volume, m.flow_rate, m.face_speed = map(float, (d['volume'], d['rate'], d['speed']))
+        m.pending_volume = m.valve_volume - (m.emitted - m.initial) * m.spacing**3
+        if not np.isfinite(m.pending_volume) or m.pending_volume < -1.e-12:
+            raise RuntimeError("inlet admitted more material than the integrated dose")
         m.slip, m.slip_v, m.max_grip_ratio = map(float, (d['slip'], d['slip_v'], d['peak']))
         m.cup_force = self.force.numpy()[0].copy()
         return not wall_failure

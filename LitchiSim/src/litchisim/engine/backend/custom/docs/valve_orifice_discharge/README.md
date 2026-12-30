@@ -12,5 +12,17 @@ CUDA valves in float64. For positive aperture `A` and coefficient `Cd`,
 the signed flow `Q` satisfies
 `Δp = R Q + ρ Q abs(Q) / (2 (Cd A)²)`.
 The linear resistance `R` can come directly from `tube_resistance_batch`.
-The faucet's host controller still calls the scalar function through
-[`outlet.py`](../../../../../../../demos/household/run_and_shut_a_faucet/outlet.py).
+
+The [faucet](../../../../../../../demos/household/run_and_shut_a_faucet/gpu.py)
+evaluates the device function after each MuJoCo Warp hand and
+cartridge contact step. The aperture follows the measured angle.
+The outlet discharges into air, so a nonpositive pressure difference
+emits no water. The fixture carries the jet reaction of magnitude
+`ρ Q² / A_out`. Water parcels reach a horizontal drain plane after
+ballistic flight. Independent queues retain their mass, launch speed
+and arrival time across closure and reopening. A CUDA mask resets
+selected fixtures including all parcels still in flight.
+
+[check_online_flow.py](../../../../../../../benchmarks/check_online_flow.py)
+can run a full faucet controller with zero pressure and failed regrasp
+controls. The separate SPH replay resolves basin impact and runoff.

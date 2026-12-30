@@ -29,6 +29,7 @@ from .lever import LeverSim, lever_frame, rack_radius
 from .materials import TILE, machine_looks
 from .physics import FlowLaw, build_solver, flow_measures, particle_mass
 from .robot import SoftServeRobot
+from .online import LeverBatch
 from .robot_look import robot_meshes
 from .serve_surface import ServeSurface
 
@@ -70,7 +71,8 @@ class Audit:
             & (rn < m.flow.r_port+cfg['machine']['flow']['wall'])
         below_cap = points[:, 2] < m.origin[2]
         rim = np.r_[local[(r < outer+.01) & below_cap, 2], 0.].max()
-        return dict(t=round(shot_t, 4), opening_mm=self.opening(shot_t)*1e3, q_ml_s=m.flow_rate*1e6, active=m.emitted,
+        return dict(t=round(shot_t, 4), opening_mm=self.opening(shot_t)*1e3, q_ml_s=m.flow_rate*1e6,
+                    pending_ml=m.pending_volume*1e6, active=m.emitted,
                     cup_fz=float(m.cup_force[2]), grip_ratio=m.max_grip_ratio, slip_mm=m.slip*1e3,
                     in_cup_wall=int(in_wall.sum()), in_cup_floor=int(in_floor.sum()),
                     outside_cup_below_rim=int(outside_below_rim.sum()), in_cap_wall=int(in_cap.sum()),
@@ -89,14 +91,12 @@ def capture(cfg, out, *, device='cuda:0'):
     times = np.arange(frames)/fps
     # The lever moves only through the hand's contact (MuJoCo); the gate follows it through the rack.
     law = FlowLaw(cfg, FlowPath(cfg['machine']['flow']))
-    trace = LeverSim(cfg, robot.kin, law.pressure).run(0., cfg['sim']['duration'], robot.set_time, device=device)
-    lever_rows = trace.numpy()  # Rendering and audit only.
-    np.save(out/'lever.npy', lever_rows)
-    opening = lever_opening(cfg, lever_rows)
+    trace = LeverBatch(LeverSim(cfg, robot.kin, law.pressure), law, 0., cfg['sim']['duration'],
+                       robot.set_time, device=device)
     solver = build_solver(cfg, trace, lambda t: robot.cup_pose(t-warm), device=device, law=law,
                           hand=(robot.left_hand_hulls(), lambda t: robot.left_hand_poses(t-warm)))
     m = solver.machine
-    audit = Audit(cfg, solver, opening)
+    audit = Audit(cfg, solver, lambda t: rack_radius(cfg)*max(0., trace.angle(t)))
     dt = solver.dt
     every = round(1/(fps*dt))
     if not np.isclose(every*dt*fps, 1.):
@@ -120,7 +120,7 @@ def capture(cfg, out, *, device='cuda:0'):
         record['left_q'].append(left)
         record['right_q'].append(right)
         record['cup'].append(m.cup_T(m.time))
-        record['lever'].append(np.interp(shot_t, lever_rows[:, 0], lever_rows[:, 1]))
+        record['lever'].append(trace.angle(shot_t))
         record['emitted'].append(m.emitted)
         rows.append(audit.frame(p[:m.emitted], shot_t))
         if i % 30 == 0:
@@ -129,6 +129,8 @@ def capture(cfg, out, *, device='cuda:0'):
                   f'disp {r["dispensed_kg"]*1e3:.1f} g valve {r["valve_kg"]*1e3:.1f} g peak {r["peak_above_rim_mm"]:.1f} mm '
                   f'slip {r["slip_mm"]:.2f} grip {r["grip_ratio"]:.2f} wall {time.time()-start:.0f}s', flush=True)
     particles.flush()
+    trace.validate()
+    np.save(out/'lever.npy', trace.trace[:trace.cursor].numpy())
     record = {k: np.asarray(v) for k, v in record.items()}
     record.update(left_hand_q=robot.left_hand_q, right_hand_q=robot.right_hand_q, initial=m.initial,
                   spacing=m.spacing, layer=len(m.layer))

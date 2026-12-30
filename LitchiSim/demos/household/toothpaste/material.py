@@ -367,38 +367,9 @@ class Plug(NewtonMPMSolver):
         return n
 
 
-def solve(
-    q,
-    volume,
-    rate=800,
-    dx=0.0009,
-    its=56,
-    strength=60.0,
-    elastic=15000.0,
-    viscosity=17.5,
-    friction=0.6,
-    mu=0.15,
-    depth=0.003,
-    gamma=0.055,
-    young=YOUNG,
-):
-    """Advance the physical particles on the same step as the moving tools."""
-    wp.config.use_precompiled_headers = False
-    wp.config.log_level = wp.LOG_WARNING
-    wp.set_device("cuda:0")
-    if rate % 200 or rate < 400:
-        raise ValueError("Choose a multiple of 200 Hz from 400 Hz for paired MPM steps")
-    # The continuous hydraulic volume fixes the thickness of each slice.
-    # Only whole slices enter the last 3 mm of the bore. Newly admitted
-    # particles have positive mass and are never prescribed again.
-    h = dx / 2
-    per = round(EXIT / h**2)
-    strokes = max(1, round(volume[-1] / (h * EXIT)))
-    if volume[-1] > 0 and strokes > 1:
-        h = volume[-1] / (strokes * EXIT)
-    layers = max(4, round(depth / h))
-    depth = h * layers
-    poses, distance = trajectories(q, volume, depth, rate)
+def build_plug(poses, distance, *, depth, h, per, layers, strokes, rate, dx, its,
+               strength, elastic, viscosity, friction, mu, gamma, young):
+    """Build the same particle domain for offline and online tool motion."""
     tools = Tools(poses, rate, depth, friction, mu)
     tools.young = young
     tools.viscosity = viscosity
@@ -441,6 +412,45 @@ def solve(
     m = Plug(pts, dvol, tools, mat, dx, its)
     if np.any(m.solver._mpm_model.collider.material_adhesion.numpy()):
         raise RuntimeError("This experiment requires zero adhesion on every collider")
+    return m, tools, count, dvol
+
+
+def solve(
+    q,
+    volume,
+    rate=800,
+    dx=0.0009,
+    its=56,
+    strength=60.0,
+    elastic=15000.0,
+    viscosity=17.5,
+    friction=0.6,
+    mu=0.15,
+    depth=0.003,
+    gamma=0.055,
+    young=YOUNG,
+):
+    """Advance the physical particles on the same step as the moving tools."""
+    wp.config.use_precompiled_headers = False
+    wp.config.log_level = wp.LOG_WARNING
+    wp.set_device("cuda:0")
+    if rate % 200 or rate < 400:
+        raise ValueError("Choose a multiple of 200 Hz from 400 Hz for paired MPM steps")
+    # The continuous hydraulic volume fixes the thickness of each slice.
+    # Only whole slices enter the last 3 mm of the bore. Newly admitted
+    # particles have positive mass and are never prescribed again.
+    h = dx / 2
+    per = round(EXIT / h**2)
+    strokes = max(1, round(volume[-1] / (h * EXIT)))
+    if volume[-1] > 0 and strokes > 1:
+        h = volume[-1] / (strokes * EXIT)
+    layers = max(4, round(depth / h))
+    depth = h * layers
+    poses, distance = trajectories(q, volume, depth, rate)
+    m, tools, count, dvol = build_plug(
+        poses, distance, depth=depth, h=h, per=per, layers=layers, strokes=strokes,
+        rate=rate, dx=dx, its=its, strength=strength, elastic=elastic, viscosity=viscosity,
+        friction=friction, mu=mu, gamma=gamma, young=young)
     stride = rate // 100
     positions = [m.particles_np().copy()]
     for i in range(1, len(q)):

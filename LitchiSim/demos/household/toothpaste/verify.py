@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .paste import BORE_LENGTH, OFFSET, WEIGHT, YIELD
+from .paste import BORE_LENGTH, EXIT, OFFSET, WEIGHT, YIELD
 from .scene import HOLE, TIP, M
 
 
@@ -97,6 +97,26 @@ def evaluate(a):
     threshold = 2 * BORE_LENGTH * YIELD / HOLE
     supplied = (counts - counts[0]) * dv
     error = supplied - f[start:, 4]
+    if "inlet_storage" in a:
+        # Online layers have invariant thickness. The partially advanced
+        # next plug stays in the die until its full mass has been supplied.
+        pending = a["inlet_storage"]
+        layer = round(EXIT / (float(a["dx"]) / 2)**2) * dv
+        if pending.shape != counts.shape or not np.all((pending >= 0.) & (pending < layer)):
+            raise ValueError("invalid online inlet storage")
+        if "upstream_priming" in a:
+            priming = a["upstream_priming"]
+            live = a["resolved_count"]
+            if not (np.all((priming == 0.) | (priming == counts[0] * dv))
+                    and np.all(np.diff(priming) <= 0.)
+                    and np.all(live >= 0) and np.all(np.diff(live) >= 0)):
+                raise ValueError("invalid transition from unyielded bore to native particles")
+            np.testing.assert_allclose(live * dv + priming, counts * dv, atol=1.e-15, rtol=0.)
+            error = (live * dv + priming - counts[0] * dv) - f[start:, 4]
+        error += pending
+        if not np.all(np.abs(error) < 1e-12):
+            raise ValueError("lost material between the pressure solve and the inlet")
+        np.testing.assert_array_equal(a["applied"][1:], a["wrench"][:-1])
     airborne = (~inside & ~bed & ~counter).sum() * unit
     table = float(counter.sum() * unit)
     # Measure continuity on the way out of the tube as well as at 7 s.
@@ -270,7 +290,11 @@ def evaluate(a):
         "viscosity_pa_s": float(a["viscosity"]),
         "material_hz": int(a["rate"]),
         "cell_mm": float(a["dx"] * 1000),
-        "backend": "MuJoCo offline reference + CUDA Newton implicit MPM",
+        "backend": ("CUDA MuJoCo-Warp and online Newton implicit MPM" if "inlet_storage" in a
+                    else "Offline host controller with CUDA Newton rigid and implicit MPM"),
+        "pending_ml": float(a["inlet_storage"][-1] * 1e6) if "inlet_storage" in a else 0.,
+        "upstream_priming_ml": float(a["upstream_priming"][-1] * 1e6) if "upstream_priming" in a else 0.,
+        "resolved_particles": int(a["resolved_count"][-1]) if "resolved_count" in a else int(counts[-1]),
     }
 
 

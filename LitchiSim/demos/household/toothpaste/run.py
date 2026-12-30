@@ -19,6 +19,8 @@ def main(argv=None, prog=None):
     mode.add_argument("--record", type=Path)
     mode.add_argument("--out", type=Path)
     parser.add_argument("--config", type=Path)
+    parser.add_argument("--offline-reference", action="store_true",
+                        help="run the original multi-pass host controller with CUDA rigid and MPM solvers")
     parser.add_argument("--renderer-python", type=Path)
     parser.add_argument(
         "--view", choices=["paired", "contact", "wide", "nozzle"], default="contact"
@@ -72,7 +74,15 @@ def main(argv=None, prog=None):
     folder = opt.record or opt.out
     if folder and folder.exists():
         parser.error("Choose a new recording directory")
-    record = simulate(**cfg, control=opt.control)
+    if opt.offline_reference:
+        record = simulate(**cfg, control=opt.control)
+    else:
+        from .online_material import OnlinePaste
+
+        scene = OnlinePaste(**cfg, control=opt.control)
+        for _ in range(scene.rig.bins):
+            scene.step()
+        record = scene.record()
     if folder:
         folder.mkdir(parents=True)
         np.savez_compressed(folder / "record.npz", **record)

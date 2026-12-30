@@ -27,20 +27,22 @@ interpreter. The normal view includes the hand, handle, spout and drain.
 The [valve law](outlet.py) predicts flow from pressure drop, area, discharge
 coefficient, density and line resistance. At a fixed pressure, close the aperture to
 check zero flow, then reopen it and check the pressure balance. The line uses shared
-tube resistance. The local `FreeJet` fall and drain tests track this outlet's water
-budget. The particle replay is outside the default solver count.
+tube resistance. The CUDA [controller](gpu.py) tracks the mass of parcels in flight and
+at the drain. Its fixed spout carries the jet thrust. The hinged lever
+receives the opposing finger forces. The particle replay is outside the default solver count.
 
 ## What the replay measures
 
 Newton's SolverMuJoCo solves the passive lever, travel limits and opposed finger contacts.
 `DexterousHand` regrips at the observed angle. The shared [`hydraulics`](../../../src/litchisim/engine/backend/custom/hydraulics.py)
-module supplies the tube resistance. The [outlet](outlet.py) combines it with the valve opening to determine the
+module supplies the tube resistance. The [controller](gpu.py) combines it with the measured valve opening to determine the
 discharge. The default `faucet.supply_pressure_pa` is 93000 Pa. The aerator
 uses its full-open rating at 145000 Pa to determine the wetted area and
 entrained gas. Reducing `faucet.closing_fraction` leaves the valve open.
 
-The fast headless check uses `FreeJet` for the flight time to a horizontal
-outlet plane. Its `measurements.json` values during rendering describe the
+The headless check uses ballistic flight to a horizontal drain plane.
+A parcel keeps its launch velocity and volume when the lever shuts.
+The display reconstructs the active parcels at each camera sample. Its `measurements.json` values during rendering describe the
 hand, valve and reference flight. Use `runoff.json` for the rendered water
 budget, wall contacts and drain crossings at each camera frame.
 
@@ -58,3 +60,17 @@ The surface renderer reconstructs the jet, shallow sheet and free droplets.
 Two small scattering proxies per visible packet approximate the appearance
 of entrained air. The model omits gas pressure feedback, coalescence and
 dissolution. The replay does not feed water forces back into the hand.
+
+## Batch control
+
+Set `sim.num_envs` before building the scene. The resulting
+`setup.runtime_backend.gpu` exposes float64 `pressure` in Pa,
+`fraction` for the regrasp command, `state` for the measured loads
+and dose, and `rigid.data` for the articulated hand and cartridge.
+Enable `external` per world to supply `actions` with wrist anchor xyz
+in metres, yaw in radians and the grip fraction. Keep these arrays
+on the same CUDA stream. Call `step()` once per millisecond and use
+`reset(mask)` with a device bool per world. Inputs persist across reset.
+
+Run `python -m benchmarks.check_online_flow faucet --num-envs 3 --perturb --steps 0`
+for ordinary operation, zero supply pressure and missed regrasp.

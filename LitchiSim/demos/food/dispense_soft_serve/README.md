@@ -104,16 +104,28 @@ The film replays the recorded states; only the display differs from the simulati
 
 ## CUDA execution and checks
 
-The hand-driven hinge is a one-way input to the MPM inlet. `LeverSim`
-solves it first with Newton's SolverMuJoCo on the selected CUDA device. The only
-precomputed arm inputs are prescribed FK transforms and their velocities.
-The hinge trace remains on CUDA for gate interpolation. The copy in
-`lever.npy` is used for diagnostics and rendering. Capsule-to-mesh contact
-in MuJoCo Warp admits at most one contact per pair. Contact loads and
-hinge angles can differ from the double-precision MuJoCo reference.
+[LeverBatch](online.py) advances the real spring hinge and collision
+solids at 2 kHz. Its per-world CUDA inputs are extra hand velocity
+`actions` in m/s, `pressure` in Pa and reservoir `capacity` in m³.
+Pressure loads the sliding gate through its existing dry friction
+constraint. Each step inverts the Bingham relation for the three
+sections at the measured opening and integrates the common flux.
+The inlet consumes that integral on its own 480 Hz clock, including
+the partial last lever interval. A change to pressure or hand velocity
+can affect the next step. The hinge trace in `lever.npy` is recorded
+for diagnostics and rendering.
 
-`device.Inlet` integrates the hydraulic table and grip state from the
-live cup reaction. The original random stream supplies stamps relative
+The kinematic hands use the original FK trajectories. Capsule-to-mesh
+contact in MuJoCo Warp admits at most one contact per pair. Contact loads
+and angles can differ from the double-precision MuJoCo reference.
+Use `reset(mask)` on a standalone batch to reset selected worlds with
+a CUDA bool mask. Controls persist until the caller writes new inputs.
+`python -m benchmarks.check_online_flow soft-serve --num-envs 4 --perturb --steps 0`
+checks normal operation, zero pressure, missed contact and a small supply.
+The batched controller covers hand, lever and nozzle flow. The full
+particle scene couples a single lever to a single cap and cup.
+
+`device.Inlet` integrates grip slip from the live cup reaction. The original random stream supplies stamps relative
 to the current nozzle layer. Emission uses the actual dose and the
 position of the preceding layer. Activation updates both Newton masks
 and the material volume in place. This path requires identical masses,

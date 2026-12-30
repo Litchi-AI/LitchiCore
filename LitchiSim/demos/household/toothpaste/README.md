@@ -39,7 +39,7 @@ targets, attachments or tool supports.
 ## Solver scope
 
 The [runner](run.py) reads [the default configuration](../../../configs/toothpaste.yaml).
-The [offline reference](simulate.py) combines Newton's SolverMuJoCo on CUDA for the
+The [online drive](online.py) combines Newton's SolverMuJoCo on CUDA for the
 two robots and free tools with the existing Newton implicit MPM solver on
 CUDA for the paste. The [controller](motion.py) applies bounded torques at
 2,500 Hz. Opposing fingertips carry both tools. The thumb can back off
@@ -47,7 +47,7 @@ on the return stroke if its last 10 ms of mean contact load exceed twice
 the tube weight. This correction affects finger targets only.
 
 The passive [tube wall](scene.py) has a 600 N/m spring and 2.3 N s/m
-damping. [Reservoir.advance](paste.py) uses an effective area of 340 mm²
+damping. The [pressure law](paste.py) uses an effective area of 340 mm²
 and a lumped stiffness of 40 GPa/m³. Gauge pressure depends on displaced
 volume minus the integrated flow and pushes back against the thumb.
 The outlet discharges to ambient pressure. Gravity head enters the
@@ -60,7 +60,14 @@ is 17.5 Pa s and density is 1,320 kg/m³.
 [Material transport](material.py) reuses
 [`NewtonMPMSolver`](../../../src/litchisim/engine/backend/newton_mpm.py)
 and the inlet pattern of [soft serve](../../food/dispense_soft_serve/physics.py).
-The last approximately 3 mm of the nozzle are initially filled. The
+The last approximately 3 mm of the nozzle are initially filled.
+Before yield this mass belongs to the reservoir. Its display samples
+carry no MPM forces. The first pressure-driven discharge or contact
+of the exposed bore face with the bristle envelope or counter transfers
+the entire fill to native particles. This switch is one way. The
+`upstream_priming` and `resolved_count` records account for both sides.
+The contact check uses the brush envelope at the rigid step rate.
+The
 upstream cross-section samples the moving tube velocity plus Q/A along
 its axis. Newton uses zero-mass quadrature samples for that velocity
 boundary inside the bore. These samples do not enter the dose or mesh.
@@ -125,11 +132,30 @@ The [renderer](visual.py) reconstructs a density isosurface from particle
 positions. Fine droplets below the display threshold still enter the
 particle accounting.
 
-This is an offline partitioned calculation. An initial robot solve drives
-the moving MPM boundaries. Native collider impulses give 10 ms mean
-forces and torques about the tuft centre. A second robot solve applies
-this measured wrench to the free brush and a fresh MPM pass follows
-the resulting motion. The verifier bounds the change in head position.
+The [coupled scene](online_material.py) advances the arms and material
+in 10 ms exchange windows. Every window keeps the measured tool poses
+and cumulative discharge at the rigid tick rate. Native MPM interpolates
+only across adjacent completed ticks. The measured 10 ms mean brush
+wrench acts on the free brush in the next window. A simultaneous
+uncoupled rigid world measures head displacement for the verifier.
+The two worlds share the same nominal commands. Neither reads the
+other world's future motion. The fixed particle spacing leaves less
+than a layer of pending material at the inlet. The verifier checks
+that this inventory plus the activated volume equals the integrated
+flow throughout the episode, and that the transferred wrench matches
+the measured contact impulse. Use `--offline-reference` for the
+[original multi-pass controller](simulate.py).
+
+The standalone `TubeBatch` supports independent pairs of arms,
+squeeze joints and reservoirs. Its `actions` array holds 58 joint
+targets in radians. Enable `external` on the worlds to be controlled,
+call `step()` per rigid tick, and use a CUDA bool mask for `reset(mask)`.
+The brush `reaction` is a world-frame wrench about the head centre.
+The complete native particle scene couples one pair of arms to one
+material domain. Batch observations alone cannot establish deposition,
+bridging or retention. Check reservoir depletion and reset with
+`python -m benchmarks.check_online_flow toothpaste --num-envs 3 --perturb --steps 0`.
+
 The reservoir accounts for outflow weight and momentum. This model omits
 feedback from exterior paste to the bore pressure, fully converged
 two-way robot coupling, independent contact with individual filaments,

@@ -1,6 +1,8 @@
 """Valve-gated Bingham inflow into native MPM, with a friction-capped cup grip."""
 from __future__ import annotations
 
+from functools import cached_property
+
 import newton
 import numpy as np
 import warp as wp
@@ -46,7 +48,11 @@ class FlowLaw:
         target = cfg['machine']['draw_rate_g_s']*1e-3/self.ss['density']
         self.pressure = self.drop(target, self.full)
         self.table_s = np.linspace(0., self.full, 129)
-        self.table_q = np.array([self.flow_at(s) for s in self.table_s])
+
+    @cached_property
+    def table_q(self):
+        """Reference table for offline traces and scalar checks."""
+        return np.array([self.flow_at(s) for s in self.table_s])
 
     def drop(self, q, opening):
         area = self.flow.open_area(opening)

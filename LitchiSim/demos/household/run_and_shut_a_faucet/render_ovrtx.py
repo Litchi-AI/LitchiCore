@@ -30,16 +30,15 @@ def capture(demo, args, out):
     )
     capture.meta.update(demo=NAME, dt=setup.dt, every=setup.every, view_up="z")
     setup.register(capture)
-    trace = []
     # Match the runner and the SPH substeps. Frame zero follows step zero.
     for i in range(round(setup.duration / setup.dt)):
         t = i * setup.dt
         setup.step(t, {})
-        trace.append(world.rate)
         if i % setup.every == 0:
             setup.snapshot(capture, t)
             capture.frame(t)
     report = setup.verify()
+    trace = world.gpu.trace.numpy().tolist()
     report.update(
         dt=setup.dt,
         every=setup.every,

@@ -12,11 +12,12 @@ from scipy.spatial.transform import Rotation
 from litchisim.engine.runner import DemoSetup
 
 from .appearance import lever_parts, machine_parts
-from .lever import LeverSim, lever_frame
+from .lever import LeverSim, lever_frame, rack_radius
 from .machine import FlowPath, cup_mesh
 from .physics import FlowLaw, active_points, build_solver
-from .render_ovrtx import Audit, lever_opening
+from .render_ovrtx import Audit
 from .robot import SoftServeRobot
+from .online import LeverBatch
 
 
 def build(cfg):
@@ -24,13 +25,13 @@ def build(cfg):
     warm = cfg['sim']['warmup_seconds']
     law = FlowLaw(cfg, FlowPath(cfg['machine']['flow']))
     device = cfg.get("device", "cuda:0")
-    trace = LeverSim(cfg, robot.kin, law.pressure).run(0., cfg['sim']['duration'], robot.set_time, device=device)
-    lever_rows = trace.numpy()  # Snapshot and final report only.
+    trace = LeverBatch(LeverSim(cfg, robot.kin, law.pressure), law, 0., cfg['sim']['duration'],
+                       robot.set_time, device=device)
     solver = build_solver(cfg, trace, lambda t: robot.cup_pose(t-warm),
                           hand=(robot.left_hand_hulls(), lambda t: robot.left_hand_poses(t-warm)),
                           device=device, law=law)
     m = solver.machine
-    audit = Audit(cfg, solver, lever_opening(cfg, lever_rows))
+    audit = Audit(cfg, solver, lambda t: rack_radius(cfg)*max(0., trace.angle(t)))
     every = round(1/(cfg['render']['fps']*solver.dt))
     steps = 0
     kin = robot.kin
@@ -62,7 +63,7 @@ def build(cfg):
         fe.update_particles('soft_serve', p)
         T = m.cup_T(m.time)
         fe.update_pose('cup', T[:3, 3], Rotation.from_matrix(T[:3, :3]).as_quat())
-        angle = float(np.interp(t, lever_rows[:, 0], lever_rows[:, 1]))
+        angle = trace.angle(t)
         q = Rotation.from_matrix(R0 @ Rotation.from_rotvec([0., angle, 0.]).as_matrix()).as_quat()
         for name, _, _ in lever_parts(cfg['lever']):
             fe.update_pose(f'lever/{name}', pivot, q)
@@ -75,6 +76,7 @@ def build(cfg):
         solver.step()
 
     def verify():
+        trace.validate()
         wall_clear = m.observe()
         final = audit.frame(active_points(solver), m.time-warm)
         checks = dict(finite=final['finite'], grip_held=abs(final['slip_mm']) < 2.,
