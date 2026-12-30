@@ -1,10 +1,8 @@
 """Ballistic fluid parcels between a moving outlet and a task-specific receiver."""
 
-import math
-
 import numpy as np
 
-from litchisim.engine.backend.custom.hydraulics import positive
+from litchisim.engine.backend.custom.hydraulics import liquid_orifice_flow as liquid_orifice_flow
 
 
 class FreeJet:
@@ -75,35 +73,3 @@ class FreeJet:
                     self.outlet_radius,
                 ),
             )
-
-
-def liquid_orifice_flow(
-    pressure_drop_pa,
-    area_m2,
-    discharge_coefficient,
-    density_kg_m3,
-    line_resistance_pa_s_m3=0.0,
-):
-    """Signed incompressible flow through a contraction and linear line loss in series."""
-    rho = positive(density_kg_m3, "density")
-    cd = positive(discharge_coefficient, "discharge coefficient")
-    dp, area, resistance = map(
-        float, (pressure_drop_pa, area_m2, line_resistance_pa_s_m3)
-    )
-    if (
-        not all(map(math.isfinite, (dp, area, resistance)))
-        or min(area, resistance) < 0
-        or cd > 1
-    ):
-        raise ValueError("invalid pressure, area, resistance or discharge coefficient")
-    if dp == 0 or area == 0:
-        return 0.0
-    # Solve |dp| = R |Q| + rho Q² / (2 (Cd A)²), stable at small openings.
-    conductance = cd * area
-    scaled_line = resistance * conductance
-    return (
-        2
-        * dp
-        * conductance
-        / (scaled_line + math.hypot(scaled_line, math.sqrt(2 * rho * abs(dp))))
-    )

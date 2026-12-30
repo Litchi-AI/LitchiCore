@@ -1,4 +1,4 @@
-"""Conservative reduced-order gas/liquid capillary coupling, in SI units."""
+"""Tube flow, valve discharge and reduced-order capillary coupling, in SI units."""
 from dataclasses import dataclass
 import math
 import numpy as np
@@ -38,6 +38,38 @@ def bingham_tube_flow(pressure_drop_pa, radius_m, length_m, yield_stress_pa, pla
     ratio = yield_stress / wall
     q = math.pi * radius ** 4 * abs(dp) / (8 * viscosity * length) * (1 - 4 * ratio / 3 + ratio ** 4 / 3)
     return math.copysign(q, dp)
+
+
+def liquid_orifice_flow(
+    pressure_drop_pa,
+    area_m2,
+    discharge_coefficient,
+    density_kg_m3,
+    line_resistance_pa_s_m3=0.0,
+):
+    """Signed incompressible flow through a contraction and linear line loss in series."""
+    rho = positive(density_kg_m3, "density")
+    cd = positive(discharge_coefficient, "discharge coefficient")
+    dp, area, resistance = map(
+        float, (pressure_drop_pa, area_m2, line_resistance_pa_s_m3)
+    )
+    if (
+        not all(map(math.isfinite, (dp, area, resistance)))
+        or min(area, resistance) < 0
+        or cd > 1
+    ):
+        raise ValueError("invalid pressure, area, resistance or discharge coefficient")
+    if dp == 0 or area == 0:
+        return 0.0
+    # Solve |dp| = R |Q| + rho Q² / (2 (Cd A)²), stable at small openings.
+    conductance = cd * area
+    scaled_line = resistance * conductance
+    return (
+        2
+        * dp
+        * conductance
+        / (scaled_line + math.hypot(scaled_line, math.sqrt(2 * rho * abs(dp))))
+    )
 
 
 def pendant_drop_volume(radius_m, tension_n_m, density_kg_m3, gravity_m_s2=9.81):

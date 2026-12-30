@@ -5,7 +5,8 @@ import math
 import numpy as np
 import warp as wp
 
-from litchisim.engine.backend.custom.hydraulics import bingham_tube_flow
+from litchisim.engine.backend.custom.hydraulics import bingham_tube_flow, positive
+from litchisim.engine.backend.custom.hydraulics_batch import bingham_tube_flow as flow_device
 
 from .model import AREA, BASE_Z, BEARING, HEIGHT, NOSE, RAD, WALL, N
 
@@ -21,12 +22,25 @@ SPAN = 0.005
 RESERVOIR = 0.000052
 D = wp.float64
 CROSS = wp.constant(D(EXIT))
+TUBE_RADIUS = wp.constant(D(BORE))
+TUBE_LENGTH = wp.constant(D(LENGTH))
+YIELD_STRESS = wp.constant(D(TAU))
+PRESSURE_STEP = 5
+TABLE_SIZE = 40000 // PRESSURE_STEP + 1
 
 
 def table(viscosity):
-    return np.array(
-        [bingham_tube_flow(p, BORE, LENGTH, TAU, viscosity) for p in range(0, 40001, 5)]
-    )
+    """Offline scalar reference for the shared nozzle lookup table."""
+    return np.array([
+        bingham_tube_flow(i * PRESSURE_STEP, BORE, LENGTH, TAU, viscosity)
+        for i in range(TABLE_SIZE)
+    ])
+
+
+@wp.kernel(enable_backward=False)
+def _tabulate(viscosity: D, rates: wp.array(dtype=D)):
+    i = wp.tid()
+    rates[i] = flow_device(D(i * PRESSURE_STEP), TUBE_RADIUS, TUBE_LENGTH, YIELD_STRESS, viscosity)
 
 
 @wp.func
@@ -100,7 +114,7 @@ def extrude(
     back = wp.max(0.0, depth - gap) * 8.0e5
     dp = wp.clamp(pressure + head - back, 0.0, 40000.0)
     u = dp * 0.2
-    lo = wp.min(7999, int(u))
+    lo = wp.min(TABLE_SIZE - 2, int(u))
     rate = wp.lerp(table[lo], table[lo + 1], D(u - float(lo)))
     dv = wp.min(wp.max(D(0.0), D(RESERVOIR) - out), rate * D(dt))
     stats[e, 0] += dv
@@ -192,7 +206,11 @@ class Cream:
     def __init__(self, rigid, m, viscosity):
         self.a = rigid
         self.bag = m.body("bag").id
-        self.table = wp.array(table(viscosity), dtype=D)
+        self.table = wp.empty(TABLE_SIZE, dtype=D)
+        wp.launch(
+            _tabulate, TABLE_SIZE, inputs=[D(positive(viscosity, "plastic viscosity"))],
+            outputs=[self.table], device=self.table.device,
+        )
         self.surface = wp.zeros((rigid.num_envs, COLUMNS * ROWS), dtype=D)
         self.stats = wp.zeros((rigid.num_envs, 20), dtype=D)
 
