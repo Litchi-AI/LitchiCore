@@ -198,12 +198,14 @@ class TeaTask:
         frontend.update_scalar('tea/emitted',self.emitted)
 
     def verify(self):
+        q = self.state_0.particle_q.numpy().reshape(self.num_envs, self.stride, 3)
+        return self.verify_batch(self.gpu.diagnostic_rows(), q)
+
+    def verify_batch(self, rows, q):
         self.results = []
         self.failures = {}
         usage = self.gpu.capacity(self)
-        rows = self.gpu.diagnostic_rows()
-        q = self.state_0.particle_q.numpy().reshape(self.num_envs, self.stride, 3)
-        for world in range(self.num_envs):
+        for world in range(len(q)):
             try:
                 self.gpu.observe(self, world, rows=rows)
                 self.results.append(self._verify(q[world]))

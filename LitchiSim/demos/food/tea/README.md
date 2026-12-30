@@ -113,3 +113,38 @@ charges the entire membrane resultant against the friction budget because
 the pad normal is unknown. It omits bending moments, viscous grip loads,
 rolling and recapture. Use `python -m benchmarks.check_patch_grip --case tea`
 to compare a strong grasp and a weak grasp at the same time.
+
+### Streaming full-resolution training worlds
+
+`StreamingTea(cfg, width=32)` in [streaming.py](streaming.py) retains sheet
+and leaf positions, velocities, live masses, emission records, grip state
+and diagnostics for every world on the selected GPU. It reuses a Newton
+collision and integration workspace across groups. The configured number
+of worlds must be divisible by the workspace width when the batch exceeds
+one group. Each group advances all eight native substeps. The mesh,
+per-feature contact capacities, material and verifier are unchanged.
+
+```python
+from demos.food.tea.streaming import StreamingTea
+
+cfg["sim"]["num_envs"] = 4096
+sim = StreamingTea(cfg, width=32)
+try:
+    for _ in range(sim.steps):
+        sim.step()  # or pass one CUDA float32 normal force per world
+    result = sim.verify()
+finally:
+    sim.close()
+```
+
+All worlds share the motion clock. `reset()` restarts the batch. Configure
+per-world leaf velocity offsets with `sim.state.offset` after reset. Read
+`sim.state.q` and `sim.state.released` for observations. The native workspace
+contains only the most recent group. Rendering still uses the standard
+scene. Capacity checks aggregate the maximum over every step and group.
+
+Run `python -m benchmarks.check_tea_stream --num-envs 4096 --width 32 --steps 1`
+to check capacity, mixed hand commands and the transfer of live state.
+The test reports the error between repeated native trials separately from
+the error introduced by grouping. A single step cannot verify a complete
+pour or show sustained training speed.
