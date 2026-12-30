@@ -159,7 +159,10 @@ def _solve(
 class AttachmentBatch:
     """Persistent device buffers for disjoint child bodies and command slots."""
 
-    def __init__(self, bonds, *, device, dt, ema_s, overload_s):
+    def __init__(
+        self, bonds, *, device, dt, ema_s, overload_s,
+        worlds=1, body_stride=None, command_stride=None,
+    ):
         self.device = wp.get_device(device)
         if not self.device.is_cuda:
             raise ValueError("The production attachment path requires a CUDA device")
@@ -189,6 +192,23 @@ class AttachmentBatch:
                 )
             if not np.isclose(np.linalg.norm(list(b.axis)), 1.0):
                 raise ValueError("Each break axis must be a unit vector")
+        if worlds < 1:
+            raise ValueError("Expected at least one world")
+        if worlds > 1:
+            if (body_stride is None or body_stride < self.body_count
+                    or command_stride is None or command_stride < self.command_count):
+                raise ValueError("Each world needs disjoint body and command slots")
+            # Offset only the immutable template at setup. Each copy gets
+            # its own strength, arming flags, release and load history.
+            template = wp.array(bonds, dtype=Bond, device="cpu").numpy()
+            tiled = np.tile(template, (worlds, 1))
+            offsets = np.arange(worlds, dtype=np.int32)[:, None]
+            tiled["parent"] += offsets * body_stride
+            tiled["child"] += offsets * body_stride
+            tiled["command"] += offsets * command_stride
+            self.body_count += (worlds - 1) * body_stride
+            self.command_count += (worlds - 1) * command_stride
+            bonds = tiled.ravel()
         self.bonds = wp.array(bonds, dtype=Bond, device=self.device)
         self.state = wp.zeros(len(bonds), dtype=Failure, device=self.device)
         self.armed = wp.zeros(len(bonds), dtype=int, device=self.device)

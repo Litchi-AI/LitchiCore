@@ -260,9 +260,30 @@ their previous joint positions if either IK solve fails.
 fruit-specific contact forces, filters each closing finger independently
 and updates support, retention, release and task success at the physics
 rate. Retreat begins at the wrist pose and time of the measured release.
-The RL adapter accepts CUDA tensors and returns batched CUDA observations.
-Each environment still owns a separate Newton model. Construction and
-selected scene resets use the host.
+The [registered RL adapter](rl.py) selects [one Newton model](cluster_dynamics.py)
+with a copy of the fixed cluster and both hands in each world. Each copy
+retains all twelve fruit joints and all driven finger and pad hulls.
+Newton filters pairs of immovable bodies before contact generation.
+The MuJoCo solver already discards those pairs. All pairs involving a
+dynamic fruit retain their original collision rules. Contact order may
+change, including small differences in the solved poses and local
+differences in the pressure field.
+
+The [rollout](batch.py) consumes a CUDA tensor of shape `(worlds, 10)`.
+Every physics step updates both arms, contacts, loads, pressure and
+control history on the device. The controller holds both arms on an IK
+failure in that world. The `solver_overflow` signal retains the solver
+capacity flags until reset. Reject rollouts with nonzero flags. Selected
+resets clear both Newton state buffers, warm starts, attachments and
+feedback in place. Training samples XY, strength and mass on the GPU
+using each world's episode counter. Identical seeds reproduce the new
+sampler's sequence, which differs from the host sampler.
+
+This path supports the fixed, single-pick CUDA fixture with rigid convex
+contact. It uses the Cartesian policy or the scripted wrist trajectory.
+The visual runner, direct joint or pose setters, host controller and
+moving-bunch deposit preset retain their scene interfaces. They do not
+use replicated dynamics.
 
 The scripted runner reads back state at camera, recording, display and
 verification boundaries. At those points MuJoCo reconstructs visual
@@ -306,7 +327,7 @@ merge:
 | --- | --- | --- |
 | Learning mode | Offline imitation checkpoint inference | Online PPO environment |
 | Task data | Existing lemon demonstrations/checkpoint | Tomato-specific physics, rewards, resets, and terminations |
-| Observation | 1024 fused XYZRGB points plus joint history | 61-D actor proprioception, task geometry, attachment state, and tactile force; 76-D privileged critic |
+| Observation | 1024 fused XYZRGB points plus joint history | 221-D actor with proprioception, task geometry, attachment state and tactile feedback, 236-D privileged critic |
 | Action | 29 absolute joint targets: left FR3 7 + left Sharpa 22 | 10 bilateral task-space velocity/yaw/closure commands |
 | Right arm | Deterministic scripted motion outside policy action | Policy-controlled support arm |
 | Success definition | External lemon workflow checks | Support + grasp + load + irreversible break + retained separation |
@@ -362,9 +383,31 @@ uv run --extra rl litchisim rl train \
   --max-iterations 1
 ```
 
-The local `LitchiSim-CherryTomatoPick-v0` route still owns one independent
-Newton model per environment and remains a correctness-oriented small-batch
-implementation. LitchiSim also exposes
+### Native rollout checks
+
+Use the configured CUDA environment and the same FR3, Wuji2 and split
+tomato assets as the demo. Set `RUN_ROOT` to a fresh output directory.
+These checks run the registered task with policy actions from pregrasp.
+They cover partial resets and independent commands. The control case
+includes a pick, a miss, a drop and a sustained grasp without a pull.
+
+```bash
+python -m benchmarks.check_tomato_pick_batch --num-envs 1 --output "$RUN_ROOT/one.json"
+python -m benchmarks.check_tomato_pick_batch --num-envs 4 --controls --output "$RUN_ROOT/controls.json"
+python -m benchmarks.check_tomato_pick_batch --num-envs 64 --randomized --probe-steps 2 --output "$RUN_ROOT/reset.json"
+```
+
+Full runs use nominal mass and strength for a repeatable harvest. Timing
+covers five synchronized windows during approach and closure, including
+the eight physics updates per action, pressure, RL outputs and validation
+reductions. Full runs require every world to meet its expected terminal
+condition. Use `--probe-steps` only for early capacity checks. They cannot
+verify detachment or success. Change the world count in a fresh process
+for each size and check device memory and overflow flags.
+
+### Other consumers
+
+LitchiSim also exposes
 `litchisim.tasks.cherry_tomato_pick.CherryTomatoAttachmentFacade` plus a
 content-addressed single-root carrier view and the tracked detailed visual-asset
 paths for LitChiMimic's replicated Newton Environment. That view takes nominal
@@ -407,5 +450,5 @@ times. The RL actor and critic receive a 4 by 4 average-pooled map per finger
 in MPa on the GPU. The scripted controller still uses its force thresholds.
 Set `tactile_field.enabled: false` to load policies trained with the original
 observation dimensions. Select `tactile_field.rigid_contact_model: point`
-for a same-shape ablation. The tomato RL backend steps separate scenes per
-environment. Use the shared physical runtime for replicated-world GPU rollout.
+for a same-shape ablation. Disabling the field restores 61 actor and
+76 critic inputs.

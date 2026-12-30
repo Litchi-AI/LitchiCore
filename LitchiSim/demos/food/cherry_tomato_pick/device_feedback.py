@@ -1,4 +1,4 @@
-"""GPU contact feedback, transition history and observations for one supported bunch."""
+"""GPU contact feedback, transition history and observations for supported bunches."""
 
 from __future__ import annotations
 
@@ -91,8 +91,9 @@ class Signals:
 
 @wp.kernel
 def _update(
-    p: Task,
+    tasks: wp.array(dtype=Task),
     time: D,
+    mask: wp.array(dtype=wp.bool),
     q: wp.array(dtype=wp.transform),
     qd: wp.array(dtype=wp.spatial_vector),
     arms: wp.array(dtype=Pose),
@@ -105,23 +106,32 @@ def _update(
     readings: wp.array(dtype=Signals),
     fruit: wp.array2d(dtype=float),
 ):
+    world = wp.tid()
+    if mask and not mask[world]:
+        return
+    p = tasks[world]
+    body = world * (q.shape[0] // tasks.shape[0])
+    row = world * rows.shape[0]
+    start = world * columns.shape[0]
     s = Signals()
-    fb = feedback[0]
-    a = arms[0]
-    b = arms[1]
-    joint = bonds[p.target]
+    fb = feedback[world]
+    a = arms[2 * world]
+    b = arms[2 * world + 1]
+    joint = bonds[start + p.target]
     wrong = int(0)  # noqa: UP018, RUF046 - mutable Warp loop variable
-    for i in range(bonds.shape[0]):
-        fruit[i, 0] = float(bonds[i].detached)
-        fruit[i, 1] = wp.where(bonds[i].detached != 0, 0.0, bonds[i].filtered)
-        if i != p.target and bonds[i].detached != 0:
+    for i in range(columns.shape[0]):
+        fruit[start + i, 0] = float(bonds[start + i].detached)
+        fruit[start + i, 1] = wp.where(bonds[start + i].detached != 0, 0.0, bonds[start + i].filtered)
+        if i != p.target and bonds[start + i].detached != 0:
             wrong = 1
-    position = wp.transform_get_translation(q[p.child])
+    position = wp.transform_get_translation(q[body + p.child])
+    if time < D(0.0):
+        fb.ticks += 1
     if joint.detached != 0 and fb.released == 0:
         fb.released = 1
         fb.release_position = position
         fb.release_wrist = a.goal
-        fb.release_time = time + p.dt
+        fb.release_time = wp.where(time >= D(0.0), time + p.dt, D(fb.ticks) * p.dt)
     fb.peak_load = wp.max(fb.peak_load, joint.filtered)
     if joint.detached == 0:
         s.attachment_load = joint.filtered
@@ -144,29 +154,29 @@ def _update(
     )
     s.hand_closure = wp.vec2(float(a.grip), float(b.grip))
     s.ik_failed = float(a.failed)
-    s.branch_pose = q[p.branch]
+    s.branch_pose = q[body + p.branch]
     origin = wp.transform_get_translation(s.branch_pose)
     s.cluster_offset = origin - p.start
     s.tomato_to_left_hand = position - wp.vec3(wp.transform_point(a.tcp, p.left_center))
     right_center = wp.vec3(wp.transform_point(b.tcp, p.right_center))
-    s.support_to_right_hand = wp.transform_get_translation(q[p.pressed]) - right_center
+    s.support_to_right_hand = wp.transform_get_translation(q[body + p.pressed]) - right_center
     s.tomato_pos = position
-    s.tomato_quat = wp.transform_get_rotation(q[p.child])
-    s.tomato_lin_vel = wp.spatial_top(qd[p.child])
-    s.tomato_ang_vel = wp.spatial_bottom(qd[p.child])
-    s.attachment_error = origin + p.anchor - wp.transform_point(q[p.child], p.point)
+    s.tomato_quat = wp.transform_get_rotation(q[body + p.child])
+    s.tomato_lin_vel = wp.spatial_top(qd[body + p.child])
+    s.tomato_ang_vel = wp.spatial_bottom(qd[body + p.child])
+    s.attachment_error = origin + p.anchor - wp.transform_point(q[body + p.child], p.point)
     right_max = float(0.0)  # noqa: UP018 - mutable Warp loop variable
     opposed = float(0.0)  # noqa: UP018 - mutable Warp loop variable
     for i in range(5):
         # Closure sees every contact. Only the selected pair of fruits can
         # establish the measured grasp and support used for task success.
-        pad = rows[i]
-        link = rows[5 + i]
+        pad = row + rows[i]
+        link = row + rows[5 + i]
         f = wp.length(total[pad]) + wp.length(total[link])
         target = wp.length(contact[pad, columns[p.target]]) + wp.length(
             contact[link, columns[p.target]]
         )
-        support = wp.length(contact[rows[10 + i], columns[p.support]])
+        support = wp.length(contact[row + rows[10 + i], columns[p.support]])
         s.left_contact_force_N[i] = f
         s.left_target_contact_force_N[i] = target
         s.right_contact_force_N[i] = support
@@ -216,8 +226,8 @@ def _update(
     s.harvest_distance = fb.max_distance
     s.dropped = float(position[2] < p.drop_z or (fb.released != 0 and gap > p.hold))
     s.success = float(fb.success)
-    feedback[0] = fb
-    readings[0] = s
+    feedback[world] = fb
+    readings[world] = s
 
 
 def _settings(scene):
@@ -261,22 +271,24 @@ class Observations:
     def __init__(self, scene):
         self.device = scene.solver.model.device
         self.task = _settings(scene)
-        self.signals = wp.zeros(1, dtype=Signals, device=self.device)
+        self.tasks = wp.array([self.task] * scene.worlds, dtype=Task, device=self.device)
+        self.signals = wp.zeros(scene.worlds, dtype=Signals, device=self.device)
         self.fruit = wp.zeros(
-            (len(scene.cluster.names), 2), dtype=float, device=self.device
+            (scene.worlds * len(scene.cluster.names), 2), dtype=float, device=self.device
         )
 
-    def update(self, scene, t):
+    def update(self, scene, t, mask=None):
         c = scene.cluster
         body = scene.solver.state_0
         ctrl = scene.controller
         wp.launch(
             _update,
-            dim=1,
+            dim=scene.worlds,
             device=self.device,
             inputs=(
-                self.task,
+                self.tasks,
                 t,
+                mask,
                 body.body_q,
                 body.body_qd,
                 ctrl.current,
@@ -303,11 +315,7 @@ class Observations:
             ],
             dim=0,
         )
-        values = {}
-        for name, (dtype, offset) in layout.fields.items():
-            if dtype.base != np.float32 or offset % 4:
-                raise TypeError("The policy signal layout must be float32")
-            values[name] = raw.narrow(1, offset // 4, dtype.itemsize // 4)
+        values = Observations.unpack(raw)
         fruits = torch.stack([wp.to_torch(s.observations.fruit) for s in scenes])
         values["fruit_detached"] = fruits[:, :, 0]
         values["fruit_attachment_load"] = fruits[:, :, 1]
@@ -315,6 +323,16 @@ class Observations:
             values["tactile_pressure_Pa"] = torch.stack(
                 [s.tactile_pressure() for s in scenes]
             )
+        return values
+
+    @staticmethod
+    def unpack(raw):
+        layout = np.dtype(Signals.numpy_dtype())
+        values = {}
+        for name, (dtype, offset) in layout.fields.items():
+            if dtype.base != np.float32 or offset % 4:
+                raise TypeError("The policy signal layout must be float32")
+            values[name] = raw.narrow(1, offset // 4, dtype.itemsize // 4)
         return values
 
     def publish(self, scene):

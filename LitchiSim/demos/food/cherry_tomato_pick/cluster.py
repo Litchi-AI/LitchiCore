@@ -27,6 +27,7 @@ def _pinches(
     columns: wp.array(dtype=int),
     thumbs: wp.array(dtype=int),
     parent: int,
+    body_stride: int,
     min_force: float,
     min_steps: int,
     min_motion: float,
@@ -37,14 +38,18 @@ def _pinches(
 ):
     """Require opposing fingers of the same hand on the same fruit."""
     i = wp.tid()
+    world = i // columns.shape[0]
+    column = columns[i % columns.shape[0]]
+    row = world * rows.shape[0]
+    body = world * body_stride
     armed[i] = 0
     for hand in range(2):
         thumb = float(0.0)  # noqa: UP018 - mutable Warp loop variable
         other = float(0.0)  # noqa: UP018 - mutable Warp loop variable
         for finger in range(5):
             key = 10 * hand + finger
-            force = wp.length(contact[rows[key], columns[i]]) + wp.length(
-                contact[rows[key + 5], columns[i]]
+            force = wp.length(contact[row + rows[key], column]) + wp.length(
+                contact[row + rows[key + 5], column]
             )
             if finger == 0:
                 thumb = force
@@ -54,7 +59,7 @@ def _pinches(
         if wp.min(thumb, other) < min_force:
             steps[slot] = 0
         else:
-            current = wp.transform_inverse(q[parent]) * q[thumbs[hand]]
+            current = wp.transform_inverse(q[body + parent]) * q[body + thumbs[hand]]
             if steps[slot] == 0:
                 reference[slot] = current
             steps[slot] += 1
@@ -188,7 +193,10 @@ class SupportedCluster:
 
         self.parent = body("branch")
         joints = [solver._body_joint_idx[body(n)] for n in self.bodies.values()]
-        self.starts = ids([int(solver._joint_qd_starts[j]) for j in joints])
+        self.count = scene.worlds * len(self.names)
+        stride = solver.model.joint_dof_count // scene.worlds
+        starts = solver._joint_qd_starts[joints] + np.arange(scene.worlds)[:, None] * stride
+        self.starts = ids(starts.ravel())
         scene_cfg = scene.scene_cfg
         self.damping = (
             float(np.exp(-scene_cfg["tomato_linear_damping"] * scene.physics_dt)),
@@ -197,17 +205,26 @@ class SupportedCluster:
             float(scene_cfg["max_angular_velocity_rad_s"]),
         )
         parts = [body(n) for n in self.parts]
-        indices = list(self.sensor.sensing_indices)
+        # Newton preserves sensing order, then sorts counterpart IDs in each
+        # world. Verify the entire layout before reusing the local column map.
+        self.body_stride = stride = solver.model.body_count // scene.worlds
+        offset = np.arange(scene.worlds)[:, None] * stride
+        indices = self.sensor.sensing_indices[:len(parts)]
         columns = list(self.sensor.counterpart_indices[0])
-        if not all(list(c) == columns for c in self.sensor.counterpart_indices):
-            raise ValueError("Shared fruit force matrix requires a single Newton world")
+        expected = np.asarray(columns) + offset
+        if not np.array_equal(
+            self.sensor.sensing_indices, (np.asarray(indices) + offset).ravel()
+        ) or not np.array_equal(
+            self.sensor.counterpart_indices, np.repeat(expected, len(parts), axis=0)
+        ):
+            raise ValueError("Each sensor row must address the fruits in its own world")
         self.rows = ids([indices.index(b) for b in parts])
         self.columns = ids([columns.index(body(self.bodies[n])) for n in self.names])
         self.thumbs = ids([parts[0], parts[10]])
         self.reference = wp.zeros(
-            2 * len(self.names), dtype=wp.transform, device=self.device
+            2 * self.count, dtype=wp.transform, device=self.device
         )
-        self.steps = wp.zeros(2 * len(self.names), dtype=int, device=self.device)
+        self.steps = wp.zeros(2 * self.count, dtype=int, device=self.device)
         task = scene.task_cfg
         self.gates = (
             float(task["minimum_bilateral_contact_N"]),
@@ -245,13 +262,16 @@ class SupportedCluster:
             dt=scene.physics_dt,
             ema_s=attachment["break_ema_time_constant_s"],
             overload_s=attachment["minimum_break_overload_s"],
+            worlds=scene.worlds,
+            body_stride=stride,
+            command_stride=solver.n_bodies,
         )
 
     def apply(self, solver):
         q = solver.state_0.body_q
         wp.launch(
             _pinches,
-            dim=len(self.names),
+            dim=self.count,
             device=self.device,
             inputs=(
                 q,
@@ -260,6 +280,7 @@ class SupportedCluster:
                 self.columns,
                 self.thumbs,
                 self.parent,
+                self.body_stride,
                 *self.gates,
             ),
             outputs=(self.reference, self.steps, self.batch.armed),
@@ -278,7 +299,7 @@ class SupportedCluster:
         for state in (solver.state_0, solver.state_1):
             wp.launch(
                 _damp_free_velocities,
-                dim=len(self.names),
+                dim=self.count,
                 device=self.device,
                 inputs=(self.starts, state.joint_qd, *self.damping),
             )

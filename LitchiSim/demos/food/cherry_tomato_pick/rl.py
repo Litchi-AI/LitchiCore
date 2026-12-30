@@ -110,6 +110,7 @@ def _build_backend(
         randomize=training,
         enable_visual_assets=False,
         device_signals=True,
+        replicated=bool(cfg["robot"].get("device_control")),
         seed=seed,
         config_path=config_path,
     )
@@ -140,7 +141,9 @@ def make_cherry_tomato_pick_env_cfg(
                 "harvest_distance_delta": "harvest_distance",
             },
             "rebuild_on_reset": False,
-            "reuse_initial_state_on_first_reset": True,
+            # The replicated backend applies the caller's seed to the
+            # first selected reset without reconstructing the scene.
+            "reuse_initial_state_on_first_reset": not cfg["robot"].get("device_control"),
         },
     )
     actor_terms = {

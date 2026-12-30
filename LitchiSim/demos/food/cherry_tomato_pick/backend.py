@@ -428,7 +428,7 @@ def _counterpart_force_N(sensor: Any) -> float:
     return float(np.linalg.norm(values, axis=1).sum())
 
 
-def _make_tactile_sensor(config, solver, robot):
+def _make_tactile_sensor(config, solver, robot, worlds=1):
     from litchisim.sensor import (
         MeshTactileSensor,
         TactileGridConfig,
@@ -442,7 +442,7 @@ def _make_tactile_sensor(config, solver, robot):
         **{key: value for key, value in config.items() if key != "enabled"},
     )
     # These are the model's body IDs, not indices in the controller's part list.
-    body_ids = {name: i for i, name in enumerate(solver.model.body_label)}
+    body_ids = {solver.body_label(i): solver._body_indices[i] for i in range(solver.n_bodies)}
     grids = {}
     for side, hand in (("left", robot.left), ("right", robot.right)):
         for finger in robot.tactile_fingers:
@@ -450,10 +450,16 @@ def _make_tactile_sensor(config, solver, robot):
             pad = hand.tactile_parts[finger]
             grids[name] = fit_tactile_surface_grid(pad.vertices, pad.normal_local, template)
     robot_bodies = {part.name for part in robot.collision_parts}
+    sensing = np.array([body_ids[name] for name in grids])
+    counterparts = np.array([i for name, i in body_ids.items() if name not in robot_bodies])
+    offsets = np.arange(worlds)[:, None] * solver.n_bodies
+    if worlds > 1:
+        # Share the ten calibrated grids. Each pad has its own output field.
+        grids = {f"{world}/{name}": grid for world in range(worlds) for name, grid in grids.items()}
     return MeshTactileSensor(
         solver.model, sensor_names=tuple(grids),
-        sensing_body_indices=[body_ids[name] for name in grids],
-        counterpart_body_indices=[i for name, i in body_ids.items() if name not in robot_bodies],
+        sensing_body_indices=(offsets + sensing).ravel(),
+        counterpart_body_indices=(offsets + counterparts).ravel(),
         grid_config=grids,
     )
 
@@ -468,7 +474,9 @@ class _TomatoScene:
         device: str,
         repository_root: Path,
         cache_dir: Path,
+        batch_worlds: int | None = None,
     ) -> None:
+        self.worlds = batch_worlds or 1
         self.cfg = cfg
         self.scene_cfg = cfg["scene"]
         self.task_cfg = cfg["task"]
@@ -925,38 +933,45 @@ class _TomatoScene:
                     sensing_bodies=[body, f'left_wuji2_{finger}_distal'],
                     counterpart_bodies=extra['body'], measure_total=True,
                 ))
-        with wp.ScopedDevice(self.device):
-            self.solver = NewtonRigidSolver(
-                bodies,
-                visuals=visuals,
-                dt=float(sim["dt"]),
-                substeps=int(sim["substeps"]),
-                gravity=tuple(float(value) for value in sim["gravity"]),
-                contact=contact,
-                contact_sensors=sensors,
-                ground_z=float(solver_cfg.get("ground_z", 0.0)),
-                # Hide the infinite tabletop support before render BVHs are
-                # built, so the kitchen floor and legs remain camera-visible.
-                ground_visible=not (
-                    self.indoor_visuals and self.tableware is not None
-                    and cfg["tableware"].get("tabletop", {}).get("enabled", False)
-                ),
-                ground_friction=tuple(
-                    float(value)
-                    for value in solver_cfg.get("ground_friction", (1.0, 0.0, 0.0))
-                ),
-                solver_kind=str(solver_cfg["backend"]),
-                xpbd_iterations=int(solver_cfg.get("xpbd_iterations", 12)),
-                mujoco_iterations=int(solver_cfg.get("mujoco_iterations", 15)),
-                mujoco_ls_iterations=int(solver_cfg.get("mujoco_ls_iterations", 40)),
-                rigid_contact_max=int(solver_cfg.get("rigid_contact_max", 512)),
-                broad_phase=str(solver_cfg.get("broad_phase", "sap")),
-                use_capture=bool(solver_cfg.get("use_capture", False)),
-            )
+        if batch_worlds is not None:
+            from .cluster_dynamics import ClusterDynamics
+
+            (pinches,) = sensors
+            with wp.ScopedDevice(self.device):
+                self.solver = ClusterDynamics(cfg, bodies, contact, pinches, self.worlds)
+        else:
+            with wp.ScopedDevice(self.device):
+                self.solver = NewtonRigidSolver(
+                    bodies,
+                    visuals=visuals,
+                    dt=float(sim["dt"]),
+                    substeps=int(sim["substeps"]),
+                    gravity=tuple(float(value) for value in sim["gravity"]),
+                    contact=contact,
+                    contact_sensors=sensors,
+                    ground_z=float(solver_cfg.get("ground_z", 0.0)),
+                    # Hide the infinite tabletop support before render BVHs are
+                    # built, so the kitchen floor and legs remain camera-visible.
+                    ground_visible=not (
+                        self.indoor_visuals and self.tableware is not None
+                        and cfg["tableware"].get("tabletop", {}).get("enabled", False)
+                    ),
+                    ground_friction=tuple(
+                        float(value)
+                        for value in solver_cfg.get("ground_friction", (1.0, 0.0, 0.0))
+                    ),
+                    solver_kind=str(solver_cfg["backend"]),
+                    xpbd_iterations=int(solver_cfg.get("xpbd_iterations", 12)),
+                    mujoco_iterations=int(solver_cfg.get("mujoco_iterations", 15)),
+                    mujoco_ls_iterations=int(solver_cfg.get("mujoco_ls_iterations", 40)),
+                    rigid_contact_max=int(solver_cfg.get("rigid_contact_max", 512)),
+                    broad_phase=str(solver_cfg.get("broad_phase", "sap")),
+                    use_capture=bool(solver_cfg.get("use_capture", False)),
+                )
         self.indices = {
             self.solver.body_label(index): index for index in range(self.solver.n_bodies)
         }
-        self.tactile_sensor = _make_tactile_sensor(cfg.get("tactile_field", {}), self.solver, self.robot)
+        self.tactile_sensor = _make_tactile_sensor(cfg.get("tactile_field", {}), self.solver, self.robot, self.worlds)
         self.tomato_index = self.indices["tomato"]
         self.support_index = self.indices["support_tomato"]
         self.branch_index = self.indices["branch"]
@@ -1060,11 +1075,12 @@ class _TomatoScene:
             from .multi_harvest import HarvestSequence
             self.harvest_sequence = HarvestSequence(self, extra_fruits)
         self._signals: dict[str, np.ndarray | float] = {}
-        if self.cluster is not None:
-            self.cluster.observe(self)
-        else:
-            self._update_pedicel_geometry()
-        self.refresh()
+        if batch_worlds is None:
+            if self.cluster is not None:
+                self.cluster.observe(self)
+            else:
+                self._update_pedicel_geometry()
+            self.refresh()
         if device_control:
             if self.cluster is None:
                 raise ValueError("robot.device_control requires scene.interactive_cluster")
@@ -1073,7 +1089,8 @@ class _TomatoScene:
 
             self.controller = DeviceControl(self)
             self.observations = Observations(self)
-            self.observations.update(self, 0.0)
+            if batch_worlds is None:
+                self.observations.update(self, 0.0)
 
     @property
     def physics_dt(self) -> float:
@@ -1920,11 +1937,10 @@ class _TomatoScene:
 
 
 class CherryTomatoPickBackend:
-    """Small-batch task backend shared by standalone and RL entry points.
+    """Use replicated CUDA dynamics for the headless Cartesian policy.
 
-    Each environment owns an independent Newton model.  This preserves real
-    rigid contact and selected resets for the first port; it is intentionally a
-    correctness backend, not yet the final replicated-world training backend.
+    Visual recording, the standalone script and legacy presets retain the
+    original scene interface and its external pose and joint setters.
     """
 
     accepts_torch = False
@@ -1939,6 +1955,7 @@ class CherryTomatoPickBackend:
         randomize: bool = False,
         enable_visual_assets: bool = True,
         device_signals: bool = False,
+        replicated: bool = False,
         seed: int = 42,
         config_path: Path | None = None,
     ) -> None:
@@ -1980,6 +1997,27 @@ class CherryTomatoPickBackend:
                 self.visual_meshes.get("support_tomato"), self.cfg["scene"]["support_name"],
             )
         self.accepts_torch = bool(device_signals and self.cfg["robot"].get("device_control"))
+        self.batch = None
+        if replicated:
+            from .batch import PickBatch
+
+            if not self.accepts_torch or enable_visual_assets:
+                raise ValueError("Replicated picking needs headless CUDA control and device signals")
+
+            if not wp.get_device(self.device).is_cuda:
+                raise ValueError("Device-controlled picking requires CUDA")
+            if not self.cfg["scene"].get("interactive_cluster") or self.cfg.get("tableware", {}).get("enabled"):
+                raise ValueError("Batched picking requires the fixed interactive cluster without tableware")
+            with wp.ScopedDevice(self.device):
+                scene = _TomatoScene(
+                    self.cfg, self.assets, {}, device=self.device,
+                    repository_root=self.repository_root, cache_dir=self.cache_dir,
+                    batch_worlds=self.num_envs,
+                )
+                self.scenes = [scene]
+                self.physics_dt = scene.physics_dt
+                self.batch = PickBatch(scene, randomize=self.randomize, seed=seed)
+            return
         self.scenes = [self._make_scene() for _ in range(self.num_envs)]
         self.physics_dt = self.scenes[0].physics_dt
         self._commands = np.zeros((self.num_envs, 10), dtype=np.float32)
@@ -2027,6 +2065,8 @@ class CherryTomatoPickBackend:
 
     def seed(self, seed: int) -> None:
         self.rng = np.random.default_rng(seed)
+        if self.batch is not None:
+            self.batch.seed(seed)
 
     def set_robot_command(self, command: np.ndarray) -> None:
         if self.accepts_torch:
@@ -2037,8 +2077,11 @@ class CherryTomatoPickBackend:
                 commands = commands[None, :]
             if commands.shape != (self.num_envs, 10):
                 raise ValueError(f"Expected ({self.num_envs}, 10) dual-arm commands")
-            for i, scene in enumerate(self.scenes):
-                wp.to_torch(scene.controller.action).copy_(commands[i])
+            if self.batch is not None:
+                self.batch.commands.copy_(commands)
+            else:
+                for i, scene in enumerate(self.scenes):
+                    wp.to_torch(scene.controller.action).copy_(commands[i])
             return
         value = np.asarray(command, dtype=np.float32)
         if value.shape == (10,) and self.num_envs == 1:
@@ -2058,6 +2101,8 @@ class CherryTomatoPickBackend:
         right_tcp_poses: np.ndarray,
         hand_closures: np.ndarray,
     ) -> None:
+        if self.batch is not None:
+            raise ValueError("The training batch accepts dual-arm velocities via set_robot_command")
         left = np.asarray(left_tcp_poses, dtype=np.float64).reshape(self.num_envs, 7)
         right = np.asarray(right_tcp_poses, dtype=np.float64).reshape(self.num_envs, 7)
         closures = np.asarray(hand_closures, dtype=np.float32).reshape(
@@ -2087,6 +2132,8 @@ class CherryTomatoPickBackend:
             scene.joint_target = np.clip(value, lo, hi)
 
     def set_cluster_offsets(self, offsets: np.ndarray) -> None:
+        if self.batch is not None:
+            raise ValueError("Training uses a fixed support and contact-controlled retention")
         values = np.asarray(offsets, dtype=np.float32)
         if values.shape == (3,) and self.num_envs == 1:
             values = values[None, :]
@@ -2099,21 +2146,31 @@ class CherryTomatoPickBackend:
             scene.set_cluster_offset(values[index])
 
     def set_left_retentions(self, amounts: np.ndarray) -> None:
+        if self.batch is not None:
+            raise ValueError("Training uses a fixed support and contact-controlled retention")
         values = np.asarray(amounts, dtype=np.float32).reshape(self.num_envs)
         for index, scene in enumerate(self.scenes):
             scene.set_left_retention(float(values[index]))
 
     def step(self, script_time=None) -> None:
+        if self.batch is not None:
+            self.batch.step(script_time)
+            return
         for index, scene in enumerate(self.scenes):
             if scene.controller is None:
                 scene.command = self._commands[index].copy()
             scene.step(script_time)
 
     def refresh(self) -> None:
+        if self.batch is not None:
+            return  # Device signals are updated every physics tick.
         for scene in self.scenes:
             scene.refresh()
 
     def reset(self, env_ids=None) -> None:
+        if self.batch is not None:
+            self.batch.reset(env_ids)
+            return
         if env_ids is None:
             ids = np.arange(self.num_envs, dtype=np.int64)
         else:
@@ -2127,6 +2184,8 @@ class CherryTomatoPickBackend:
             self._commands[int(index)] = 0.0
 
     def read_signals(self) -> dict[str, Any]:
+        if self.batch is not None:
+            return self.batch.read_signals()
         if self.accepts_torch:
             return self.primary_scene.observations.policy_batch(self.scenes)
         rows = [scene.read_signals() for scene in self.scenes]
@@ -2146,6 +2205,7 @@ class CherryTomatoPickBackend:
         return self.scenes[0]
 
     def close(self) -> None:
+        self.batch = None
         self.scenes.clear()
 
 

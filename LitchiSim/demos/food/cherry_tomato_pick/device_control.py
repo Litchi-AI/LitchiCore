@@ -63,6 +63,7 @@ class Feedback:
     ema: wp.vec3d
     closure: wp.vec3d
     released: int
+    ticks: int
     release_time: D
     release_wrist: wp.transformd
     release_position: wp.vec3
@@ -132,14 +133,16 @@ def _plan(
     current: wp.array(dtype=Pose),
     planned: wp.array(dtype=Pose),
 ):
-    a = current[side]
+    world = wp.tid()
+    slot = 2 * world + side
+    a = current[slot]
     p = wp.transform_get_translation(a.goal)
     r = wp.transform_get_rotation(a.goal)
     grip = a.grip
     if t >= D(0.0):
-        p, r, grip = _script(m, t, side, fb[0])
+        p, r, grip = _script(m, t, side, fb[world])
     else:
-        idx = 5 * side
+        idx = 5 * slot
         for j in range(3):
             p[j] += D(action[idx + j]) * m.dt
         yaw = wp.quat_from_axis_angle(
@@ -155,7 +158,7 @@ def _plan(
     q, valid = solve(rig.arm, flange, a.arm, 180)
     a.arm = q
     a.failed = int(not valid)
-    planned[side] = a
+    planned[slot] = a
 
 
 @wp.kernel
@@ -168,10 +171,12 @@ def _joints(
     planned: wp.array(dtype=Pose),
     current: wp.array(dtype=Pose),
 ):
-    a = planned[side]
+    world = wp.tid()
+    slot = 2 * world + side
+    a = planned[slot]
     # Both arms hold their previous joint state on either IK failure.
-    if planned[0].failed != 0 or planned[1].failed != 0:
-        a.arm = current[side].arm
+    if planned[2 * world].failed != 0 or planned[2 * world + 1].failed != 0:
+        a.arm = current[slot].arm
         a.failed = 1
     flange, _jac = forward(rig.arm, a.arm)
     # The original policy observes scipy's matrix-to-quaternion convention
@@ -189,13 +194,13 @@ def _joints(
         amount = a.grip
         digit = rig.servo[j]
         if m.force_control != 0 and digit >= 0:
-            amount = wp.clamp(fb[0].closure[digit], D(0.0), D(1.15) * a.grip)
+            amount = wp.clamp(fb[world].closure[digit], D(0.0), D(1.15) * a.grip)
         angle = rig.opened[j] + amount * (rig.closed[j] - rig.opened[j])
         if side == 0:
             angle += a.grip * retention * (rig.retention[j] - rig.closed[j])
         h[j] = wp.clamp(angle, rig.lower[j], rig.upper[j])
     a.hand = h
-    current[side] = a
+    current[slot] = a
 
 
 @wp.func
@@ -226,9 +231,11 @@ def _boundaries(
     rates: wp.array2d(dtype=float),
 ):
     i = wp.tid()
-    if links[i][0] != side:
+    world = i // links.shape[0]
+    link = links[i % links.shape[0]]
+    if link[0] != side:
         return
-    frame = _hand_pose(rig, current[side], links[i][1])
+    frame = _hand_pose(rig, current[2 * world + side], link[1])
     p = wp.vec3(wp.transform_get_translation(frame))
     r = wp.quat(wp.transform_get_rotation(frame))
     old = wp.quat(poses[i, 3], poses[i, 4], poses[i, 5], poses[i, 6])
@@ -344,17 +351,18 @@ class DeviceControl:
         self.device = solver.model.device
         self.rigs = [_rig(robot, side, self.device) for side in ("left", "right")]
         self.motion, self.times, self.labels = _motion(scene)
+        self.worlds = scene.worlds
         self.indices = scene.driven_indices
         self.poses, self.rates = solver.kinematic_buffers(self.indices)
         self.poses.assign(
-            np.column_stack((scene.previous_positions, scene.previous_quaternions))
+            np.tile(np.column_stack((scene.previous_positions, scene.previous_quaternions)), (self.worlds, 1))
         )
         self.links = wp.array(
             [(int(p.side == "right"), p.source_id) for p in robot.collision_parts],
             dtype=wp.vec2i,
             device=self.device,
         )
-        self.action = wp.zeros(10, dtype=float, device=self.device)
+        self.action = wp.zeros(10 * self.worlds, dtype=float, device=self.device)
         start = []
         for i, pose in enumerate(robot.tcp_poses()):
             a = Pose()
@@ -363,10 +371,9 @@ class DeviceControl:
             a.arm = self.rigs[i].arm.reference
             a.hand = self.rigs[i].reference
             start.append(a)
-        self.current = wp.array(start, dtype=Pose, device=self.device)
+        self.current = wp.array(start * self.worlds, dtype=Pose, device=self.device)
         self.planned = wp.empty_like(self.current)
-        fb = Feedback()
-        self.feedback = wp.array([fb], dtype=Feedback, device=self.device)
+        self.feedback = wp.zeros(self.worlds, dtype=Feedback, device=self.device)
 
     def phase_label(self, t):
         # For the recorder only. Controller transitions are evaluated on CUDA.
@@ -389,11 +396,11 @@ class DeviceControl:
     def drive(self, scene, t):
         args = self.motion, t, self.action, self.feedback, self.current, self.planned
         for i, g in enumerate(self.rigs):
-            wp.launch(_plan, dim=1, inputs=(g, i, *args), device=self.device)
+            wp.launch(_plan, dim=self.worlds, inputs=(g, i, *args), device=self.device)
         for i, g in enumerate(self.rigs):
             wp.launch(
                 _joints,
-                dim=1,
+                dim=self.worlds,
                 inputs=(
                     g,
                     i,
@@ -407,7 +414,7 @@ class DeviceControl:
             )
             wp.launch(
                 _boundaries,
-                dim=len(self.indices),
+                dim=self.worlds * len(self.indices),
                 inputs=(g, i, self.current, self.links, scene.physics_dt),
                 outputs=(self.poses, self.rates),
                 device=self.device,
