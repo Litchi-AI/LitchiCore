@@ -1,13 +1,13 @@
-"""Independent tap and claw tasks on the same workpiece, with exact restart."""
+"""Independent tap and claw tasks on the same workpiece, with state handoff."""
 
-import mujoco as mj
 import numpy as np
 from scipy.spatial.transform import Rotation
 
 from demos.industrial.insole_trimming import geometry as g
+from demos.industrial.pull_nail.batch import FPS, ClawBatch
 from demos.industrial.pull_nail.scene import HEIGHT, M, T, model, quat
-from demos.industrial.pull_nail.simulate import FPS, integrate
 from demos.industrial.pull_nail.simulate import evaluate as pull_score
+from litchisim.engine.backend.cuda_mj import ImplicitData
 
 from .motion import BLOWS, END, TURN, Arm, trajectory
 
@@ -20,34 +20,52 @@ def rig(hz=4000, depth=9.0):
     return m
 
 
-def simulate(hz=4000, depth=9.0, strength=1.0, mode="drive", resume=None):
+def make_batch(hz=4000, depth=9.0, strength=1.0, mode="drive", resume=None,
+               *, device="cuda:0", num_envs=1, record=False):
     if resume is not None:
         hz = int(resume["hz"])
         depth = float(resume["initial_depth"])
         strength = float(resume["strength"])
-    if hz not in (2000, 4000, 6000) or not (
-        7.5 <= depth <= 11 and 0.5 <= strength <= 1.5
+    if hz not in (2000, 4000, 6000) or not 7.5 <= depth <= 11 or not np.all(
+        (np.asarray(strength) >= .5) & (np.asarray(strength) <= 1.5)
     ):
         raise ValueError("Invalid rate, depth or wood resistance")
+    modes, selection = np.unique(np.broadcast_to(mode, (num_envs,)), return_inverse=True)
+    if resume is not None:
+        allowed = {"pull", "miss"}
+    elif "both" in modes:
+        allowed = {"both"}
+    else:
+        allowed = {"drive", "hover"}
+    if not set(modes).issubset(allowed):
+        raise ValueError("all worlds must share a valid control interval")
     m = rig(hz, depth)
-    d = mj.MjData(m)
+    d = ImplicitData(m)
     times = np.arange(round(END * hz)) / hz
-    keys = trajectory(depth, mode)
-    arm = Arm(m, times, keys)
+    keys = [trajectory(depth, name) for name in modes]
+    plans = [Arm(m, times, points) for points in keys]
     cut = round(TURN * hz)
     if resume is None:
-        d.qpos[:58] = arm.pos[0]
-        d.qpos[72:75] = keys[0, 1:4] * M
-        d.qpos[75:79] = quat(g.rot("y", keys[0, 4]))
-        if mode in ("drive", "hover"):
+        d.qpos[72:75] = keys[0][0, 1:4] * M
+        d.qpos[75:79] = quat(g.rot("y", keys[0][0, 4]))
+        if "both" not in modes:
             times = times[:cut]
     else:
         times = times[cut:]
-    data = integrate(
-        m, d, times, arm, hz, depth, 0.0, strength, compression=1.65, resume=resume
-    )
-    data.update(initial_depth=depth, strength=strength)
-    return data
+    return ClawBatch(m, d, times, plans, selection, hz, depth, 0., strength, compression=1.65,
+                     resume=resume, device=device, record=record)
+
+
+def simulate(hz=4000, depth=9.0, strength=1.0, mode="drive", resume=None,
+             *, device="cuda:0", num_envs=1):
+    batch = make_batch(hz, depth, strength, mode, resume, device=device, num_envs=num_envs, record=True)
+    batch.step(batch.length)
+    results = batch.results()
+    if resume is not None:
+        depth, strength = float(resume["initial_depth"]), float(resume["strength"])
+    for data, wood in zip(results, np.broadcast_to(strength, (num_envs,)), strict=True):
+        data.update(initial_depth=depth, strength=float(wood))
+    return results[0] if num_envs == 1 else results
 
 
 def tap_score(data):

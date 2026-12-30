@@ -3,10 +3,20 @@
 import warp as wp
 
 from litchisim.engine.backend.cuda_mj import CudaMjStep
-from litchisim.engine.backend.custom.nail_batch import NailBatch
+from litchisim.engine.backend.custom.nail_batch import AxialState, NailBatch, TorqueCommands, WorldReset
 
 from .gpu_contact import contacts, make_monitor, record
 from .gpu_motion import apply, make_control
+
+
+@wp.kernel(enable_backward=False)
+def _reset_bound(mask: wp.array(dtype=bool), s: AxialState, q: wp.array2d(dtype=float),
+                 bound: wp.array2d(dtype=float), visible_count: wp.array(dtype=int)):
+    e = wp.tid()
+    if mask[e]:
+        bound[e, s.dof] = s.entry[e] + s.gradient[e]*wp.max(0.0, q[e, s.position])
+        if e == 0:
+            visible_count[0] = 0
 
 
 class HammerBatch:
@@ -23,14 +33,27 @@ class HammerBatch:
         with wp.ScopedDevice(r.device):
             self.ctrl = make_control(task.arm, r.dt, n)
             self.trace = make_monitor(task.monitor, n, task.duration)
+        self.policy = TorqueCommands(r, [*task.arm.limits, *([self.ctrl.finger_limit]*2)])
         self.reset()
+        s, x = self.law.state, self.trace
+        self._restore = WorldReset(r, (s.ticks, s.work, s.invalid, s.previous, x.last_hit, x.obs,
+                                       x.speeds, x.window, x.events, x.loads, self.policy.enabled,
+                                       self.policy.command))
 
-    def reset(self):
-        self.law.reset()
+    def reset(self, worlds=None):
+        """Reset the episode or selected worlds, preserving all other worlds' warm starts."""
         x = self.trace
-        x.last_hit.fill_(-1.)
-        for field in (x.obs, x.speeds, x.window, x.events, x.recorded):
-            field.zero_()
+        if worlds is None:
+            self.law.reset()
+            x.last_hit.fill_(-1.)
+            for field in (x.obs, x.speeds, x.window, x.events, x.recorded, x.loads,
+                          self.policy.command, self.policy.enabled):
+                field.zero_()
+        else:
+            mask = self._restore(worlds)
+            r = self.rigid
+            wp.launch(_reset_bound, r.num_envs, inputs=[mask, self.law.state, r.data.qpos,
+                      r.model.dof_frictionloss, x.recorded], device=r.device)
 
     def _tick(self):
         r = self.rigid
@@ -41,6 +64,7 @@ class HammerBatch:
         self.law.prepare()
         wp.launch(apply, r.num_envs, inputs=[self.ctrl, s.ticks, s.interval, x.last_hit, d.qpos,
                                            d.qvel, d.qfrc_bias, d.qfrc_applied], device=r.device)
+        self.policy.apply(s.ticks, s.interval)
         r.integrate()
         x.loads.zero_()
         wp.launch(contacts, d.naconmax, inputs=[x, d.nacon, c.worldid, c.geom, c.frame, c.dist,
@@ -64,6 +88,8 @@ class HammerBatch:
     def read(self, monitor, *, pulses=False):
         """Mirror only the visible world at an observation boundary."""
         self.rigid.observe(monitor.d)
+        tick = int(self.law.state.ticks[:1].numpy()[0])
+        monitor.d.time = tick * self.rigid.dt
         x = self.trace
         current = x.obs[:1].numpy()[0]
         for key in ("lift", "max_lift", "force", "peak", "peak_1ms", "max_overlap", "bilateral_steps",
@@ -72,7 +98,7 @@ class HammerBatch:
         monitor.jaw_sides = int(current["jaws"])
         for key in ("first_grip", "lift_time"):
             value = current[key].item()
-            setattr(monitor, key, None if self.rigid.steps == 0 or value < 0 else value)
+            setattr(monitor, key, None if tick == 0 or value < 0 else value)
         monitor.max_speed = x.speeds[:1].numpy()[0].copy()
         monitor.work = float(self.law.state.work[:1].numpy()[0])
         monitor.last_hit = float(x.last_hit[:1].numpy()[0])

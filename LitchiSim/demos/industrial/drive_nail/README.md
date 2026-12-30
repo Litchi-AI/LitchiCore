@@ -26,10 +26,25 @@ The drive ends at 5.08 s, after the seventh rebound. The same grip presents the 
 
 ## Solver scope
 
-The [default configuration](../../../configs/drive_nail.yaml) selects the drive phase. [run.py](run.py) calls [simulate.py](simulate.py), which uses the free hammer, nail and timber and the shared [contact loop](../pull_nail/simulate.py). This is a single-world offline MuJoCo reference. An open-loop joint trajectory closes the fingers around the handle and cycles the wrist. The handle has no attachment, the stock has no clamp and the nail can move and rotate independently. The same hand keeps the same grip throughout the wrist turn.
+The [default configuration](../../../configs/drive_nail.yaml) selects the drive phase. [run.py](run.py) calls [simulate.py](simulate.py), which uses the free hammer, nail and timber and the shared [CUDA contact loop](../pull_nail/batch.py) on Newton and MuJoCo Warp. An open-loop joint trajectory closes the fingers around the handle and cycles the wrist. The handle has no attachment, the stock has no clamp and the nail can move and rotate independently. The same hand keeps the same grip throughout the wrist turn.
 
-The [original hammering task](../../industrial/hammer_nail/README.md) supplies the [depth-dependent resistance law](../../industrial/hammer_nail/board.py). Its original Panda setup and full seating goal remain available separately as `hammer-nail`. This task uses the shared pilot hole and computes the force bound from current embedment with opposite reactions on the nail and board. The inward limit is 1.65 times the withdrawal limit throughout both tasks, representing greater resistance to advancement. The workpiece is rigid, with no splitting, crushing, or bending model. The force ratio, dimensions and friction are illustrative. No additional solver ID is introduced.
+The [original hammering task](../../industrial/hammer_nail/README.md) supplies the [depth-dependent resistance law](../../../src/litchisim/engine/backend/custom/nail_batch.py). Its original Panda setup and full seating goal remain available separately as `hammer-nail`. This task uses the shared pilot hole and computes the force bound from current embedment with opposite reactions on the nail and board. The inward limit is 1.65 times the withdrawal limit throughout both tasks, representing greater resistance to advancement. The workpiece is rigid, with no splitting, crushing, or bending model. The force ratio, dimensions and friction are illustrative. No additional solver ID is introduced.
 
 Seven distinct impacts must advance the nail by more than 14 mm in total and leave it 24 to 27 mm deep. The reported gap measures the centre of the cap underside along the board normal. A side view keeps the same crop for the last five blows. The evaluator checks grip at impact, approach speed, centring, travel in the first 20 ms of each tap, overlap, board drift and arm speed. The pull requires separate measured claw loads, tip clearance, release and settlement. Hovering should leave the depth effectively unchanged. Missing with the claw should leave the driven nail in place.
 
 The [framing clip](https://www.pexels.com/video/house-framer-pulling-nails-out-of-board-with-hammer-20663033/) informs the claw approach and tool proportions. The preceding blows, continuous turn and final release are simulated additions. The [shared materials](../../industrial/measure_board/README.md#materials-and-lighting) follow the board and tool in local coordinates. The close views use the same time samples as the wide shot.
+
+## Batched control
+
+[simulate.py](simulate.py) exposes `make_batch` with the same [command,
+observation and reset interface](../pull_nail/README.md#control-and-reset).
+Use `mode=["drive", "hover"]` and `num_envs=2` to run the striking and
+unloaded trajectories together. Every lane has its own board and nail
+state. Worlds using the same control mode share its static joint references.
+The native solve and feedback use float32. Record times come from the
+integer step index. Recordings retain the integration state and slip
+history needed for the separate pull command.
+
+```sh
+python -m benchmarks.check_claw --task drive --num-envs 2 --episode --negative
+```

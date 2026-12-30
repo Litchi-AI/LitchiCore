@@ -72,6 +72,19 @@ uv run python -m benchmarks.check_nail --demo --num-envs 2
 uv run python -m benchmarks.check_nail --demo --num-envs 2 --control no-strike
 ```
 
+## Policy control and partial reset
+
+On the CUDA batch, write bounded arm torques in N m and finger forces in N
+to `batch.policy.command` in MJCF order. Its shape is `(num_envs, 9)`.
+Set the corresponding entries of `batch.policy.enabled` to true on the
+device. Enabled worlds sample those efforts at the normal controller rate
+with the same actuator limits. Other worlds follow the reference controller.
+`batch.reset([1, 3])` or a CUDA boolean mask resets only the selected
+worlds, including the friction work, controller clock, impact history and
+policy flags. Material parameters persist across resets.
+`python -m benchmarks.check_claw --task hammer --num-envs 2` exercises
+effort clipping, independent resets and short simulation windows.
+
 ## Verification and replay
 
 ```bash

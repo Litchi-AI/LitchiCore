@@ -1,4 +1,6 @@
-"""Axial resistance for guided, pre-started nails in independent CUDA worlds."""
+"""Axial resistance for guided and free nails in independent CUDA worlds."""
+
+from typing import Any
 
 import numpy as np
 import warp as wp
@@ -108,3 +110,142 @@ class NailBatch:
         bad = (self.state.invalid.numpy() != 0) | ~np.isfinite(self.state.work.numpy())
         if bad.any():
             raise RuntimeError(f"invalid nail friction row or work in world {np.flatnonzero(bad)[0]}")
+
+
+@wp.func
+def bore_response(depth: float, previous: float, slip: float, in_bore: bool,
+                  gradient: float, compression: float, hz: float):
+    """Elastoplastic pre-slip and damping for a free nail in a moving board."""
+    spring = float(0.0)
+    force = float(0.0)
+    limit = float(0.0)
+    if in_bore and depth > 0.0:
+        limit = resistance(0.0, gradient, depth)
+        delta = depth - previous
+        extension = slip + delta
+        force = wp.clamp(30000.0*extension + 6.0*hz*delta, -limit, compression*limit)
+        spring = wp.clamp(extension, -limit/30000.0, compression*limit/30000.0)
+    return spring, force, limit
+
+
+@wp.func
+def apply_free_load(qfrc: wp.array2d(dtype=float), e: int, first: int, position: wp.vec3,
+                    rotation: wp.mat33, point: wp.vec3, force: wp.vec3):
+    # A free joint uses world translations and local angular velocities.
+    torque = wp.transpose(rotation) @ wp.cross(point - position, force)
+    for j in range(3):
+        qfrc[e, first+j] = force[j]
+        qfrc[e, first+3+j] = torque[j]
+
+
+@wp.struct
+class Bore:
+    board: int
+    nail: int
+    q_board: int
+    q_nail: int
+    centre: wp.vec3
+    half_width: float
+    hz: float
+    compression: float
+    gradient: wp.array(dtype=float)
+    memory: wp.array(dtype=wp.vec2)
+    local: wp.array(dtype=wp.vec3)
+    reaction: wp.array(dtype=wp.vec2)
+
+
+@wp.kernel(enable_backward=False)
+def apply_bore(b: Bore, pos: wp.array2d(dtype=wp.vec3), mat: wp.array2d(dtype=wp.mat33),
+               qfrc: wp.array2d(dtype=float)):
+    e = wp.tid()
+    block = pos[e, b.board]
+    tip = pos[e, b.nail]
+    rot = mat[e, b.board]
+    local = wp.transpose(rot) @ (tip - block) - b.centre
+    inside = -local[2]
+    active = wp.abs(local[0]) < b.half_width and wp.abs(local[1]) < b.half_width
+    old = b.memory[e]
+    slip, force, limit = bore_response(inside, old[1], old[0], active,
+                                       b.gradient[e], b.compression, b.hz)
+    b.local[e] = local
+    b.memory[e] = wp.vec2(slip, inside)
+    b.reaction[e] = wp.vec2(force, limit)
+    axis = wp.vec3(rot[0, 2], rot[1, 2], rot[2, 2])
+    point = tip + axis * (0.5*inside)
+    reaction = force * axis
+    apply_free_load(qfrc, e, b.q_nail, tip, mat[e, b.nail], point, reaction)
+    apply_free_load(qfrc, e, b.q_board, block, rot, point, -reaction)
+
+
+
+@wp.kernel(enable_backward=False)
+def _restore_rows(mask: wp.array(dtype=bool), source: wp.array(dtype=Any),
+                  target: wp.array(dtype=Any), stride: int):
+    i = wp.tid()
+    if mask[i // stride]:
+        target[i] = source[i]
+
+
+class WorldReset:
+    """Restore selected rows of integration and history buffers, all on their device."""
+
+    def __init__(self, rigid, history=()):
+        self.rigid = rigid
+        d = rigid.data
+        self.buffers = []
+        # The nail models have no actuators or mocaps. Control and FK rebuild
+        # the remaining derived data before the next native solve.
+        for a in (d.qpos, d.qvel, d.qacc_warmstart, d.qacc, d.time, d.qfrc_applied,
+                  d.qfrc_bias, d.xfrc_applied, rigid.invalid, *history):
+            if a.shape[0] != rigid.num_envs or not a.is_contiguous:
+                raise ValueError("expected a contiguous array with one row per world")
+            target = a.flatten()
+            self.buffers.append((wp.clone(target), target))
+
+    def __call__(self, worlds):
+        r = self.rigid
+        if isinstance(worlds, wp.array):
+            if worlds.device != r.device or worlds.dtype != wp.bool or worlds.shape != (r.num_envs,):
+                raise ValueError("expected a boolean mask on the simulation device")
+            mask = worlds
+        else:
+            ids = np.atleast_1d(worlds)
+            if ids.dtype.kind not in "iu" or ids.ndim != 1 or (ids < 0).any() or (ids >= r.num_envs).any():
+                raise ValueError("world indices must be integers in range")
+            selected = np.zeros(r.num_envs, dtype=bool)
+            selected[ids] = True
+            mask = wp.array(selected, dtype=bool, device=r.device)
+        for source, target in self.buffers:
+            wp.launch(_restore_rows, target.size, inputs=[mask, source, target, target.size // r.num_envs],
+                      device=r.device)
+        return mask
+
+
+
+@wp.kernel(enable_backward=False)
+def _commands(enabled: wp.array(dtype=bool), command: wp.array2d(dtype=float),
+              limits: wp.array(dtype=float), ticks: wp.array(dtype=int), interval: int,
+              applied: wp.array2d(dtype=float), invalid: wp.array(dtype=int)):
+    e, j = wp.tid()
+    if enabled[e] and ticks[e] % interval == 0:
+        u = command[e, j]
+        if not wp.isfinite(u):
+            invalid[e] = 2
+            u = 0.0
+        applied[e, j] = wp.clamp(u, -limits[j], limits[j])
+
+
+class TorqueCommands:
+    """Optional bounded policy torques. A disabled lane uses its demo controller."""
+
+    def __init__(self, rigid, limits):
+        self.rigid = rigid
+        self.limits = wp.array(limits, dtype=float, device=rigid.device)
+        self.enabled = wp.zeros(rigid.num_envs, dtype=bool, device=rigid.device)
+        self.command = wp.zeros((rigid.num_envs, len(limits)), dtype=float, device=rigid.device)
+
+    def apply(self, ticks, interval=1):
+        r = self.rigid
+        wp.launch(_commands, self.command.shape, device=r.device,
+                  inputs=[self.enabled, self.command, self.limits, ticks, interval,
+                          r.data.qfrc_applied, r.invalid])

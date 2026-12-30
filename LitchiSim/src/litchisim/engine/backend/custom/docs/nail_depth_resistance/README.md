@@ -26,3 +26,21 @@ and displacement with CPU MuJoCo, and replays the batch in reverse order.
 Its late and missed strikes must have zero contact force. This is a test of
 an axially guided nail in fixed wood with illustrative coefficients.
 The model has no fracture, lateral yielding or nail bending.
+
+## Free nail and moving board
+
+The [FR3 loop](../../../../../../../demos/industrial/pull_nail/batch.py)
+uses `apply_bore` for a smooth nail that can tilt, move laterally and clear
+the bore. It transforms the measured tip into the current stock frame and
+uses remaining depth as `x`, with zero entry force. Incremental embedment
+loads a 30 kN/m axial spring and a 6 N s/m damper. The force and stored
+elastic displacement have separate bounds. The inward force limit is a
+configurable multiple of the withdrawal limit. Clearing the hole releases
+both the load and the spring. Equal and opposite forces act at one physical
+point, including the corresponding moments about each moving body's free
+joint. Native contacts carry the lateral loads.
+
+[check_claw.py](../../../../../../../benchmarks/check_claw.py) runs the
+consumer at its native rate. Its [independent oracle](../../../../../../../benchmarks/nail_oracle.py)
+checks the force and moment for rotated stock and nail frames against
+`mj_applyFT`, including recess, extraction, zero strength and missed bores.

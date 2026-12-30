@@ -16,15 +16,49 @@ The offcut rests on an open bench so the camera can see the underside of the cla
 
 ## Solver scope
 
-The registry resolves [the default configuration](../../../configs/pull_nail.yaml). [run.py](run.py) calls [simulate.py](simulate.py) for one offline MuJoCo world. [scene.py](scene.py) uses the insole trimming robot geometry. The bead sweeping torque controller tracks arm and finger joint references. The hammer, nail and wood have independent free joints. Native contact supplies grip friction, the rolling pivot, the loads on each tine, bore wall pressure and landing. A small rolling friction length of 0.08 mm applies to the shank and cap against wood. No link attaches a tool to a finger or a nail to a claw.
+The registry resolves [the default configuration](../../../configs/pull_nail.yaml). [run.py](run.py) calls [simulate.py](simulate.py) to run the [CUDA batch](batch.py) with Newton and MuJoCo Warp. [scene.py](scene.py) uses the insole trimming robot geometry. The native controller uses the bead sweeping gains and tracks arm and finger joint references. The hammer, nail and wood have independent free joints. Native contact supplies grip friction, the rolling pivot, the loads on each tine, bore wall pressure and landing. A small rolling friction length of 0.08 mm applies to the shank and cap against wood. No link attaches a tool to a finger or a nail to a claw.
 
-The driving task uses [the hammer nail configuration](../../../configs/hammer_nail.yaml) and the depth law in [board.resistance](../../industrial/hammer_nail/board.py). Here the same function limits axial withdrawal friction using remaining embedment in board coordinates. The nominal gradient is 840 N/m with zero intercept. A short elastic slip range at 30 kN/m and damping of 6 N s/m regularize friction. The bounded force acts at the same point with opposite signs on the nail and board. It vanishes when the tip leaves the hole. This adaptation adds no solver ID.
+The [depth law](../../../src/litchisim/engine/backend/custom/nail_batch.py) shared with [hammer-nail](../hammer_nail/README.md) limits axial withdrawal friction using remaining embedment in moving board coordinates. The nominal gradient is 840 N/m with zero intercept. A short elastic slip range at 30 kN/m and damping of 6 N s/m regularize friction. The bounded force acts at the same point with opposite signs on the nail and board. It vanishes when the tip leaves the hole. This adaptation adds no solver ID.
 
 The contact model approximates a previously loosened nail in a pilot hole. Four flat bore walls provide a 3.38 mm opening around a 3 mm shank. The rendered mouth is rounded and the point tapers within a rounded collision tip. Mass, friction, stiffness and withdrawal resistance are assumed. The model omits wood fracture, fibre crushing and nail bending. The force trace cannot establish the strength of a real fastening.
 
+## Control and reset
+
+Use `make_batch` from [simulate.py](simulate.py) for resident CUDA stepping.
+The default keeps the latest native observation in `batch.capture.trace[:, 0]`.
+`record=True` retains the full trace and 25 fps poses for each world. Reserve
+that option for scoring or playback and call `batch.results()` after
+`batch.step(batch.length)`. Memory for full traces grows with both world
+count and episode duration. The CLI records and scores one world.
+
+```python
+from demos.industrial.pull_nail.simulate import make_batch
+
+batch = make_batch(num_envs=2, mode=["pull", "miss"], strength=[1.0, 1.02])
+batch.step(100)
+batch.reset([1])
+batch.step()
+```
+
+The two FR3 scenes share a [CUDA controller](device.py). The reference
+trajectory is sampled once per distinct mode. Each tick uses current arm
+inertia, joint velocity and bias, then resolves actual contact. A policy
+can write joint torques in N m to `batch.policy.command` and set
+`batch.policy.enabled` for selected worlds. These buffers are Warp arrays
+on the simulation device. Columns are the 58 robot joints in MJCF order.
+The same arm and finger effort limits apply. Each lane stores its own
+clock, warm start, command, material strength and elastic slip history.
+`batch.reset()` resets every lane. Supply indices or a CUDA boolean mask
+to restart a subset, clearing its policy commands and returning those
+worlds to reference control. Material strengths are retained.
+
+Use `python -m benchmarks.check_claw --task pull --num-envs 64` to measure
+short native windows with reset checks. Run with `--num-envs 2 --episode
+--negative` to exercise the full pull and lateral miss together.
+
 ## Run
 
-Use `LitchiSim/` and `LitchiSim/src/` on the Python import path in the offline reference environment with Python 3.11, MuJoCo, NumPy, SciPy, Warp and PyYAML. Rendering uses the OpenUSD and mesh dependencies and an NVIDIA OVRTX interpreter. Use a fresh directory for each recording.
+Use `LitchiSim/` and `LitchiSim/src/` on the Python import path in the project environment with CUDA, Newton and MuJoCo Warp. Rendering uses the OpenUSD and mesh dependencies and an NVIDIA OVRTX interpreter. Use a fresh directory for each recording.
 
 ```sh
 python -m litchisim.cli.main demo assets pull-nail --verify
