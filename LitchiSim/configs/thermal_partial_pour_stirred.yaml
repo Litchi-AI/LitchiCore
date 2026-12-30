@@ -8,7 +8,7 @@ motion:
     grip_height: 0.067
     shaft_height: 0.204
     strokes:
-    - [2.1, 1.65, 0.54, 1.25, 74]
+    - [2.1, 1.65, 0.54, 1.25, 72]
   hand:
     # The old 260 g shell included the 137.707 g initial source fill.
     # Dry glass mass is fixed even if the fill or water density changes.
