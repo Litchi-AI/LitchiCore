@@ -162,6 +162,9 @@ class SoftServeMPM(NewtonMPMSolver):
 
     machine = None
 
+    # The prefilled cap always has active material. Emission only adds particles.
+    make_solver = staticmethod(NewtonMPMSolver.make_compliant_solver)
+
     @classmethod
     def emit_volume(cls, builder, spec, *, voxel_size, particles_per_cell, seed):
         m = cls.machine

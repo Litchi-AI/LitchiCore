@@ -103,10 +103,16 @@ class NewtonMPMSolver:
         projection_iterations: int = 1,
         projection_gap: float | None = None,
         ground_box_extents: tuple[float, float, float] | None = None,
+        num_envs: int = 1,
     ):
         import newton
         from newton.solvers import SolverImplicitMPM
 
+        if type(num_envs) is not int or num_envs < 1:
+            raise ValueError("expected a positive integer num_envs")
+        if num_envs > 1 and collider is not None:
+            raise ValueError("the cylinder pose API controls one body")
+        self.num_envs = num_envs
         if substeps <= 0:
             raise ValueError("substeps must be positive")
         if projection_iterations < 1:
@@ -162,6 +168,12 @@ class NewtonMPMSolver:
                                   xform=wp.transform(wp.vec3(0, 0, -0.5 * extents[2]), wp.quat_identity()),
                                   hx=0.5 * extents[0], hy=0.5 * extents[1], hz=0.5 * extents[2], cfg=ground_cfg)
 
+        if num_envs > 1:
+            batch = newton.ModelBuilder()
+            SolverImplicitMPM.register_custom_attributes(batch)
+            batch.replicate(builder, num_envs)
+            builder = batch
+            self._n_particles *= num_envs
         self.model = builder.finalize()
         self.model.set_gravity(wp.vec3(*gravity))
         self.apply_material(self.model, material)
@@ -181,7 +193,9 @@ class NewtonMPMSolver:
                 raise ValueError(f"unknown SolverImplicitMPM.Config option: {name!r}")
             setattr(config, name, value)
 
-        self.solver = SolverImplicitMPM(self.model, config)
+        if num_envs > 1:
+            config.separate_worlds = True
+        self.solver = self.make_solver(self.model, config)
         self.state_0 = self.model.state()
         self.state_1 = self.model.state()
         for extension in self.extensions:
@@ -215,6 +229,41 @@ class NewtonMPMSolver:
             self.state_0, self.state_1 = state_a, state_b
             self._graphs = (first_graph, second_graph)
             self._graph = first_graph
+
+    @staticmethod
+    def make_solver(model, config):
+        from newton.solvers import SolverImplicitMPM
+
+        return SolverImplicitMPM(model, config)
+
+    @staticmethod
+    def make_compliant_solver(model, config):
+        """Opt in only if active non-proxy material remains present for every step."""
+        import newton
+        from newton._src.solvers.implicit_mpm.implicit_mpm_model import _INFINITY
+        from newton.solvers import SolverImplicitMPM
+
+        if not config.enable_compliance:
+            return SolverImplicitMPM(model, config)
+
+        # Newton 1.9 tests young_modulus < _INFINITY on active material.
+        # Validate the invariant once, before the first solver step.
+        modulus = model.mpm.young_modulus.numpy()
+        flags = model.particle_flags.numpy()
+        active = (flags & int(newton.ParticleFlags.ACTIVE)) != 0
+        active &= (flags & int(newton.ParticleFlags.PROXY)) == 0
+        if not active.any() or not np.all((modulus > 0) & (modulus < float(_INFINITY))):
+            raise ValueError("expected active material with a positive compliant Young's modulus")
+
+        class CompliantMPM(SolverImplicitMPM):
+            def _build_elasticity_system(self, state_in, dt, pic, scratch, inv_cell_volume):
+                # Same assembly as Newton's compliant branch. Avoid reading
+                # has_compliant_particles to the host in each eager substep.
+                self._has_compliance = True
+                self._assemble_elasticity_system(state_in.mpm.particle_elastic_strain, dt,
+                                                 pic, scratch, inv_cell_volume)
+
+        return CompliantMPM(model, config)
 
     @staticmethod
     def apply_material(model, material: MPMMaterialSpec) -> None:
