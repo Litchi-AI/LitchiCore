@@ -5,36 +5,91 @@ from copy import copy
 import numpy as np
 import warp as wp
 
+from litchisim.engine.backend.custom.fracture_shell_grip import slide_patch
+
+
+def _require_device(value, name, shape, dtype, device):
+    """Keep live policy inputs on the simulation device, including at one world."""
+    if (not isinstance(value, wp.array) or value.dtype != dtype
+            or value.device != device or value.shape != shape
+            or not value.is_contiguous):
+        raise ValueError(f"{name} requires a contiguous Warp {dtype} array of shape "
+                         f"{shape} on {device}")
+
+
+def device_command(value, target, name):
+    _require_device(value, name, target.shape, target.dtype, target.device)
+    wp.copy(target, value)
+
 
 @wp.kernel
 def _begin_patch(
-    owner: wp.array2d[int], captured: wp.array2d[int],
-    phase: wp.array2d[int], next_phase: wp.array2d[int], tick: int,
+    owner: wp.array2d[int], captured: wp.array2d[int], phase: wp.array2d[int],
+    slip: wp.array2d[wp.vec3],
 ):
+    # A previous release ends the patch, including any corners that escaped.
     e, i = wp.tid()
-    pad = owner[e, i]
-    if phase[e, pad] == 3 and next_phase[tick, pad] < 3:
+    if phase[e, owner[e, i]] == 3:
         captured[e, i] = 0
+        slip[e, i] = wp.vec3()
+
+
+@wp.kernel
+def _track(
+    tick: int, xyz: wp.array2d[wp.vec3], rotation: wp.array2d[wp.quat],
+    mode: wp.array2d[int], poses: wp.array[wp.transform],
+    tool: wp.array2d[wp.vec3], orientation: wp.array2d[wp.quat],
+    requested: wp.array2d[int], current: wp.array2d[wp.transform],
+):
+    e, pad = wp.tid()
+    tool[e, pad] = xyz[tick, pad]
+    orientation[e, pad] = rotation[tick, pad]
+    requested[e, pad] = mode[tick, pad]
+    if pad == 0:
+        current[e, 0] = poses[tick]
+
+
+@wp.kernel
+def _pad_targets(
+    origin: wp.vec3, position: wp.array2d[wp.vec3], rotation: wp.array2d[wp.quat],
+    phase: wp.array2d[int], tool: wp.array2d[wp.vec3], orientation: wp.array2d[wp.quat],
+    requested: wp.array2d[int], invalid: wp.array[int],
+):
+    e, j = wp.tid()
+    x, q, mode = position[e, j], rotation[e, j], phase[e, j]
+    if (not wp.isfinite(wp.length(x)) or not wp.isfinite(wp.length(q))
+            or wp.length(q) < 1.0e-8 or mode < 0 or mode > 3):
+        wp.atomic_max(invalid, e, 2)
+        requested[e, j] = 3
+        return
+    tool[e, j] = x - origin
+    orientation[e, j] = wp.normalize(q)
+    requested[e, j] = mode
 
 
 @wp.kernel
 def _command(
-    tick: int, xyz: wp.array2d[wp.vec3], rotation: wp.array2d[wp.quat],
-    mode: wp.array2d[int], poses: wp.array[wp.transform], enabled: wp.array[int],
-    tool: wp.array2d[wp.vec3], orientation: wp.array2d[wp.quat],
-    phase: wp.array2d[int], counts: wp.array2d[int], current: wp.array2d[wp.transform],
+    requested: wp.array2d[int], enabled: wp.array[int], pressure: wp.array2d[float],
+    override: int, limit: float, preload: wp.array2d[float], phase: wp.array2d[int],
+    counts: wp.array2d[int], invalid: wp.array[int],
 ):
     e, pad = wp.tid()
-    requested = mode[tick, pad]
-    if enabled[e] == 0 and pad < 2:
-        requested = 3
-    if phase[e, pad] == 3 and requested < 3:
+    mode = requested[e, pad]
+    if pad < 2:
+        if override != 0:
+            force = pressure[e, pad]
+            if not wp.isfinite(force) or force < 0.0:
+                wp.atomic_max(invalid, e, 1)
+                force = 0.0
+            preload[e, pad] = wp.min(force, limit)
+        if enabled[e] == 0 or preload[e, pad] == 0.0:
+            mode = 3
+        elif phase[e, pad] == 3 and mode == 2 and override != 0:
+            # Reapplying force gives one acquisition tick. Contact is required.
+            mode = 1
+    if phase[e, pad] == 3 and mode < 3:
         counts[e, pad] = 0
-    tool[e, pad] = xyz[tick, pad]
-    orientation[e, pad] = rotation[tick, pad]
-    phase[e, pad] = requested
-    if pad == 0:
-        current[e, 0] = poses[tick]
+    phase[e, pad] = mode
 
 
 @wp.kernel
@@ -101,8 +156,13 @@ class PeelBatch:
         self.stride = int(task.cfg["render"]["every"])
         count = max(1, round(task.cfg["sim"]["duration"] / task.dt))
         self.times = np.cumsum(np.full(count, task.dt))
-        tables = list(zip(*(task.commands(t, {}) for t in self.times)))
-        self.table = self.upload(tables)
+        if not task.cfg.get("robot", {}).get("dynamic", False):
+            self.table = self.upload(zip(*(task.commands(t, {}) for t in self.times)))
+        self.origin = wp.vec3(*task.origin)
+        self.requested = wp.zeros_like(b.phase)
+        self.slip = wp.zeros_like(b.offset)
+        self.pressure = wp.zeros((n, 2), dtype=float, device=dev)
+        self.invalid = wp.zeros(n, dtype=int, device=dev)
         self.enabled = wp.ones(n, dtype=int, device=dev)
         self.areas = wp.array(solver.topology["areas"], dtype=float, device=dev)
         frames = count // self.stride
@@ -130,28 +190,57 @@ class PeelBatch:
 
     def reset(self):
         self.solver.reset()
-        for buf in (self.centers, self.moved, self.pinch, self.weighted, self.weights, self.peak):
+        for buf in (self.centers, self.moved, self.pinch, self.weighted, self.weights, self.peak,
+                    self.pressure, self.invalid, self.requested, self.slip):
             buf.zero_()
         self.first.fill_(-1)
         self.results.clear()
         self.failures.clear()
 
-    def step(self, tick, overrides=None):
-        if tick >= len(self.times):
-            raise IndexError("step exceeds the configured peeling duration")
-        tables = self.table
-        index = tick
-        if overrides is not None:
-            tables = self.upload(([v] for v in overrides))
-            index = 0
+    def pad_targets(self, inputs):
+        names = ("pad_positions_m", "pad_rotations_xyzw", "pad_phases")
+        if not any(isinstance(inputs.get(k), wp.array) for k in names):
+            return None
+        arrays = tuple(inputs.get(k) for k in names)
+        for value, key, dtype in zip(arrays, names, (wp.vec3, wp.quat, wp.int32)):
+            _require_device(value, key, self.pressure.shape, dtype, self.device)
+        return arrays
+
+    def step(self, tick, overrides, robot, time, inputs):
         b = self.rows
+        live = "pad_preload_n" in inputs
+        if live:
+            device_command(inputs["pad_preload_n"], self.pressure, "pad_preload_n")
+        if robot is not None:
+            robot.advance(time, inputs)
+            self.requested.fill_(0 if time < 0.67 else 1 if time < 0.98 else 2)
+        else:
+            tables, index = self.table, tick
+            if overrides is not None and not isinstance(overrides[0], wp.array):
+                tables = self.upload(([v] for v in overrides))
+                index = 0
+            wp.launch(_track, b.phase.shape, inputs=[
+                index, *tables, b.tool, b.tool_rotation, self.requested, b.core_pose,
+            ], device=self.device)
+            if overrides is not None and isinstance(overrides[0], wp.array):
+                wp.launch(_pad_targets, self.pressure.shape, inputs=[
+                    self.origin, *overrides, b.tool, b.tool_rotation, self.requested, self.invalid,
+                ], device=self.device)
         wp.launch(_begin_patch, b.captured.shape, inputs=[
-            b.grip_owner, b.captured, b.phase, tables[2], index,
+            b.grip_owner, b.captured, b.phase, self.slip,
         ], device=self.device)
         wp.launch(_command, b.phase.shape, inputs=[
-            index, *tables, self.enabled, b.tool, b.tool_rotation, b.phase, b.grip_count, b.core_pose,
+            self.requested, self.enabled, self.pressure, int(live), self.solver.preload_n,
+            b.preload, b.phase, b.grip_count, self.invalid,
         ], device=self.device)
         self.solver.step()
+        wp.launch(slide_patch, b.q.shape, inputs=[
+            b.q, b.tool, b.tool_rotation, b.preload, b.grip_count, b.grip_owner,
+            b.grip_lambda, b.captured, b.offset, self.slip, self.solver.grip_k,
+            self.solver.escape, (self.solver.dt / self.solver.substeps) ** 2,
+        ], device=self.device)
+        if robot is not None:
+            robot.feedback()
         if (tick + 1) % self.stride == 0:
             slot = (tick + 1) // self.stride - 1
             wp.launch(_sample_faces, self.centers.shape, inputs=[
@@ -191,6 +280,9 @@ class PeelBatch:
             yield from pending
 
     def verify(self, task):
+        if self.invalid.numpy().any():
+            raise ValueError("invalid pad pose, phase or preload")
+        readings = task.robot.readings() if task.robot is not None else None
         # Read the compact at-cadence observations once at verification.
         count = task.physical_steps // self.stride
         times = self.times[self.stride - 1::self.stride][:count]
@@ -231,11 +323,15 @@ class PeelBatch:
                     rms = np.sqrt(weighted[e, 1:][used] / weights[e, 1:][used])
                     view.peak_flap_speed = float(np.max(rms / np.diff(times)[used]))
             measured = None if surface is None else surface.result()
+            robot = next(readings) if readings is not None else None
+            result = {}
             try:
-                self.results.append(view.verify_world(measured))
+                result = view.verify_world(measured)
+                if task.robot is not None:
+                    task.robot.verify(result, task.time, robot)
             except RuntimeError as exc:
                 self.failures[e] = str(exc)
-                self.results.append({})
+            self.results.append(result)
         if self.failures:
             first = next(iter(self.failures))
             raise RuntimeError(f"banana world {first} failed: {self.failures[first]}")

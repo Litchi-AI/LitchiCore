@@ -475,44 +475,61 @@ def _grip(q_rows: wp.array2d[wp.vec3],w:wp.array[float],tool_rows: wp.array2d[wp
 
 
 @wp.func
-def _hash_point(p: wp.vec3, world: int, cell: float):
-    # Translate lookup keys only. Scatter identical inputs across the hash
-    # table. The world check in the neighbor loop is still mandatory.
-    key = wp.vec3(float((world * 53) % 509), float((world * 89) % 503),
-                  float((world * 157) % 499))
-    return p + cell * key
+def _contact_cell(p: wp.vec3, radius: float):
+    # Slight padding at cell faces. The geometric test uses the true diameter.
+    v = p / (2.0002 * radius)
+    return wp.vec3i(int(wp.floor(v[0])), int(wp.floor(v[1])), int(wp.floor(v[2])))
 
 
-@wp.kernel
-def _hash_points(q: wp.array2d[wp.vec3], cell: float, lookup: wp.array2d[wp.vec3]):
+@wp.func
+def _contact_key(world: int, cell: wp.vec3i, side: int):
+    # Wrap spatial coordinates within each world's disjoint range of keys.
+    mask = side - 1
+    return ((world * side + (cell[2] & mask)) * side + (cell[1] & mask)) * side + (cell[0] & mask)
+
+
+@wp.kernel(enable_backward=False)
+def _contact_keys(q: wp.array2d[wp.vec3], radius: float, side: int,
+                  keys: wp.array[int], ids: wp.array[int]):
     world, i = wp.tid()
-    lookup[world, i] = _hash_point(q[world, i], world, cell)
+    slot = world * q.shape[1] + i
+    keys[slot] = _contact_key(world, _contact_cell(q[world, i], radius), side)
+    ids[slot] = i
 
 
-@wp.kernel
-def _self_contact(q_rows: wp.array2d[wp.vec3],w:wp.array[float],original:wp.array[int],rest:wp.array[wp.vec3],grid:wp.uint64,
-                  radius:float,correction_rows: wp.array2d[wp.vec3]):
-    world, lane = wp.tid()
+@wp.kernel(enable_backward=False)
+def _contact_ranges(keys: wp.array[int], n: int, bounds: wp.array2d[int]):
+    i = wp.tid()
+    key = keys[i]
+    if i == 0 or keys[i - 1] != key:
+        bounds[key, 0] = i
+    if i == n - 1 or keys[i + 1] != key:
+        bounds[key, 1] = i + 1
+
+
+@wp.kernel(enable_backward=False)
+def _self_contact(q_rows: wp.array2d[wp.vec3], w: wp.array[float], original: wp.array[int],
+                  rest: wp.array[wp.vec3], ids: wp.array[int], bounds: wp.array2d[int],
+                  side: int, radius: float, correction_rows: wp.array2d[wp.vec3]):
+    world, i = wp.tid()
     q = q_rows[world]
-    correction = correction_rows[world]
-    i=lane;p=q[i];delta=wp.vec3(0.);count=float(0.)
-    search = 2.0 * radius
-    if q_rows.shape[0] > 1:
-        # Cover roundoff from adding the hash offset. The exact distance
-        # test below uses unshifted model-space coordinates.
-        search += 1.0e-6
-    query = wp.hash_grid_query(grid, _hash_point(p, world, 2.0 * radius), search)
-    packed = int(0)
-    while wp.hash_grid_query_next(query, packed):
-        if packed // q.shape[0] != world:
-            continue
-        j = packed % q.shape[0]
-        if j!=i and j//3!=i//3 and original[i]!=original[j]:
-            diff=p-q[j];length=wp.length(diff)
-            target=wp.min(2.*radius,wp.length(rest[i]-rest[j]))
-            if length>1e-9 and length<target:
-                delta=delta+w[i]/(w[i]+w[j])*(target-length)/length*diff;count=count+1.
-    correction[i]=delta/wp.max(count,1.)
+    p = q[i]
+    cell = _contact_cell(p, radius)
+    delta = wp.vec3(0.)
+    count = float(0.)
+    for neighbor in range(27):
+        offset = wp.vec3i(neighbor % 3 - 1, neighbor // 3 % 3 - 1, neighbor // 9 - 1)
+        key = _contact_key(world, cell + offset, side)
+        for slot in range(bounds[key, 0], bounds[key, 1]):
+            j = ids[slot]
+            if j != i and j // 3 != i // 3 and original[i] != original[j]:
+                diff = p - q[j]
+                length = wp.length(diff)
+                target = wp.min(2. * radius, wp.length(rest[i] - rest[j]))
+                if length > 1.e-9 and length < target:
+                    delta = delta + w[i] / (w[i] + w[j]) * (target - length) / length * diff
+                    count = count + 1.
+    correction_rows[world, i] = delta / wp.max(count, 1.)
 
 
 @wp.kernel
@@ -764,10 +781,17 @@ coefficients to zero permits independent shell load/unload validation.
         self.correction = wp.zeros_like(self.q)
         self.worlds = _ShellRows(self, num_envs)
         if self.self_contact:
-            side = 64 * max(1, math.ceil((num_envs / 8) ** (1/3) - 1.e-8))
-            self.grid = wp.HashGrid(side, side, side, device=self.device)
-            self.grid.reserve(num_envs * len(self.q))
-            self.lookup = wp.empty_like(self.worlds.q) if num_envs > 1 else self.worlds.q
+            # HashGrid.build uploads a grid descriptor each substep in Warp
+            # 1.20. Keep even the broad phase device-only. Four or more
+            # cells per axis give 27 distinct neighboring bins after wrapping.
+            self._side = 1 << max(2, int(math.log2(6 * len(self.q)) / 3))
+            bins = num_envs * self._side ** 3
+            capacity = 2 * num_envs * len(self.q)  # radix sort scratch
+            if max(bins, capacity) >= 2**31:
+                raise ValueError("shell self-contact grid exceeds int32 index capacity")
+            self._keys = wp.empty(capacity, dtype=int, device=self.device)
+            self._ids = wp.empty_like(self._keys)
+            self._bounds = wp.empty((bins, 2), dtype=int, device=self.device)
         self.time=0.;self._graph=None;self._warm=False
 
     def world_view(self, world):
@@ -847,13 +871,16 @@ coefficients to zero permits independent shell load/unload validation.
             ], device=self.device)
             if self.self_contact:
                 radius = m.thickness_m / 2
-                if self.num_envs > 1:
-                    wp.launch(_hash_points, b.q.shape, inputs=[
-                        b.q, 2 * radius, self.lookup,
-                    ], device=self.device)
-                self.grid.build(self.lookup.flatten(), 2 * radius)
-                wp.launch(_self_contact, (self.num_envs, len(self.q)), inputs=[
-                    b.q, self.inverse_mass, self.original_ids, self.rest, self.grid.id, radius, b.correction,
+                n = self.num_envs * len(self.q)
+                wp.launch(_contact_keys, b.q.shape, inputs=[
+                    b.q, radius, self._side, self._keys, self._ids,
+                ], device=self.device)
+                wp.utils.radix_sort_pairs(self._keys, self._ids, n)
+                self._bounds.zero_()
+                wp.launch(_contact_ranges, n, inputs=[self._keys, n, self._bounds], device=self.device)
+                wp.launch(_self_contact, b.q.shape, inputs=[
+                    b.q, self.inverse_mass, self.original_ids, self.rest,
+                    self._ids, self._bounds, self._side, radius, b.correction,
                 ], device=self.device)
                 wp.launch(_same_vertex_contact, (self.num_envs, len(self.original_pairs)), inputs=[
                     b.q, self.inverse_mass, self.original_pairs, b.contact_ready, radius, b.correction,

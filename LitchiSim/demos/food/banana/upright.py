@@ -11,6 +11,8 @@ from litchisim.engine.backend import host_mjcf as mjcf
 from litchisim.engine.robot import panda_sharpa_pair as pair
 from litchisim.engine.robot import sharpa_wave
 
+from .upright_batch import UprightBatch
+
 BASES = ((-0.48, 0.045, 0.0), (0.46, 0.045, np.pi))
 CENTER = np.array([0.0, -0.29, 0.46])
 
@@ -186,7 +188,7 @@ def ease(t):
     return u**3 * (10.0 + u * (-15.0 + 6.0 * u))
 
 
-class Upright:
+class Upright(UprightBatch):
     """Drive the arms and exchange measured finger motion and load with Warp."""
 
     def __init__(self, task):
@@ -199,7 +201,7 @@ class Upright:
             raise ValueError("the shell rate must divide the motor rate")
         self.tips = []
         self.reference = self.plan(task, hands)
-        self.reset()
+        super().__init__(task, FRAME, CENTER)
 
     def plan(self, task, hands):
         # FK and IK during planning only touch this private scratch state.
@@ -269,100 +271,6 @@ class Upright:
             samples.append(np.r_[HOLD, scratch.qpos[29:36], target])
         return CubicSpline(times, samples, bc_type="clamped")
 
-    def reset(self):
-        self.servo.reset(self.reference(0.0))
-        self.reaction = np.zeros((2, 3))
-        self.max_drift = self.max_tilt = self.max_load = 0.0
-        self.minimum_support = np.inf
-        self.cross_contacts = 0
-        self.pinch = []
-        self.contact_normal = []
-
-    def fruit(self):
-        body = self.data.body("fruit")
-        return body.xpos, body.xmat.reshape(3, 3) @ FRAME
-
-    def measure(self):
-        center, orientation = self.fruit()
-        points, rotations = [], []
-        for b, offset in self.tips:
-            finger = self.data.xmat[b].reshape(3, 3)
-            points.append(
-                orientation.T @ (self.data.xpos[b] + finger @ offset - center)
-            )
-            rotations.append(orientation.T @ finger)
-        return np.array(points), Rotation.from_matrix(np.array(rotations)).as_quat()
-
-    def advance(self, t):
-        """Step Newton's SolverMuJoCo at 1.92 kHz using the last measured pad reaction."""
-        m, d = self.model, self.data
-        dt = m.opt.timestep
-        for i in range(self.substeps):
-            time = t + (i + 0.5) * dt
-            d.qfrc_applied.fill(0.0)
-            _, orientation = self.fruit()
-            for (body, local), load in zip(self.tips, self.reaction):
-                point = d.xpos[body] + d.xmat[body].reshape(3, 3) @ local
-                force = orientation @ load
-                mj.mj_applyFT(m, d, force, np.zeros(3), point, body, d.qfrc_applied)
-                mj.mj_applyFT(
-                    m, d, -force, np.zeros(3), point, d.body("fruit").id, d.qfrc_applied
-                )
-            self.servo.step(self.reference(time), self.reference(time, 1))
-            self.cross_contacts += sum(
-                int({m.geom_contype[g] for g in c.geom} == {1, 2}) for c in d.contact
-            )
-        support = set()
-        load = 0.0
-        for i, c in enumerate(d.contact):
-            a, b = [m.geom(g).name for g in c.geom]
-            if a.startswith("fruit"):
-                a, b = b, a
-            if a.startswith("left_") and b.startswith("fruit"):
-                wrench = np.zeros(6)
-                mjcf.contact_force(m, d, i, wrench)
-                load += wrench[0]
-                if wrench[0] > 0.01:
-                    support.add(a.split("_")[1])
-        if t > 0.2:
-            self.minimum_support = min(self.minimum_support, len(support))
-            self.contact_normal.append(load)
-        center, rot = self.fruit()
-        self.max_drift = max(self.max_drift, np.linalg.norm(center - CENTER))
-        self.max_tilt = max(
-            self.max_tilt, np.rad2deg(np.arccos(np.clip((rot @ UP)[2], -1.0, 1.0)))
-        )
-        positions, rotations = self.measure()
-        self.pinch.append(FRAME @ positions.mean(axis=0))
-        phase = 0 if t < 0.67 else 1 if t < 0.98 else 2
-        return (
-            positions,
-            rotations,
-            np.full(2, phase, np.int32),
-            np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
-        )
-
-    def feedback(self, solver, positions):
-        # The final XPBD substep stores displacement multipliers. Convert to
-        # newtons and combine pad-normal contact with the finite-grip reaction.
-        h = solver.dt / solver.substeps
-        owner = solver.grip_owner.numpy()
-        grip = solver.grip_lambda.numpy() / h**2
-        pressure = solver.pad_lambda.numpy().reshape(2, -1) / h**2
-        xyz = solver.q.numpy()
-        for j in range(2):
-            force = grip[owner == j].sum(axis=0)
-            active = pressure[j] > 0
-            n = xyz[active] - positions[j]
-            force += np.sum(
-                n
-                * pressure[j, active, None]
-                / np.maximum(1.0e-9, np.linalg.norm(n, axis=1, keepdims=True)),
-                axis=0,
-            )
-            self.reaction[j] = 0.85 * self.reaction[j] - 0.15 * force
-        self.max_load = max(self.max_load, np.linalg.norm(self.reaction.sum(axis=0)))
-
     def register(self, frontend):
         for i, part in enumerate(self.parts):
             frontend.add_mesh(
@@ -374,12 +282,15 @@ class Upright:
             )
 
     def snapshot(self, frontend, origin, t):
+        self.observe()
         for i, part in enumerate(self.parts):
             b = part.body
             frontend.update_pose(
                 f"robot_{i}", self.data.xpos[b], self.data.xquat[b, [1, 2, 3, 0]]
             )
-        position, orientation = self.fruit()
+        body = self.data.body("fruit")
+        position = body.xpos
+        orientation = body.xmat.reshape(3, 3) @ FRAME
         quaternion = Rotation.from_matrix(orientation).as_quat()
         for name in (
             "banana_flesh",
@@ -390,29 +301,34 @@ class Upright:
             frontend.update_pose(name, position - orientation @ origin, quaternion)
         frontend.update_camera_pose("source", *camera(t))
 
-    def verify(self, report, t):
-        grip = np.array(self.pinch)
+    def verify(self, report, t, measurement):
+        peak, stats, cross, iterations = measurement
+        torque, speed, tracking = peak.tolist()
+        digits, load, count, drift, tilt, highest, height, reaction = stats.tolist()
         report.update(
-            robot=self.servo.report(),
+            robot=dict(
+                motors=self.model.nu,
+                peak_torque_fraction=torque,
+                peak_speed_fraction=speed,
+                max_joint_error_rad=tracking,
+                motor_dt_s=self.rigid.dt,
+                iteration_limit_flags=int(iterations),
+            ),
             complete=bool(t >= self.cfg["duration_s"] - 0.001),
-            minimum_support_digits=int(self.minimum_support)
-            if self.contact_normal
-            else None,
-            mean_support_normal_n=float(np.mean(self.contact_normal))
-            if self.contact_normal
-            else None,
-            arm_pair_contacts=int(self.cross_contacts),
-            maximum_core_drift_mm=float(1000 * self.max_drift),
-            maximum_tilt_deg=float(self.max_tilt),
-            peak_grip_resultant_n=float(self.max_load),
-            vertical_pull_mm=float(1000 * (grip[:, 2].max() - grip[-1, 2])),
+            minimum_support_digits=int(digits) if count else None,
+            mean_support_normal_n=load / count if count else None,
+            arm_pair_contacts=int(cross),
+            maximum_core_drift_mm=1000 * drift,
+            maximum_tilt_deg=float(np.rad2deg(tilt)),
+            peak_grip_resultant_n=reaction,
+            vertical_pull_mm=1000 * (highest - height),
         )
         if report["complete"] and (
-            self.cross_contacts
-            or self.max_drift > 0.005
-            or self.max_tilt > 5.0
-            or self.minimum_support < 3
-            or self.servo.maximum[1] > 1.0
+            cross
+            or drift > 0.005
+            or report["maximum_tilt_deg"] > 5.0
+            or digits < 3
+            or speed > 1.0
             or report["components"] != 1
             or not all(report["captured_by_tool"])
             or report["active_grip_vertices"] == 0

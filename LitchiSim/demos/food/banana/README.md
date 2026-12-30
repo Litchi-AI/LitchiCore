@@ -9,13 +9,14 @@ Both arm trajectories and the flesh pose are prescribed. The counter and
 bowls are visual fixtures. Set `render.prep_station: false` to use the source
 furniture and the configurable automatic view.
 
-## Upright, motor-driven preview
+## Upright, motor-driven workcells
 
-Set `robot.dynamic: true` or use the following commands for the
-single-workcell preview. Use an empty directory for the rendered episode.
+Set `robot.dynamic: true` and `sim.num_envs` for independent CUDA workcells.
+The renderer records the first workcell. Use a fresh output directory.
 
 ```bash
 uv run --locked litchisim run banana --headless --set robot.dynamic=true
+uv run --locked litchisim run banana --headless --set robot.dynamic=true --set sim.num_envs=4
 uv run --locked --group ovrtx --python 3.12 litchisim demo render banana \
   --dynamic --out outputs/banana/upright --width 1280 --height 720 --samples 24
 ```
@@ -40,9 +41,64 @@ reference frame. Material and grip coefficients are illustrative.
 
 Verification checks the grip, inter-arm contacts, stability of the free
 fruit, axial crack reach, a single moving band and the exposed patch.
-This offline mode exchanges host MuJoCo state and Warp loads. It runs one
-workcell and requires the standard grip track. Leave `robot.dynamic: false`
-for the GPU benchmark and for custom virtual pads.
+Each completed workcell receives the same upright checks, including worlds
+controlled by a policy. A failure raises after all reports are collected.
+The initial pose, wrist IK and desired motor angles and rates are prepared
+once. The [CUDA controller](upright_batch.py) advances eight 1/1920 s
+Newton steps per shell command at the default rates. It measures the actual
+pad transforms in the fruit frame, then converts the final shell substep's
+normal and grip multipliers to forces. The filtered loads act at the moving
+pad centers, including each body's moment arm. The rigid solver and the
+controller use single precision. Small contact differences can change
+crack paths. The moving-frame approximation targets a supported fruit,
+so a dropped fruit is outside the validated peeling regime.
+
+### Device actions
+
+Pass contiguous Warp arrays on the simulation device to `setup.step(t, inputs)`.
+Every row addresses a separate workcell. The coupler retains the standard
+wrist reference and accepts these independent actions. The default
+controller approaches for 0.67 s, permits new contact acquisition through
+0.98 s and then pulls. Until contact occurs, a positive force request
+cannot attach the skin. The two pads can be released independently.
+
+| Input | Shape and type | Effect |
+| --- | --- | --- |
+| `motor_torque_nm` | `(N, 58)` float32 | Residual torque added to bias compensation, PD feedback and support preload before motor saturation. Omit for zero residual. Each side has 7 arm then 22 hand joints, left side first. |
+| `pad_preload_n` | `(N, 2)` float32 | Nonnegative thumb and index force limits, capped at `grip.preload_n`. Holds its last value until changed or reset. Zero releases the pad. Restoring force during the pull tries to acquire the current contact for one tick. |
+
+For example, use the standard reference with a smaller thumb force in
+world one. Both the action and observed state can stay on CUDA.
+
+```python
+from pathlib import Path
+
+import warp as wp
+import yaml
+from demos.food.banana.scene import build
+
+cfg = yaml.safe_load(Path("configs/banana.yaml").read_text())
+cfg["robot"]["dynamic"] = True
+cfg["sim"]["num_envs"] = 2
+setup = build(cfg)
+scene = setup.runtime_backend
+device = scene.solver.device
+effort = wp.zeros((2, 58), dtype=float, device=device)
+force = wp.array([[5.0, 5.0], [2.0, 5.0]], dtype=float, device=device)
+setup.step(0.0, {"motor_torque_nm": effort, "pad_preload_n": force})
+joints = scene.robot.rigid.data.qpos
+reaction = scene.robot.reaction
+scene.reset()
+setup.close()
+```
+
+In upright mode `setup.runtime_backend` is the coupled scene. Its
+`solver.worlds` holds the shell state and `robot.rigid.data` holds the
+actuated mechanisms and free fruit in MJCF order. Use `scene.reset()`
+for a synchronized full-batch restart. This restores both solvers, the
+motor clock, preload, grip, filtered load, damage and observations.
+All worlds advance on the same clock. Partial resets are unsupported.
+Read `scene.batch.results` and `scene.batch.failures` after verification.
 
 ## Implementation
 
@@ -66,11 +122,27 @@ bending and separation independently of the fruit. Core contact, pad capture and
 self-contact are constraints in that solve. The independently reused bilinear damage
 law (`_damage_value` in Warp) predicts damage from opening.
 
+Both modes use the same XPBD force limit. Actual positive contact pressure
+acquires each corner during closure. Each pad shares its finite preload
+among the captured corners with unit friction coefficient. At the command
+rate [slide_patch](../../../src/litchisim/engine/backend/custom/fracture_shell_grip.py)
+moves a saturated spring's anchor along the pad sphere by the excess
+tangential displacement. Escape is measured from the original capture
+point. This prevents accumulated slip from extending the patch indefinitely.
+The shell still determines crack initiation, propagation and arrest from
+the computed tractions and bending moments.
+
 ## Changing the grip and pull
 
 The stock controller reads `grip.bend_back_joints_deg`. Each row contains elapsed source time and seven native joint angles in degrees relative to the grasp. Optionally append seven angular velocities in degrees per source second to every row. The stock stroke uses these tangents to pass continuously from the backdraw into the descending pull. Cross-section centers of the flesh set the direction of the draw, with an offset for the folded peel. Sampling 175 poses of the stock grasp measured up to 1.5 mm of overlap with the supporting hand. The arm follows the timed joint trajectory. The material determines when the neck opens. Angle-only tracks retain their shape-preserving interpolation. The shared runner also accepts custom configurations. Copy `configs/banana.yaml` and optionally add a `pad_track` list under `grip`. Each sample contains `t` in seconds, `centers_m` as two world-space XYZ positions, and `phases` as two integers. Start at time zero and increase the times strictly. Positions interpolate linearly; phases hold until the next sample. The pads can approach, grip, pull and release at independent times. A new acquisition after release can address another location. A custom track displays the two physical tools in place of the source peeling arm.
 
 A controller can also send `pad_positions_m` (2 × 3), `pad_rotations_xyzw` (2 × 4) and `pad_phases` (2) to `DemoSetup.step(t, inputs)`. Phase 0 approaches, 1 acquires contact, 2 pulls and 3 releases. Positions are world-space meters. Use `grip.virtual_pads: true` to visualize a live controller. Grip positions specify the load and may be anywhere on the surface.
+
+For independent virtual tools, leave `robot.dynamic` false and pass all
+three fields as contiguous `(N, 2)` Warp arrays of `wp.vec3`, `wp.quat`
+and `wp.int32` respectively. The same `pad_preload_n` input is available.
+The host forms above broadcast to all rows and incur an explicit upload.
+Dynamic hands accept motor and force actions only.
 
 For example, add this under `grip` to pull outward from the side of the fruit with the first pad. The second pad stays released. Run the modified file with `litchisim run banana --headless --config path/to/banana.yaml`.
 
@@ -144,12 +216,41 @@ contact and damage updates remain on CUDA.
 
 The shells share rest geometry, coloring and material coefficients.
 Every world has separate contact, multiplier, grip and damage buffers.
-The self-contact grid translates lookup keys for distribution, then
-rejects neighbors from any other world before the original distance
-test. Actual positions remain in the local fruit frame. The grid and
-contact ordering can still affect the trajectory of a released flap.
+The self-contact grid radix-sorts particle IDs on CUDA. Each world
+has its own range of cell keys. The narrow phase measures true
+distances to reject distant particles that hash to the same cell.
+Actual positions remain in the local fruit frame. The grid and contact
+ordering can still affect the trajectory of a released flap.
 The crack remains limited to the original shell edges. A high-volume
 capacity probe does not establish a successful peel.
 
-Use the [benchmark commands](../../../benchmarks/README.md) to measure
-the full sequence, test a disabled pinch and check reset behavior.
+Use the [prescribed benchmark](../../../benchmarks/README.md) for the
+original rig and the [upright regression](../../../benchmarks/banana_upright.py)
+for the coupled task. Set `OUT` to an existing run directory and run from
+the checkout root, with the same Python environment and assets as the demo.
+
+```sh
+python -m benchmarks.banana_upright --num-envs 2 --pads --output "$OUT/pads.json"
+python -m benchmarks.banana_upright --num-envs 4 --controls --output "$OUT/controls.json"
+python -m benchmarks.banana_upright --num-envs 1 --output "$OUT/full-1.json"
+for n in 64 512 4096
+do
+  python -m benchmarks.banana_upright --num-envs "$n" --probe-steps 12 --output "$OUT/probe-$n.json"
+done
+```
+
+The four-workcell check deflects an arm with joint torques in world one,
+reduces preload after acquisition in world two and releases both pads
+in world three. Only world zero should pass. The check includes force
+balance, feedback from changing only the pressure, host API guards,
+reset and the first twelve replayed steps. The virtual-pad check exchanges
+contact and empty space after release. It also compares self-contact
+against all-pairs distances with overlapping worlds and wrapped bins.
+
+Remove `--probe-steps` for complete graded episodes. Timing runs vary
+the first right arm joint's residual torque from 0 to 0.1 N m unless
+`--nominal` is set. The five synchronized windows include control, the
+rigid solve, shell and feedback. They exclude setup, warmup, recording
+and verification. Rates and batch times give minimum, median and maximum.
+Memory is the Warp pool high-water mark. Only a complete successful run
+reports verified episode throughput.

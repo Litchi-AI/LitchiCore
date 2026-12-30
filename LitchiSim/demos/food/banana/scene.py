@@ -52,8 +52,6 @@ class BananaPeeling:
         if dynamic:
             from .upright import UP, Upright
 
-            if cfg["sim"].get("num_envs", 1) != 1:
-                raise ValueError("use robot.dynamic: false for the GPU-only multi-world peel benchmark")
             cfg = deepcopy(cfg)
             cfg["sim"]["duration"] = min(cfg["sim"]["duration"], robot["duration_s"])
             cfg["grip"]["escape_m"] = robot["escape_m"]
@@ -294,25 +292,25 @@ class BananaPeeling:
 
     def step(self, t, inputs):
         del t
+        if self.physical_steps >= len(self.batch.times):
+            raise IndexError("step exceeds the configured peeling duration")
         overrides = None
         if self.robot is not None:
-            if any(name.startswith("pad_") for name in inputs):
+            if any(name.startswith("pad_") and name != "pad_preload_n" for name in inputs):
                 raise ValueError("disable robot.dynamic and set grip.virtual_pads for direct pad commands")
-            overrides = self.robot.advance(self.time)
+        elif "motor_torque_nm" in inputs:
+            raise ValueError("motor torque commands require robot.dynamic")
         elif any(k in inputs for k in ("pad_positions_m", "pad_rotations_xyzw", "pad_phases")):
-            overrides = self.commands(self.time + self.dt, inputs)
+            overrides = self.batch.pad_targets(inputs)
+            if overrides is None:
+                overrides = self.commands(self.time + self.dt, inputs)
             self.custom_control = True
-        self.batch.step(self.physical_steps, overrides)
-        if self.robot is not None:
-            self.robot.feedback(self.solver, overrides[0])
+        self.batch.step(self.physical_steps, overrides, self.robot, self.time, inputs)
         self.time += self.dt
         self.physical_steps += 1
 
     def verify(self):
-        result = self.batch.verify(self)
-        if self.robot is not None:
-            return self.robot.verify(result, self.time)
-        return result
+        return self.batch.verify(self)
 
     def _ensure_binding(self):
         from litchisim.assets.fracture_surface import FaceLocalRenderBinding
@@ -543,4 +541,5 @@ def build(cfg):
     task = BananaPeeling(cfg)
     return DemoSetup(dt=task.dt, duration=float(task.cfg["sim"]["duration"]), every=cfg["render"]["every"],
                      step=task.step, register=task.register, snapshot=task.snapshot, verify=task.verify,
-                     runtime_backend=task.solver)
+                     # A dynamic reset must restore both backends and their controller.
+                     runtime_backend=task if task.robot is not None else task.solver)

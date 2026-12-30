@@ -10,7 +10,7 @@ from .scene import build
 
 if __name__ == "__main__":
     selection = argparse.ArgumentParser(add_help=False)
-    selection.add_argument("--dynamic", action="store_true", help="single coupled Panda/Sharpa workcell")
+    selection.add_argument("--dynamic", action="store_true", help="coupled Panda/Sharpa workcell, world zero")
     args, remaining = selection.parse_known_args()
 
     def setup(cfg):

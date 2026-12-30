@@ -1,4 +1,4 @@
-# The coupled, single-robot-workcell preview exchanges measured forces each tick.
+# Set dynamic to true for a torque-controlled Panda/Sharpa pair and free fruit per world.
 robot:
   dynamic: false
   duration_s: 8.0
@@ -97,6 +97,7 @@ render:
   fps: 24
   light_scale: 1.06
 sim:
+  num_envs: 1
   coarsen_levels: 1
   dt: 0.004166666666666667
   duration: 12.5
