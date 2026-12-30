@@ -25,6 +25,8 @@ def capture(path: Path, output: Path, device="cuda:0"):
         from demos.laboratory.thermal_partial_pour.scene import build
     else:
         from .scene import build
+    if thermal and cfg["sim"].get("num_envs", 1) != 1:
+        raise ValueError("film capture requires exactly one environment")
     cradle = cfg["motion"]["cradle"]
     cups = cfg["cups"]
     geometry = CupGeometry(
@@ -53,10 +55,6 @@ def capture(path: Path, output: Path, device="cuda:0"):
             with h5py.File(output / "states.h5", "w") as h5:
                 h5["particle_mass_kg"] = mass
                 carry = native.hand_motion
-                if carry is not None:
-                    h5["contact"] = carry.trace
-                    h5.attrs["nq"] = carry.nq
-                    h5.attrs["contact_rate_hz"] = carry.rate
                 h5.attrs["fps"] = 1 / (2 * dt)
                 for i in range(steps + 1):
                     if i:
@@ -143,6 +141,11 @@ def capture(path: Path, output: Path, device="cuda:0"):
                             flush=True,
                         )
                 setup.verify()
+                # Online hands finish recording only after the final physics step.
+                if carry is not None:
+                    h5["contact"] = carry.trace
+                    h5.attrs["nq"] = carry.nq
+                    h5.attrs["contact_rate_hz"] = carry.rate
                 if thermal:
                     records[-1].update(runtime.snapshot())
         finally:

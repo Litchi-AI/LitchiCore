@@ -729,7 +729,7 @@ class PourReadout:
     hand_motion: Any = None
 
 
-def build(cfg: dict, *, motion=None) -> DemoSetup:
+def build(cfg: dict, *, motion=None, live_hand=None) -> DemoSetup:
     """Build the newton_mpm_pour demo from the given config dict."""
     import newton
     from newton.solvers import SolverImplicitMPM
@@ -821,7 +821,7 @@ def build(cfg: dict, *, motion=None) -> DemoSetup:
             raise ValueError("a fixed cradle must be the only source of cup motion")
         if "hand" in cfg["motion"]:
             from .cup_hand import HandMotion
-            hand_motion = motion = HandMotion(cfg)
+            hand_motion = motion = HandMotion(cfg) if live_hand is None else live_hand
         else:
             motion = CradleMotion(**cfg["motion"]["cradle"])
     pour_motion = load_motion(motion_path) if motion is None else motion
@@ -1264,6 +1264,18 @@ def build(cfg: dict, *, motion=None) -> DemoSetup:
     if bool(fluid_cfg.get("ground_enabled", True)):
         ground_mu = float(fluid_cfg.get("ground_mu", 0.05))
         builder.add_ground_plane(cfg=newton.ModelBuilder.ShapeConfig(mu=ground_mu))
+
+    # Reuse the exact collider, table and seeded particle construction for
+    # online coupling. Its owner replicates this template before finalizing.
+    if live_hand is not None:
+        if hand_motion is not live_hand or stirrer is None:
+            raise ValueError("live_hand requires the stirred hand fixture")
+        return live_hand.assemble(
+            builder, source_particle_count, destination_particle_count,
+            src_cup_body, dest_cup_body, stirrer_body,
+            (glass_vertices, glass_faces, glass_normals, dst_visual_world, stirrer_mesh,
+             table_vertices_world, table_faces),
+        )
 
     # ---- finalise model ----
     model = builder.finalize()

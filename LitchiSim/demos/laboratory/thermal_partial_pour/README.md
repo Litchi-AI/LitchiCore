@@ -35,10 +35,22 @@ python -m demos.laboratory.thermal_partial_pour.run --config configs/thermal_par
 
 A torque-controlled Panda arm closes a Wuji2 hand around the side grip of a
 free glass, tilts it to dose hot water into the cold receiver and sets it
-down before opening the fingers. The 960 Hz Newton SolverMuJoCo step includes
-rigid contact feedback and a fixed 294 g loaded glass. Recorded source
-poses drive Newton MPM one way, so liquid reaction forces and changing
-payload are omitted. The instrument carriage positions a pitched impeller,
+down before opening the fingers. The default preset couples a 960 Hz Newton
+SolverMuJoCo grasp to 600 Hz Newton MPM on CUDA. The rigid model uses a
+122.29325 g dry shell plus a 34 g handle. The shell mass is an estimate
+obtained by subtracting the original sampled water mass from the 294 g
+loaded assembly. It stays fixed when the water fill changes.
+
+Every 1/120 s the gripper advances eight contact steps under the previously
+measured liquid load. Each of the five MPM substeps samples the actual
+free glass pose at its own endpoint. The source collider's liquid impulses
+and their moments about the glass centre of mass are summed on the GPU and
+divided by the interval duration. That force and torque load the free
+glass on the next interval. This staggered calculation has an interval of
+latency. The fixed receiver is supported by the bench. No extra water
+weight is added to either body.
+
+The instrument carriage positions a pitched impeller,
 lowers it and rotates it while cycling its height.
 The paddle and immersed shaft use a closed moving MPM collider. Their
 motions are prescribed. Motor loads and heat transfer to solids are omitted.
@@ -49,6 +61,31 @@ This recipe uses a 1.5 mm particle spacing, a 3.5 mm MPM grid and two heat
 integration steps per physics substep. The heat support radius scales with
 particle spacing. Temperature is advected and diffused on the particles. It
 has no feedback on fluid density or viscosity.
+
+### Parallel control
+
+Use the default config with `--set sim.num_envs=2` to replicate the whole
+grasp and liquid task. Newton separates the sparse grids by world and each
+heat stencil uses only its world's stable particle IDs. The bounded grid
+uses `coupling.active_cells_per_world` as its capacity budget. Overflow
+invalidates the run. Check available memory before scaling a complete scene.
+
+`setup.step(t, {"action": goals, "action_mask": enabled})` accepts a contiguous
+CUDA float32 array with one row per world. The five entries are the target
+pivot XYZ in world metres, Y tilt in radians and [0, 1] closure. The optional
+contiguous CUDA bool mask has one entry per world. The reference controller
+runs wherever the mask is false. Targets persist until replaced.
+`setup.runtime_backend.set_action(None)` restores reference control.
+`hand_observations()` returns live joint, contact, reaction, and privileged
+accounting buffers. Use `reset()` to clear the batch. The viewer and the
+thermal camera show world zero. The HDF5 film exporter expects one world.
+
+Run `python benchmarks/check_stirred_pour.py --control` to check the offset
+impulse, two independent hand targets, the glass endpoint, thermal balance,
+and reset. Use `--num-envs 1 --steps 0` without `--control` for a complete
+reference episode. The task score includes temperature mean, local error,
+retention, transfer, spillage and holding time. Native verification and
+task success remain separate.
 
 ### Film
 

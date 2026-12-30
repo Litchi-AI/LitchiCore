@@ -127,8 +127,13 @@ def _scatter_thermal_keys(
 @wp.kernel(enable_backward=False)
 def _thermal_ranges(
     keys: wp.array(dtype=int), n: int, bounds: wp.array2d(dtype=int),
+    ids: wp.array(dtype=int), positions: wp.array(dtype=wp.vec3),
+    temperature: wp.array(dtype=float), packed: wp.array(dtype=wp.vec4),
 ):
     i = wp.tid()
+    j = ids[i]
+    p = positions[j]
+    packed[i] = wp.vec4(p[0], p[1], p[2], temperature[j])
     cell = keys[i]
     if i == 0 or keys[i - 1] != cell:
         bounds[cell, 0] = i
@@ -137,10 +142,17 @@ def _thermal_ranges(
 
 
 @wp.kernel(enable_backward=False)
+def _refresh_temperature(
+    ids: wp.array(dtype=int), temperature: wp.array(dtype=float), packed: wp.array(dtype=wp.vec4),
+):
+    i = wp.tid()
+    packed[i][3] = temperature[ids[i]]
+
+
+@wp.kernel(enable_backward=False)
 def _stream_heat_step(
     ids: wp.array(dtype=int), bounds: wp.array2d(dtype=int), side: int,
-    positions: wp.array(dtype=wp.vec3),
-    temperature: wp.array(dtype=float),
+    packed: wp.array(dtype=wp.vec4),
     heat_rate: wp.array(dtype=float),
     diffusivity: wp.array(dtype=float),
     ambient: wp.array(dtype=float),
@@ -152,12 +164,14 @@ def _stream_heat_step(
     output: wp.array(dtype=float),
     errors: wp.array(dtype=wp.int32),
 ):
-    # Neighboring lanes query nearby cells. Keep the physical state in
-    # persistent ID order, including when the geometry changes between calls.
-    i = ids[wp.tid()]
+    # A sorted read-only snapshot removes the inner-loop gather through
+    # particle IDs. Each lane writes its own persistent ID exactly once.
+    lane = wp.tid()
+    i = ids[lane]
     world = i // width
-    p = positions[i]
-    t = temperature[i]
+    sample = packed[lane]
+    p = wp.vec3(sample[0], sample[1], sample[2])
+    t = sample[3]
     alpha = diffusivity[0]
     rate = cooling[0]
     code = _heat_error(p, t, heat_rate[i], alpha, ambient[0], rate)
@@ -176,13 +190,13 @@ def _stream_heat_step(
         offset = wp.vec3i(neighbor // 9 - 1, neighbor // 3 % 3 - 1, neighbor % 3 - 1)
         key = _thermal_key(world, cell + offset, side)
         for slot in range(bounds[key, 0], bounds[key, 1]):
-            j = ids[slot]
-            if j == i:
+            if slot == lane:
                 continue
-            d = p - positions[j]
+            entry = packed[slot]
+            d = p - wp.vec3(entry[0], entry[1], entry[2])
             r2 = wp.dot(d, d)
             if r2 < h2:
-                pair = _heat_pair(r2, h2, temperature[j] - t, dt, alpha)
+                pair = _heat_pair(r2, h2, entry[3] - t, dt, alpha)
                 count += 1
                 degree += pair[0]
                 change += pair[1]
@@ -481,7 +495,7 @@ class ParticleThermalSolver:
             device=self.device,
             requires_grad=self.worlds is None,
         )
-        self._next_temperature = wp.empty(
+        self._next_temperature = None if stream_worlds is not None else wp.empty(
             self.particle_count,
             dtype=wp.float32,
             device=self.device,
@@ -534,6 +548,7 @@ class ParticleThermalSolver:
             self._keys = wp.empty(2 * self.particle_count, dtype=int, device=self.device)
             self._ids = wp.empty_like(self._keys)
             self._bounds = wp.empty((bins, 2), dtype=int, device=self.device)
+            self._packed = wp.empty(self.particle_count, dtype=wp.vec4, device=self.device)
             return
 
         resolved_grid_dim = (
@@ -792,10 +807,18 @@ class ParticleThermalSolver:
                           outputs=[self._keys, self._ids], device=self.device, record_tape=False)
                 wp.utils.radix_sort_pairs(self._keys, self._ids, n)
                 self._bounds.zero_()
-                wp.launch(_thermal_ranges, dim=n, inputs=[self._keys, n], outputs=[self._bounds],
-                          device=self.device, record_tape=False)
-                kernel, dim = _stream_heat_step, n
-                args = [self._ids, self._bounds, self._side, *args]
+                wp.launch(_thermal_ranges, dim=n, inputs=[
+                    self._keys, n, self._bounds, self._ids, positions, self.temperature, self._packed,
+                ], device=self.device, record_tape=False)
+                stencil = [self._ids, self._bounds, self._side, self._packed, *args[2:]]
+                for k in range(substeps):
+                    if k:
+                        wp.launch(_refresh_temperature, dim=n, inputs=[
+                            self._ids, self.temperature, self._packed,
+                        ], device=self.device, record_tape=False)
+                    wp.launch(_stream_heat_step, dim=n, inputs=stencil,
+                              outputs=[self.temperature, self.errors], device=self.device, record_tape=False)
+                return self.temperature
             for _ in range(substeps):
                 wp.launch(kernel, dim=dim, inputs=args, outputs=[self._next_temperature, self.errors],
                           device=self.device, record_tape=False)

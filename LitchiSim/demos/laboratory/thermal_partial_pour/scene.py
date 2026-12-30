@@ -57,12 +57,14 @@ class ThermalPourRuntime:
         self.acceptance = Acceptance(**cfg["task"]["acceptance"])
         collision = cfg["cups"]["collision"]
         geometry = CupGeometry(**{name: collision[name] for name in CupGeometry.__dataclass_fields__})
-        self.masses = readout.model.particle_mass.numpy()
+        self.worlds = getattr(readout, "num_envs", 1)
+        self.width = readout.source_particle_count + readout.destination_particle_count
+        self.masses = readout.model.particle_mass[:self.width].numpy()
         self.accounting = PourAccounting(
             geometry, self.acceptance, source_count=readout.source_particle_count,
             masses_kg=self.masses, spill_height_m=float(cfg["task"]["spill_height_m"]),
         )
-        self.initial_temperature = readout.thermal_sensor.temperature.numpy().copy()
+        self.initial_temperature = readout.thermal_sensor.temperature[:self.width].numpy().copy()
         destination_cfg = cfg["cups"]["dest"]
         destination_quaternion = destination_cfg.get(
             "init_quat_xyzw", (0.0, 0.0, 0.0, 1.0)
@@ -150,7 +152,8 @@ class ThermalPourRuntime:
                                         dtype=wp.float32, device=readout.model.device)
         from .accounting_device import DevicePourAccounting
         self.device_accounting = DevicePourAccounting(
-            self.accounting, device=readout.model.device, bodies=readout.state().body_q.size,
+            self.accounting, device=readout.model.device, bodies=readout.state().body_q.size // self.worlds,
+            worlds=self.worlds,
             source=readout.source_cup_body,
             destination=readout.destination_cup_body if self.external_destination_pose else -1,
             fixed_pose=self.destination_pose, wall=self.wall_response,
@@ -193,16 +196,16 @@ class ThermalPourRuntime:
     def state_arrays(self):
         """Copy privileged simulation state for diagnostic artifacts, never policy input."""
         state = self.readout.state()
-        body_q = state.body_q.numpy()
+        body_q = state.body_q[:self.device_accounting.bodies].numpy()
         destination_pose = (
             body_q[self.readout.destination_cup_body].copy()
             if self.external_destination_pose
             else self.destination_pose.copy()
         )
         arrays = {
-            "positions_world_m": state.particle_q.numpy().copy(),
-            "velocities_world_m_s": state.particle_qd.numpy().copy(),
-            "temperature_c": self.readout.thermal_sensor.temperature.numpy().copy(),
+            "positions_world_m": state.particle_q[:self.width].numpy().copy(),
+            "velocities_world_m_s": state.particle_qd[:self.width].numpy().copy(),
+            "temperature_c": self.readout.thermal_sensor.temperature[:self.width].numpy().copy(),
             "particle_mass_kg": self.masses.copy(),
             "origin_id": (~self.accounting.source_origin).astype(np.int32),
             "source_pose_xyzw": body_q[self.readout.source_cup_body].copy(),
@@ -299,6 +302,16 @@ class ThermalPourRuntime:
                           "two-way cup-wall thermal exchange", "evaporation and radiometric calibration",
                           "learned policy and real-robot evaluation"],
         })
+        if "coupling" in self.cfg:
+            result.update(
+                controller="torque_controlled_contact_grasp",
+                robot_binding="Panda_Wuji2",
+                feedback_enabled=True,
+                robot_physics="free glass with a staggered MPM reaction and fixed receiver",
+                grip=self.readout.hand_motion.report,
+                worlds=self.worlds,
+            )
+            result["omissions"][0] = "measured grip calibration and stirrer motor dynamics"
         if self.robot_motion is not None:
             result.update({"scene_status": "provided_robot_with_provisional_scene",
                            "robot_binding": "supplied_dual_fr3_o30i_kinematic",
@@ -358,8 +371,8 @@ class ThermalPourRuntime:
                 self._occluder_depth, self.world_from_camera, self.camera_config, **options
             )
         reading = self.camera.update(
-            state.particle_q,
-            self.readout.thermal_sensor.temperature,
+            state.particle_q[:self.width],
+            self.readout.thermal_sensor.temperature[:self.width],
             occluder_depth_m=self._occluder_depth,
         )
         self._last_liquid_valid = reading.valid
@@ -428,6 +441,41 @@ class ThermalPourRuntime:
             },
         }
 
+    def hand_observations(self):
+        """Live GPU proprioception and reduced diagnostics for every coupled world."""
+        if "coupling" not in self.cfg:
+            raise ValueError("hand observations require the stirred contact rig")
+        p = self.readout
+        hand = p.hand_motion
+        return dict(
+            ticks=hand.tick, qpos=hand.rigid.data.qpos, qvel=hand.rigid.data.qvel,
+            contacts=hand.loads, reaction=p.reaction, mass_and_heat=self.device_accounting.sums,
+            hold_since_s=self.device_accounting.since,
+        )
+
+    def set_action(self, action, mask=None):
+        if "coupling" not in self.cfg:
+            raise ValueError("absolute hand actions require the stirred contact rig")
+        self.readout.hand_motion.set_action(action, mask)
+
+    def reset(self):
+        if "coupling" not in self.cfg:
+            raise ValueError("reset() requires the stirred contact rig")
+        self.readout.reset()
+        self.device_accounting.time_s = None
+        self.device_accounting.since.fill_(-1.)
+        self.device_accounting.errors.zero_()
+        self.update_metrics(0.)
+        # The thermal exposure clock and sensor noise are episode-local. Reuse
+        # the device buffers and replace the held image with the initial view.
+        observation = getattr(self.observation_model, "_device_observation", None)
+        if observation is not None:
+            from litchisim.sensor.thermal.profile import ExposureClock
+            observation.clock = ExposureClock(observation.clock.period_s)
+            observation.frame.zero_()
+            observation.error.zero_()
+        self.capture_due_sample()
+
     def actor_observation(self):
         """Surface and proprioceptive allowlist, separate from privileged readouts."""
         if not self.feedback_enabled:
@@ -441,6 +489,11 @@ class ThermalPourRuntime:
         time_s = float(time_s)
         if not np.isfinite(time_s) or abs(time_s - self.time_s) > 1e-8:
             raise ValueError("physics steps must follow the current runtime time")
+        if "coupling" in self.cfg:
+            if inputs and (not isinstance(inputs, dict) or "action" not in inputs
+                           or set(inputs) - {"action", "action_mask"}):
+                raise ValueError("the stirred hand accepts action and an optional action_mask")
+            return
         if not self.feedback_enabled:
             if inputs:
                 raise ValueError("scripted diagnostic has no policy or robot action input yet")
@@ -511,7 +564,15 @@ def build(cfg: dict):
             robot_motion = FeedbackRobotPourMotion(robot, cfg)
         else:
             robot_motion = RobotPourMotion(robot, cfg)
-    setup = build_pour(cfg, motion=robot_motion)
+    if "coupling" in cfg:
+        if robot_motion is not None:
+            raise ValueError("the stirred hand and bartender robot are separate rigs")
+        from .stirred import StirredPour
+        from litchisim.engine.backend.custom.device import cuda_device
+        with wp.ScopedDevice(cuda_device(cfg["sim"].get("device", wp.get_device()))):
+            setup = build_pour(cfg, live_hand=StirredPour(cfg))
+    else:
+        setup = build_pour(cfg, motion=robot_motion)
     runtime = ThermalPourRuntime(setup.runtime_backend, cfg, robot_motion)
 
     from litchisim.engine.frontend.base import Frontend
@@ -561,7 +622,8 @@ def build(cfg: dict):
                         Rotation.from_matrix(camera[:3, :3]).as_quat(),
                     )
         # The physics source pose is authoritative, including its last substep time.
-        source_pose = setup.runtime_backend.state().body_q.numpy()[setup.runtime_backend.source_cup_body]
+        source = setup.runtime_backend.source_cup_body
+        source_pose = setup.runtime_backend.state().body_q[source:source + 1].numpy()[0]
         fe.update_pose("source_cup", source_pose[:3], source_pose[3:])
 
     from .visual import GeometrySink, MeshOcclusion
@@ -590,13 +652,21 @@ def build(cfg: dict):
 
     def step(t, inputs):
         runtime.apply_action(t, inputs)
-        setup.step(t, {})
+        setup.step(t, inputs if "coupling" in cfg else {})
         runtime.update_metrics(t+setup.dt)
         runtime.capture_due_sample()
 
     def verify():
         setup.verify()
         runtime.device_accounting.validate()
+        if "coupling" in cfg:
+            # The common pour check measures the fraction of particles in
+            # the receiver. Every particle in this scene has equal mass.
+            totals = runtime.device_accounting.sums.numpy()
+            captured = (totals[:, 1] + totals[:, 5]) / runtime.masses.sum(dtype=np.float64)
+            minimum = float(cfg.get("verification", {}).get("min_destination_fraction", 0.35))
+            if np.any(captured < minimum):
+                raise RuntimeError("destination captured less than the required particle fraction")
         state = runtime.state_arrays()
         if not np.isfinite(state["temperature_c"]).all():
             raise RuntimeError("thermal_partial_pour produced nonfinite temperature")
