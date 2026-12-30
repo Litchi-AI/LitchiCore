@@ -115,7 +115,48 @@ force and overlap. The distance to each initial side is a diagnostic only.
 See [asset management](../../../data/README.md#fetch-and-verify-a-pack)
 for selective downloads and checksum verification.
 
+#### Batch the squeeze
+
+The squeeze requires CUDA. This runs the normal squeeze and a hold-only
+control together with the same fruit and grasp.
+
+```bash
+uv run --locked litchisim run lychee --frontend headless \
+  --set sim.num_envs=2 --set 'sim.squeeze_scale=[1.0, 0.0]'
+```
+
+`sim.squeeze_scale` accepts a single fraction or one per world. For the
+default grip, positive fractions interpolate the brace and squeeze joint
+targets from the hold posture. They keep the release and lift. Zero stops
+the finger plan at hold and keeps the wrists still. The solver uses the
+collision meshes from forward kinematics of each distinct plan.
+
+`sim.worlds_per_batch` bounds the number of concurrent Newton worlds.
+Larger batches replay the same CUDA graph in groups to stay within the
+mesh query index range. The groups reuse collision workspace. Each world
+retains its own positions, velocity, previous velocity for the adaptive
+guess, clock, opening, damage, break times and load statistics. The hands
+and all contacts are recomputed each substep. A contact buffer overflow
+invalidates the affected group. `rupture.soft_contacts_per_world` sizes
+the shared pool of hand contact records per concurrent world.
+
+The viewer, film and tactile recording follow world zero. The original
+single-world report fields remain available. For multiple worlds
+`Squeeze.verify()` also returns a `worlds` list in input order.
+`Squeeze.report(world)`, `Squeeze.fracture_record(world)` and
+`Rupture.loads(world)` are explicit observations. The peak force and
+overlap include every twelfth frame from the start of pre-roll.
+`Squeeze.reset()` restores all worlds before pre-roll. Repeat the
+runner's warmup after a reset. Pass a world index to reset just that
+world. Other worlds continue as it takes the fruit again.
+
 #### Check the load path
+
+Run `python -m benchmarks.check_lychee_squeeze` to advance the complete
+controller with a full squeeze and an unloaded hold side by side. Add
+`--width 1` to exercise collision workspace reuse. The regression checks
+loaded fracture, the hold and reset isolation separately from the scene's
+numerical and penetration checks. It does not require a fixed crack count.
 
 Keep the mesh and material fixed and rotate the fruit inside the same grip.
 Compare `first_tear_rest_m` and the broken edges in fruit coordinates. For a

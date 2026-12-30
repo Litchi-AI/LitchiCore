@@ -10,6 +10,7 @@ Fruit frame: x to the right half (the robot's right), y away from the robot, z t
 """
 from __future__ import annotations
 
+from copy import copy
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -284,13 +285,42 @@ class Motion:
         low = np.minimum(self.q - robot.lower, robot.upper - self.q)
         self.margin = {robot.names[i]: float(low[:, i].min()) for s in SIDES for i in robot.arm[s]}
 
-    def fingers(self, side, t):
+    def with_squeeze(self, scale):
+        """Reuse the IK solutions, varying only the squeeze portion of the finger plan.
+
+        Zero holds the initial grasp with both wrists still. Positive scales
+        retain the configured release and lift. Recompute FK for the actual
+        joints so every collision part stays on its link.
+        """
+        if scale == 1.0:
+            return self
+        motion = copy(self)
+        motion.q = self.q.copy()
+        for side in SIDES:
+            if scale == 0.0:
+                arm = self.robot.arm[side]
+                motion.q[:, arm] = self.q0[arm]
+            motion.q[:, self.robot.hand[side]] = self.fingers(side, self.t, scale)
+        motion.bodies = self.robot.fk(motion.q)
+        if scale == 0.0:
+            motion.error = 0.0
+            low = np.minimum(motion.q - self.robot.lower, self.robot.upper - motion.q)
+            motion.margin = {self.robot.names[i]: float(low[:, i].min()) for s in SIDES for i in self.robot.arm[s]}
+        return motion
+
+    def fingers(self, side, t, scale=1.0):
         """Blends through the side's postures: [(start, end, posture)], each reached at its end."""
         keys = self.grips.c["motion"]["fingers"][side]
         q = np.tile(self.postures[side, keys[0]], (len(t), 1))
         for start, end, name in keys[1:]:
             u = ease((t - start) / (end - start))[:, None]
-            q = (1.0 - u) * q + u * self.postures[side, name]
+            target = self.postures[side, name]
+            if scale != 1.0 and name in ("brace", "squeeze"):
+                hold = self.postures[side, "hold"]
+                target = hold + scale * (target - hold)
+            q = (1.0 - u) * q + u * target
+            if scale == 0.0 and name == "hold":
+                break
         return q
 
     def carried(self, side, t):

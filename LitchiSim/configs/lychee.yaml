@@ -4,6 +4,9 @@ model: squeeze
 device: cuda:0
 sim:
   duration: 4.6
+  num_envs: 1
+  squeeze_scale: 1.0           # scalar or one per world, 0 holds the initial grasp, 1 is the full plan
+  worlds_per_batch: 16         # concurrent Newton worlds sharing reusable contact buffers
 
 robot:
   fr3_visual_mesh_dir: data/runtime/robots/dual_fr3_linker_l20/meshes/fr3v2/visual
