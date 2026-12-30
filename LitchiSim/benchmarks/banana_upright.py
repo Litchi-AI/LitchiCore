@@ -74,6 +74,52 @@ def check_neighbors(dev):
     return float(np.max(np.abs(actual - expected)))
 
 
+def check_seam_contacts(solver, dev):
+    """Close a previously opened seam next to an intact copy of the same seam."""
+    n = len(solver.q)
+    radius = solver.material.thickness_m * 0.5
+    pairs = solver.topology["original_pairs"]
+    a, b = pairs.T
+    rng = np.random.default_rng(81)
+    closed = rng.uniform(-0.25 * radius, 0.25 * radius, (n, 3)).astype(np.float32)
+    points = np.stack([closed, closed])
+    points[0, :, 0] = 3.0 * radius * np.arange(n)
+    weights = solver.inverse_mass.numpy()
+    delta = closed[b] - closed[a]
+    gap = np.linalg.norm(delta, axis=1)
+    assert gap.min() > 1.e-9 and gap.max() < 2.0 * radius
+    shifts = delta * ((2.0 * radius - gap) / gap / (weights[a] + weights[b]))[:, None]
+    reference = np.zeros_like(closed)
+    np.add.at(reference, a, -0.25 * weights[a, None] * shifts)
+    np.add.at(reference, b, 0.25 * weights[b, None] * shifts)
+    with wp.ScopedDevice(dev):
+        q = wp.array(points, dtype=wp.vec3)
+        ready = wp.zeros((2, len(pairs)), dtype=int)
+        corrections = wp.zeros_like(q)
+
+        def solve():
+            wp.launch(shell._same_vertex_contact, q.shape, inputs=[
+                q, solver.inverse_mass, solver._contact_start, solver._contact_neighbors,
+                ready, radius, corrections,
+            ])
+
+        solve()
+        assert not corrections.numpy().any()
+        flags = ready.numpy()
+        assert flags[0].all() and not flags[1].any()
+        points[0] = closed
+        q.assign(points)
+        solve()
+        first = corrections.numpy()
+        assert not first[1].any()
+        np.testing.assert_allclose(first[0], reference, rtol=1.e-5, atol=1.e-9)
+        for _ in range(4):
+            corrections.zero_()
+            solve()
+            np.testing.assert_array_equal(corrections.numpy(), first)
+    return float(np.abs(first[0] - reference).max())
+
+
 def check_pads(setup, dev):
     """Approach a real contact in one row and empty air in the other."""
     scene = setup.step.__self__
@@ -297,6 +343,7 @@ def run(args, report):
         if args.pads:
             report["pads"] = check_pads(setup, dev)
             report["max_contact_reference_error_m"] = check_neighbors(dev)
+            report["max_seam_reference_error_m"] = check_seam_contacts(setup.step.__self__.solver, dev)
         else:
             report.update(motor_substeps=scene.robot.substeps, motor_dt=scene.robot.rigid.dt)
             if args.controls:

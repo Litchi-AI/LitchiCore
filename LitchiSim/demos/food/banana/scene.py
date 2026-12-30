@@ -199,7 +199,15 @@ class BananaPeeling:
                 center += (v[closest]-center)*(1.-nominal/gap)
             p, q = scene.pose(name, self.start)
             self.pad_local.append(Rotation.from_quat(q).inv().apply(center-p))
-        self.solver.preload.assign([g["preload_n"]]*len(PADS)+[g["support_preload_n"]]*len(support))
+        # The horizontal demo can use a lighter pinch than the live pad
+        # limit. Dynamic and virtual tools keep their own pressure input.
+        force = g["preload_n"]
+        if not dynamic and not g.get("virtual_pads") and g.get("pad_track") is None:
+            nominal = float(g.get("prescribed_preload_n", force))
+            if not np.isfinite(nominal) or nominal < 0.0:
+                raise ValueError("prescribed_preload_n must be finite and nonnegative")
+            force = min(nominal, force)
+        self.solver.preload.assign([force]*len(PADS)+[g["support_preload_n"]]*len(support))
         self.track = g.get("pad_track")
         if self.track is not None:
             self.track_times = np.asarray([row["t"] for row in self.track], dtype=float)

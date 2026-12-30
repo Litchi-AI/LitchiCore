@@ -532,20 +532,30 @@ def _self_contact(q_rows: wp.array2d[wp.vec3], w: wp.array[float], original: wp.
     correction_rows[world, i] = delta / wp.max(count, 1.)
 
 
-@wp.kernel
-def _same_vertex_contact(q_rows: wp.array2d[wp.vec3],w:wp.array[float],pairs:wp.array[wp.vec2i],
-                         ready_rows: wp.array2d[int],radius:float,correction_rows: wp.array2d[wp.vec3]):
-    world, lane = wp.tid()
-    q = q_rows[world]
-    ready = ready_rows[world]
-    correction = correction_rows[world]
-    k=lane;ids=pairs[k];a=ids[0];b=ids[1];delta=q[b]-q[a];length=wp.length(delta)
-    # Matching rest corners must first separate before finite-thickness contact
-    # activates; otherwise the intact sheet would explode at initialization.
-    if length>2.2*radius:ready[k]=1
-    if ready[k]==1 and length<2.*radius and length>1e-9:
-        shift=(2.*radius-length)/length*delta/(w[a]+w[b])
-        wp.atomic_add(correction,a,-.25*w[a]*shift);wp.atomic_add(correction,b,.25*w[b]*shift)
+@wp.kernel(enable_backward=False)
+def _same_vertex_contact(q_rows: wp.array2d[wp.vec3], w: wp.array[float],
+                         start: wp.array[int], neighbors: wp.array[wp.vec2i],
+                         ready: wp.array2d[int], radius: float, correction: wp.array2d[wp.vec3]):
+    world, i = wp.tid()
+    result = correction[world, i]
+    # Each corner accumulates its own half of each pair in fixed rest
+    # order. Atomic floating-point updates can otherwise seed new cracks.
+    for lane in range(start[i], start[i + 1]):
+        pair = neighbors[lane]
+        j = pair[0]
+        k = pair[1]
+        delta = q_rows[world, j] - q_rows[world, i]
+        length = wp.length(delta)
+        if length > 2.2 * radius:
+            # Once opened, a seam can collide when it closes. Both
+            # endpoints take this branch together. Only one owns the flag.
+            if i < j:
+                ready[world, k] = 1
+        elif length < 2.0 * radius and length > 1.e-9:
+            if ready[world, k] == 1:
+                shift = (2.0 * radius - length) / length * delta / (w[i] + w[j])
+                result = result - 0.25 * w[i] * shift
+    correction[world, i] = result
 
 
 @wp.kernel
@@ -781,6 +791,15 @@ coefficients to zero permits independent shell load/unload validation.
         self.correction = wp.zeros_like(self.q)
         self.worlds = _ShellRows(self, num_envs)
         if self.self_contact:
+            pairs = t['original_pairs'].reshape(-1, 2)
+            indices = np.arange(len(pairs), dtype=np.int32)
+            vertices = np.concatenate((pairs[:, 0], pairs[:, 1]))
+            order = np.argsort(vertices, kind="stable")
+            start = np.zeros(len(self.q) + 1, dtype=np.int32)
+            start[1:] = np.cumsum(np.bincount(vertices, minlength=len(self.q)))
+            slots = np.column_stack((np.concatenate((pairs[:, 1], pairs[:, 0])), np.tile(indices, 2)))
+            self._contact_start = array(start, int)
+            self._contact_neighbors = array(slots[order], wp.vec2i)
             # HashGrid.build uploads a grid descriptor each substep in Warp
             # 1.20. Keep even the broad phase device-only. Four or more
             # cells per axis give 27 distinct neighboring bins after wrapping.
@@ -882,8 +901,9 @@ coefficients to zero permits independent shell load/unload validation.
                     b.q, self.inverse_mass, self.original_ids, self.rest,
                     self._ids, self._bounds, self._side, radius, b.correction,
                 ], device=self.device)
-                wp.launch(_same_vertex_contact, (self.num_envs, len(self.original_pairs)), inputs=[
-                    b.q, self.inverse_mass, self.original_pairs, b.contact_ready, radius, b.correction,
+                wp.launch(_same_vertex_contact, b.q.shape, inputs=[
+                    b.q, self.inverse_mass, self._contact_start, self._contact_neighbors,
+                    b.contact_ready, radius, b.correction,
                 ], device=self.device)
                 wp.launch(_apply_contact, (self.num_envs, len(self.q)), inputs=[
                     b.q, b.correction,

@@ -101,6 +101,18 @@ The demo runner advances all rows together. Use the training batch below
 for per-world control clocks and partial resets.
 Read `scene.batch.results` and `scene.batch.failures` after verification.
 
+The horizontal demonstration starts each peeling pad at
+`grip.prescribed_preload_n` (4.5 N), capped by `grip.preload_n` (5 N).
+The gentler pinch reduces tearing of the moving flap. The upright
+controller and virtual tools retain the full force range. Override
+`pad_preload_n` during the solve to change the applied grip.
+
+The shell stores a shared list of neighboring corners for each rest
+vertex. After a seam opens, each corner accumulates contact corrections
+in rest order. This avoids summing floating-point corrections in the
+order that GPU threads happen to reach an edge. Fracture can still
+depend on the contact history, mesh resolution and controller.
+
 ## CUDA training batch
 
 [TrainingBatch](training.py) combines the two actuated arms, a free fruit

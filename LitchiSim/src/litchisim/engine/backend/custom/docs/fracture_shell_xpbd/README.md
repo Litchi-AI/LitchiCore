@@ -22,5 +22,10 @@ duration give the loads for coupling to a dynamic tool.
 Particle self-contact uses a CUDA radix sort of spatial cells. Each
 world has its own range of cell keys. Cells wrap within one world and
 use a distance test in physical coordinates to discard distant aliases.
-Separated copies of a shared rest vertex use their own contact test.
+Copies of the same rest vertex can collide once their separation
+exceeds 2.2 contact radii and later falls below two radii. The shared
+rest topology provides a fixed list of neighboring copies per corner.
+Each CUDA thread accumulates the inverse-mass-weighted contribution
+for one corner in that order. The open flags are local to each world.
+This avoids floating-point scatter races on closing seams.
 The model omits edge and face continuous collision detection.
