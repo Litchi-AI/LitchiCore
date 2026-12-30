@@ -48,7 +48,7 @@ def _contact_usage(vertices: wp.array(dtype=int), edges: wp.array(dtype=int),
         wp.atomic_max(high, 2, edges[i])
 
 
-def film_model(builder, spec, n, device):
+def film_model(builder, spec, n, device, *, vertex_slots=VERTEX_CONTACTS, edge_slots=EDGE_CONTACTS):
     """Replicate the complete topology after coloring a single Newton world."""
     import newton
 
@@ -57,7 +57,7 @@ def film_model(builder, spec, n, device):
     if not wp.get_device(device).is_cuda:
         raise ValueError("recorded VBD films require a CUDA device")
     # Two signed int32 indices per candidate in each of Newton's fixed arrays.
-    entries = n * 2 * max(builder.particle_count*VERTEX_CONTACTS, builder.edge_count*EDGE_CONTACTS)
+    entries = n * 2 * max(builder.particle_count*vertex_slots, builder.edge_count*edge_slots)
     if spec.self_contact and entries > np.iinfo(np.int32).max:
         raise ValueError(f"{n} bags need a contact array with {entries} int32 entries "
                          f"({4*entries} bytes), exceeding signed 32-bit indexing")
@@ -78,6 +78,8 @@ class PinnedFilm:
     Targets have shape (frames, pins, 3) in model metres. Only the supplied
     particle IDs are kinematic. Other film and payload particles remain free.
     """
+
+    vertex_slots, edge_slots = VERTEX_CONTACTS, EDGE_CONTACTS
 
     def __init__(self, model, spec, fps, pin_ids, targets, *, exclude_from=None, exclusion_stride=None):
         import newton
@@ -108,8 +110,8 @@ class PinnedFilm:
             integrate_with_external_rigid_solver=True,
             particle_self_contact_margin=spec.self_contact_margin_m,
             particle_self_contact_gap=spec.self_contact_gap_m,
-            particle_vertex_contact_buffer_size=VERTEX_CONTACTS,
-            particle_edge_contact_buffer_size=EDGE_CONTACTS,
+            particle_vertex_contact_buffer_size=self.vertex_slots,
+            particle_edge_contact_buffer_size=self.edge_slots,
         )
         vbd_membrane.configure(self.solver, true_membrane=spec.true_membrane, compression=spec.compression)
         if self.self_excluded_from is not None:
@@ -143,6 +145,22 @@ class PinnedFilm:
         self.frame = 1  # the shot frame of the current state
         self.ms_per_frame = []
 
+    def drive_pins(self):
+        state = self.state
+        wp.launch(
+            follow,
+            dim=len(self._follow_ids),
+            inputs=[
+                self.clock,
+                float(self.fps),
+                self._follow_ids,
+                self._follow_targets,
+                state[0].particle_q,
+                state[1].particle_q,
+            ],
+            device=self.device,
+        )
+
     def drive_solids(self):
         """Called before collision detection if a scene prescribes rigid poses."""
 
@@ -159,11 +177,11 @@ class PinnedFilm:
         """Read at verification only. Counts include the entire physical preroll."""
         total, vertices, edges = map(int, self._usage.numpy())
         limit = self.contacts.soft_contact_max
-        if (total and total >= limit) or vertices > VERTEX_CONTACTS or edges > EDGE_CONTACTS:
+        if (total and total >= limit) or vertices > self.vertex_slots or edges > self.edge_slots:
             raise RuntimeError(f"film contact buffers exhausted, soft {total}/{limit}, "
-                               f"vertex {vertices}/{VERTEX_CONTACTS}, edge {edges}/{EDGE_CONTACTS}")
-        return dict(soft=total, soft_capacity=limit, vertex=vertices, vertex_slots=VERTEX_CONTACTS,
-                    edge=edges, edge_slots=EDGE_CONTACTS)
+                               f"vertex {vertices}/{self.vertex_slots}, edge {edges}/{self.edge_slots}")
+        return dict(soft=total, soft_capacity=limit, vertex=vertices, vertex_slots=self.vertex_slots,
+                    edge=edges, edge_slots=self.edge_slots)
 
     def _simulate(self):
         state = self.state
@@ -171,19 +189,7 @@ class PinnedFilm:
             self.solver.rebuild_bvh(state[0])
         for _ in range(self.spec.substeps):
             state[0].clear_forces()
-            wp.launch(
-                follow,
-                dim=len(self._follow_ids),
-                inputs=[
-                    self.clock,
-                    float(self.fps),
-                    self._follow_ids,
-                    self._follow_targets,
-                    state[0].particle_q,
-                    state[1].particle_q,
-                ],
-                device=self.device,
-            )
+            self.drive_pins()
             self.drive_solids()
             self.pipeline.collide(state[0], self.contacts)
             self.solver.step(state[0], state[1], self.control, self.contacts, self.substep_dt)
@@ -226,15 +232,17 @@ class PinnedFilm:
 class RecordedFilm(PinnedFilm):
     """Preserve every frame for deferred per-world verification on explicit reads."""
 
-    def __init__(self, model, spec, fps, pins, targets, *, num_envs, exclude_from=None):
+    def __init__(self, model, spec, fps, pins, targets, *, num_envs, exclude_from=None,
+                 record=True, shared_targets=False):
         self.num_envs = num_envs
         self.stride = model.particle_count // num_envs
-        targets = np.tile(targets, (1, num_envs, 1))
+        if not shared_targets:
+            targets = np.tile(targets, (1, num_envs, 1))
         pins = (pins[None, :] + self.stride*np.arange(num_envs)[:, None]).ravel()
         with wp.ScopedDevice(model.device):
             super().__init__(model, spec, fps, pins, targets, exclude_from=exclude_from,
                              exclusion_stride=self.stride if num_envs > 1 else None)
-            self.history = wp.empty((len(targets), model.particle_count), dtype=wp.vec3)
+            self.history = wp.empty((len(targets), model.particle_count), dtype=wp.vec3) if record else None
         self.recorded = 0
         self._rows = []
 
@@ -249,6 +257,9 @@ class RecordedFilm(PinnedFilm):
         self.recorded += 1
 
     def step(self):
+        if self.history is None:
+            self.enqueue()
+            return
         if self.frame >= self.history.shape[0]:
             raise RuntimeError("film episode has ended")
         if not self.recorded:

@@ -35,6 +35,9 @@ produce:
   poisson: 0.32
   damping_s: 0.0015
 motion:
+  grip_normal_n: 32.0  # combined normal force of opposing pads per handle
+  grip_friction: 0.75
+  max_jaw_speed_m_s: 1.0  # velocity-controlled rollouts
   damping_per_s: 3.8
   lift_m: 0.168
   travel_m: 0.246

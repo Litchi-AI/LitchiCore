@@ -40,6 +40,7 @@ def simulate(cfg, output):
         chart=bag.grid["chart"],
         fruit_faces=bag.fruit_faces,
         grips=bag.grid["grips"],
+        jaw_centres=bag.targets[:len(films)].mean(axis=2),
     )
     return record
 

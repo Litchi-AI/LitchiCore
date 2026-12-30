@@ -10,6 +10,7 @@ from litchisim.engine.backend.custom.thin_film_vbd.driver import RecordedFilm, f
 from litchisim.engine.backend.custom.thin_film_vbd.sheet import add_film
 
 from litchisim.engine.backend.custom.device import cuda_device
+from litchisim.engine.backend.custom.patch_grip import PatchGrip
 from .checks import Intersections
 from .pattern import FPS, pattern, tracks
 
@@ -37,8 +38,38 @@ def add_fruit(builder, center, radius, cfg):
     return np.asarray(skin.faces, np.int32), len(q)
 
 
+@wp.kernel(enable_backward=False)
+def _drive_handles(clock: wp.array(dtype=float), fps: float, dt: float, count: int, active: int,
+                   ids: wp.array(dtype=int), targets: wp.array2d(dtype=wp.vec3),
+                   lost: wp.array(dtype=int), flags: wp.array(dtype=wp.int32),
+                   q: wp.array(dtype=wp.vec3), other: wp.array(dtype=wp.vec3),
+                   v: wp.array(dtype=wp.vec3), jaw_v: wp.array(dtype=wp.vec3),
+                   drive: wp.array(dtype=wp.vec3), override: wp.array(dtype=int), speed_limit: float):
+    j = wp.tid()
+    i = ids[j]
+    if lost[j // count] != 0:
+        if (flags[i] & active) == 0:
+            v[i] = jaw_v[j]
+            flags[i] = flags[i] | active
+        return
+    x = wp.clamp(clock[0] * fps, 0.0, float(targets.shape[0] - 1))
+    k = int(x)
+    a = x - float(k)
+    column = j % targets.shape[1]
+    target = targets[k, column] * (1.0 - a) + targets[wp.min(k + 1, targets.shape[0] - 1), column] * a
+    if override[0] != 0:
+        velocity = drive[j // count]
+        target = q[i] + velocity * (dt * speed_limit / wp.max(speed_limit, wp.length(velocity)))
+    jaw_v[j] = (target - q[i]) / dt
+    q[i] = target
+    other[i] = target
+
+
 class ShoppingBag(RecordedFilm):
-    def __init__(self, cfg, frames):
+    # Dropped film folds back onto itself on the table.
+    vertex_slots, edge_slots = 128, 192
+
+    def __init__(self, cfg, frames, *, record=True):
         import newton
 
         device = cuda_device(cfg["sim"]["device"])
@@ -67,12 +98,56 @@ class ShoppingBag(RecordedFilm):
         floor = newton.ModelBuilder.ShapeConfig(mu=spec.friction, has_shape_collision=False)
         builder.add_ground_plane(cfg=floor)
         _color(builder)
-        model = film_model(builder, spec, n, device)
+        model = film_model(builder, spec, n, device, vertex_slots=self.vertex_slots, edge_slots=self.edge_slots)
         pins = grid["grips"].ravel()
         targets = self.targets.reshape(frames, len(pins), 3)
-        super().__init__(model, spec, FPS, pins, targets, num_envs=n)
+        super().__init__(model, spec, FPS, pins, targets, num_envs=n, record=record, shared_targets=True)
+        self.drive = wp.zeros(n*2, dtype=wp.vec3, device=device)
+        self.override = wp.zeros(1, dtype=int, device=device)
+        self.speed_limit = float(cfg["motion"].get("max_jaw_speed_m_s", 1.0))
+        if not np.isfinite(self.speed_limit) or self.speed_limit <= 0:
+            raise ValueError("positive jaw speed limit required")
+        self.active = int(newton.ParticleFlags.ACTIVE)
+        self.held_flags = wp.clone(model.particle_flags)
+        self.jaw_v = wp.zeros(len(self._follow_ids), dtype=wp.vec3, device=device)
+        self.patch_size = grid["grips"].shape[1]
+        self.grip = PatchGrip(model, list(grid["grips"]), worlds=n,
+                              mass=np.asarray(builder.particle_mass)[grid["grips"]],
+                              normal_n=cfg["motion"].get("grip_normal_n", 32.0),
+                              friction=cfg["motion"].get("grip_friction", .75),
+                              normal=(0., 1., 0.), compression=spec.compression)
         self.check = Intersections(grid["tris"], self.fruit_faces, device)
         self.keep = float(np.exp(-cfg["motion"].get("damping_per_s", 0.0) * self.substep_dt))
+
+    def reset(self):
+        self.drive.zero_()
+        self.override.zero_()
+        self.grip.reset()
+        self.jaw_v.zero_()
+        wp.copy(self.model.particle_flags, self.held_flags)
+        super().reset()
+
+    def apply(self, *, grip_normal_n=None, jaw_velocity_m_s=None):
+        """Latch policy inputs. Reset restores control by the reference path."""
+        if jaw_velocity_m_s is not None:
+            value = jaw_velocity_m_s
+            if (not isinstance(value, wp.array) or value.device != self.device or
+                    value.dtype != wp.vec3 or value.shape != self.drive.shape):
+                raise ValueError(f"expected {len(self.drive)} CUDA jaw velocities on {self.device}")
+            if self.history is not None:
+                raise ValueError("use ShoppingBag(..., record=False) for velocity control")
+            wp.copy(self.drive, value)
+            self.override.fill_(1)
+        if grip_normal_n is not None:
+            self.grip.set_force(grip_normal_n)
+
+    def drive_pins(self):
+        a, b = self.state
+        self.grip.check(a.particle_q, self.substep_dt)
+        wp.launch(_drive_handles, len(self._follow_ids), device=self.device, inputs=[
+            self.clock, float(self.fps), self.substep_dt, self.patch_size, self.active,
+            self._follow_ids, self._follow_targets, self.grip.released, self.model.particle_flags,
+            a.particle_q, b.particle_q, a.particle_qd, self.jaw_v, self.drive, self.override, self.speed_limit])
 
     def after_solve(self, state):
         # Same mass-proportional velocity damping as the courier-bag demo.

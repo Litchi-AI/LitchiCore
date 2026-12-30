@@ -84,7 +84,9 @@ def export(record, output, device):
         for obj, p in zip(fruit, skins, strict=True):
             _sample(obj, p, k, vertex_normals(p, fi, ft))
         report.append(check(q, skins))
-        jaws = raw[record["grips"]].mean(1).astype(float)
+        # Older records only have material points from non-releasing jaws.
+        jaws = (record["jaw_centres"][k] if "jaw_centres" in record
+                else raw[record["grips"]].mean(1)).astype(float)
         for op, center in zip(trans, jaws, strict=True):
             op.Set(Gf.Vec3d(*center), k)
         x, y, z = jaws.mean(0)

@@ -73,8 +73,11 @@ handles and payload preserves that identity.
 The film has the nominal areal mass and in-plane stiffness of a 22 micrometre
 PE sheet. Bending, dissipation, contact distances and optical opacity are
 effective simulation parameters. Fine creases use a material-space normal map.
-The grippers are prescribed anchors. There is no simulated pinch friction,
-tearing, permanent yield, trapped air or release. Fruit is modeled as a
+The jaws start closed around the handles. Static friction limits tangential
+traction from the membrane, crossing springs and patch weight. Overload
+or opening releases the material at its last jaw velocity. This approximation
+omits bending and damping contributions to the holding force, sliding before
+loss, recapture, tearing, permanent yield and trapped air. Fruit is modeled as a
 homogeneous elastic solid. The visible crate and wall are static scenery.
 Intersection checks cover fruit against film at the sampled frames and do
 not certify continuous collision freedom or load capacity.
@@ -111,3 +114,21 @@ replicas. Measure the actual batch with `python benchmarks/gpu_demos.py plastic-
 --num-envs 64 --output RUN_DIR/film.json`. The two-world regression in
 `python -m benchmarks.check_film` also injects excess counts and verifies
 that a reset discards the rejected episode's peaks.
+
+### CUDA policy input
+
+In the runner, supply `grip_normal_n` as a flat float32 CUDA array, two
+opposing-pad force sums in newtons per environment. The commands persist
+until replaced. A dropped handle stays free for the rest of the episode.
+
+For training without a trajectory buffer, create
+`ShoppingBag(cfg, 144, record=False)` from [physics.py](physics.py).
+Run the configured number of `preroll_frame()` calls. Use
+`apply(grip_normal_n=force, jaw_velocity_m_s=velocity)` followed by `step()`.
+Supply velocity as one CUDA `wp.vec3` per handle in the same order as force.
+Speed is limited by `motion.max_jaw_speed_m_s`. Velocity control replaces the
+reference trajectory until `reset()`. Inspect `state[0].particle_q`,
+`grip.demand` and `grip.released` directly on device. The full recorded
+runner remains necessary for the per-frame intersection and transfer grade.
+Run `python -m benchmarks.check_patch_grip --case plastic_bag` to compare
+held and released handles.

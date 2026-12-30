@@ -47,6 +47,11 @@ def build(cfg):
     bag = ShoppingBag(cfg, frames)
     pieces = jaw()
 
+    def step(time_s, inputs):
+        if "grip_normal_n" in inputs:
+            bag.grip.set_force(inputs["grip_normal_n"])
+        bag.step()
+
     def register(frontend):
         film, fruit = bag.points()
         frontend.add_deformable_mesh(
@@ -93,7 +98,8 @@ def build(cfg):
         frontend.update_mesh("carrier/film", film)
         for i, item in enumerate(fruit):
             frontend.update_mesh(f"carrier/fruit_{i}", item[:-1])
-        for i, center in enumerate(film[bag.grid["grips"]].mean(axis=1)):
+        # The jaws keep following their own motion after a dropped handle.
+        for i, center in enumerate(bag.targets[bag.frame - 1].mean(axis=1)):
             for part in pieces:
                 frontend.update_pose(f"jaw_{i}/{part}", center, IDENTITY)
         frontend.update_pose("counter", np.zeros(3, np.float32), IDENTITY)
@@ -124,8 +130,11 @@ def build(cfg):
         bag.results = []
         bag.failures = {}
         usage = bag.contact_peaks()
+        lost = bag.grip.released.numpy().reshape(-1, 2)
         for i in range(bag.num_envs):
             try:
+                if lost[i].any():
+                    raise AssertionError("lost a handle")
                 bag.results.append(verify_world(i))
             except (AssertionError, FloatingPointError) as exc:
                 bag.failures[i] = str(exc)
@@ -138,7 +147,7 @@ def build(cfg):
         dt=1 / FPS,
         duration=(frames - 0.5) / FPS,
         every=cfg["render"]["every"],
-        step=lambda time_s, inputs: bag.step(),
+        step=step,
         register=register,
         snapshot=snapshot,
         verify=verify,
