@@ -1,4 +1,4 @@
-"""A conforming slicing interface and matching knife collision geometry."""
+"""Conforming cohesive interfaces throughout the loin and matching knife collision geometry."""
 
 from dataclasses import dataclass
 
@@ -27,15 +27,15 @@ class MeatMesh:
     face_bonds: np.ndarray
     pairs: np.ndarray
     bond_areas: np.ndarray
-    slice_start: int
+    section_size: int
 
 
 def make_meat(spec, board_z):
     length, width, height = spec['size_m']
     nx, ny, nz = spec['cells']
-    cut = length / 2 - spec['slice_thickness_m']
-    x_left = np.linspace(-length / 2, cut, nx + 1)
-    x_right = np.linspace(cut, length / 2, 4)
+    # The same stock supports every control. Slabs have separate, coincident
+    # nodes on both sides of each internal section, each with its own tet mass.
+    x_grid = np.linspace(-length / 2, length / 2, nx + 1)
     y, z = np.meshgrid(np.linspace(-1, 1, ny + 1), np.linspace(0, 1, nz + 1), indexing='ij')
     y, z = y.ravel(), z.ravel()
     ring = np.arange(len(y)).reshape(ny + 1, nz + 1)
@@ -43,7 +43,7 @@ def make_meat(spec, board_z):
     section = np.stack((a, b, d, a, d, c), axis=-1).reshape(-1, 3)
     section.sort(axis=1)
     points, tets = [], []
-    for xs in (x_left, x_right):
+    for xs in zip(x_grid[:-1], x_grid[1:]):
         offset = len(points)
         for layer, x in enumerate(xs):
             s = x / (length / 2)
@@ -64,17 +64,20 @@ def make_meat(spec, board_z):
     flipped = determinants(points, tets) < 0
     tets[flipped, 1:3] = tets[flipped, 2:0:-1]
     surface = boundary(tets)
-    seam = np.all(np.isclose(points[surface, 0], cut), axis=1)
-    interface = surface[seam]
-    left = interface[interface[:, 0] < len(x_left) * len(y)]
-    slice_start = len(x_left) * len(y)
-    left_nodes = np.arange(slice_start - len(y), slice_start)
-    pairs = np.column_stack((left_nodes, left_nodes + len(y))).astype(np.int32)
-    area = np.zeros(len(y))
-    area_per_corner = np.linalg.norm(face_normals(points[left]), axis=1) / 6
-    np.add.at(area, (left - left_nodes[0]).ravel(), np.repeat(area_per_corner, 3))
-    face_bonds = (interface - left_nodes[0]) % len(y)
-    return MeatMesh(points, tets, surface[~seam], interface, face_bonds, pairs, area, slice_start)
+    # Slab i occupies rings 2*i and 2*i+1. The internal pairs and
+    # quadrature areas are contiguous in (section, y, z) order.
+    size = len(y)
+    rings = np.arange(len(points), dtype=np.int32).reshape(2 * nx, size)
+    pairs = np.stack((rings[1:-1:2], rings[2::2]), axis=-1).reshape(-1, 2)
+    face_ring = surface // size
+    internal = (np.ptp(face_ring, axis=1) == 0) & (face_ring[:, 0] > 0) & (face_ring[:, 0] < 2 * nx - 1)
+    interface = surface[internal]
+    face_bonds = ((interface // size - 1) // 2) * size + interface % size
+    area = np.zeros(len(pairs))
+    left = interface[:, 0] // size % 2 == 1
+    area_per_corner = np.linalg.norm(face_normals(points[interface[left]]), axis=1) / 6
+    np.add.at(area, face_bonds[left].ravel(), np.repeat(area_per_corner, 3))
+    return MeatMesh(points, tets, surface[~internal], interface, face_bonds, pairs, area, size)
 
 
 def determinants(points, tets):

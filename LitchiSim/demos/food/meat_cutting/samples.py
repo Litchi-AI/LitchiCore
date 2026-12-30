@@ -7,14 +7,14 @@ import warp as wp
 @wp.kernel
 def command(
     frame: wp.array(dtype=int), paths: wp.array2d(dtype=wp.vec3), enabled: wp.array(dtype=int),
-    separated: wp.array(dtype=int), targets: wp.array(dtype=wp.vec3),
+    separated: wp.array(dtype=int), offset: wp.array(dtype=wp.vec3), targets: wp.array(dtype=wp.vec3),
 ):
     e = wp.tid()
     j = wp.min(frame[e] + 1, paths.shape[0] - 1)
     mode = int(0)
     if enabled[e] != 0:
         mode = 1 + separated[e]
-    targets[e] = paths[j, mode]
+    targets[e] = paths[j, mode] + offset[e]
     frame[e] += 1
 
 
@@ -47,17 +47,12 @@ def _reference(
 
 @wp.kernel
 def _collect(
-    cuts: wp.array(dtype=float), bonds: int, band: wp.array(dtype=int),
+    band: wp.array(dtype=int),
     rest: wp.array(dtype=wp.vec3), x: wp.array(dtype=wp.vec3), pose: wp.array(dtype=wp.transform),
     strain: wp.array(dtype=float), nt: int, reference: wp.array(dtype=float), nr: int,
-    active: wp.array(dtype=int), separated: wp.array(dtype=int), peaks: wp.array2d(dtype=float),
+    active: wp.array(dtype=int), peaks: wp.array2d(dtype=float),
 ):
     e = wp.tid()
-    done = int(1)
-    for i in range(bonds):
-        if cuts[e * bonds + i] < 0.0:
-            done = 0
-    separated[e] = done
     high = float(-1.0e10)
     for j in range(band.shape[0]):
         v = band[j]
@@ -91,6 +86,7 @@ class Samples:
         self.minimum = wp.ones(n, dtype=float)
         self.peaks = wp.zeros((n, 4), dtype=float)
         self.separated = wp.zeros(n, dtype=int)
+        self.broken = wp.zeros((n, len(mesh.pairs) // mesh.section_size), dtype=int)
         nt, nr = len(self.tets), len(self.ref)
         self.strain = wp.empty(2 * nt * n, dtype=float)
         self.reference = wp.empty(2 * nr * n, dtype=float)
@@ -104,9 +100,10 @@ class Samples:
         self.peaks.zero_()
         self.peaks[:, 3].fill_(-1.0e10)
         self.separated.zero_()
+        self.broken.zero_()
 
     def update(self, w):
-        """Match the original measurement cadence and update the next control branch."""
+        """Measure deformation at the configured recording cadence."""
         nt, nr = len(self.tets), len(self.ref)
         x = w.state.particle_q
         with wp.ScopedDevice(self.device):
@@ -115,6 +112,5 @@ class Samples:
             wp.launch(_reference, (self.n, nr), inputs=[self.ref, self.rest, x, self.reference])
             wp.utils.segmented_sort_pairs(self.strain, self.indices, self.n * nt, self.tet_offsets)
             wp.utils.segmented_sort_pairs(self.reference, self.indices, self.n * nr, self.ref_offsets)
-            wp.launch(_collect, self.n, inputs=[w.cut_time, len(w.mesh.pairs), self.band,
-                      self.rest, x, w.state.body_q, self.strain, nt, self.reference, nr,
-                      w.active_contact, self.separated, self.peaks])
+            wp.launch(_collect, self.n, inputs=[self.band, self.rest, x, w.state.body_q, self.strain, nt, self.reference, nr,
+                      w.active_contact, self.peaks])

@@ -93,8 +93,9 @@ the multi-world throughput curve.
   windows cost more than the first pull. Preserve all five window timings.
   The gripper can miss for nearby material parameters. Use the same
   coefficients and report failures when testing a different distribution.
-- `trash-bag` varies contents lift between 100% and 99% of the prescribed
-  trajectory. Run 215 advances after the 24-frame preroll. The batch
+- `trash-bag` increases payload mass by up to 10% and decreases pad
+  friction by up to 10%. The drawstring and sling solve determines the
+  lift. Run 215 advances after the 24-frame preroll. The batch
   check covers the whole simulated film history of each bin. Render mesh
   scoring is performed separately on the observed world.
 - `plastic-bag` counts 143 advances and the settled initial frame. The
@@ -378,8 +379,11 @@ For hand controls, one of four worlds intentionally misses its goal.
 Verify the failed index, reset state and first twelve steps on replay.
 For the soil pile, repeat the reset 25 times. Compare each replay to
 the original twelve steps, checking positions and rotations separately.
-For cutting controls, alternate intact and severed seams, then replay
-the entire mixed episode. Exclude these controls from throughput.
+For cutting controls, alternate cutting and non-cutting strokes, then
+replay the entire mixed episode. A successful cut disconnects one
+cross-section of the stock. Use `python -m benchmarks.check_meat_cut`
+to check lateral shifts, partial strokes and misses. Exclude these
+controls from throughput.
 Record contact solver iteration limits even if the task succeeds.
 Contact-buffer overflow, invalid state or a failed world invalidates
 a performance result. Keep the failure evidence and fix the cause

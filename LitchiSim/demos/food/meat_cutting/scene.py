@@ -48,11 +48,14 @@ class Scene:
         mesh = self.world.mesh
         q = self.world.state.particle_q[:len(mesh.points)].numpy()
         broken = self.world.cut_time[:len(mesh.pairs)].numpy() >= 0
+        # Render a continuous skin across unbroken, compliant node pairs.
+        # Only the capture copy is welded. Newton retains both masses.
+        joined = mesh.pairs[~broken]
+        q[joined] = q[joined].mean(axis=1)[:, None]
         exterior = q[mesh.exterior]
         normals = np.zeros_like(q)
         area_normals = face_normals(exterior)
         np.add.at(normals, mesh.exterior.ravel(), np.repeat(area_normals, 3, axis=0))
-        joined = mesh.pairs[~broken]
         normals[joined] = normals[joined].sum(axis=1)[:, None]
         interior = q[mesh.interface]
         n = unit(face_normals(interior))

@@ -34,92 +34,114 @@ def _drive(q: wp.array[wp.transform], qd: wp.array[wp.spatial_vector],
 
 
 @wp.kernel
-def _blade_contact(count: wp.array[int], shape: wp.array[int], blade_shape: int,
-                   active: wp.array[int], indices: wp.array[wp.vec3i], vertices: int,
-                   rigid: wp.array[int], rigid_capacity: int, invalid: wp.array[int]):
+def _bevel_normals(count: wp.array[int], shape: wp.array[int], blade_shape: int,
+                   indices: wp.array[wp.vec3i], pairs: wp.array[wp.vec2i], bond: wp.array[int],
+                   cut_time: wp.array[float], q: wp.array[wp.vec3], body_q: wp.array[wp.transform],
+                   point: wp.array[wp.vec3], normal: wp.array[wp.vec3], radius: float, size: int,
+                   edge_bond: wp.array[int], invalid: wp.array[int]):
     i = wp.tid()
-    if i == 0 and (count[0] > shape.shape[0] or rigid[0] > rigid_capacity):
-        invalid[0] = 1
     if i >= count[0]:
         return
-    e = indices[i][0] // vertices
-    if e < 0 or e >= active.shape[0] or shape[i] // 2 != e:
+    edge_bond[i] = -1
+    vertex = indices[i][0]
+    e = vertex // bond.shape[0]
+    if e < 0 or e >= body_q.shape[0] or shape[i] // 2 != e:
         wp.atomic_max(invalid, 0, 2)
         return
-    if shape[i] == 2 * e + blade_shape:
-        wp.atomic_add(active, e, 1)
+    j = bond[vertex % bond.shape[0]]
+    if shape[i] % 2 != blade_shape or j < 0:
+        return
+    local = wp.transform_point(wp.transform_inverse(body_q[e]), q[vertex])
+    if local[1] < EDGE_START or local[1] > EDGE_END or local[2] < -2.0*radius or local[2] > BEVEL_HEIGHT:
+        return
+
+    # A node pair represents the two incident half-cells. Their bounds
+    # follow the moving tetrahedra, including after another section opens.
+    start = e * bond.shape[0]
+    a, b = start + pairs[j][0], start + pairs[j][1]
+    x = wp.transform_get_translation(body_q[e])[0]
+    if x < 0.5*(q[a-size][0] + q[a][0]) or x >= 0.5*(q[b][0] + q[b+size][0]):
+        return
+    idx = e * pairs.shape[0] + j
+    if cut_time[idx] < 0.0:
+        # Integrate the line load at the edge. Both copies of an intact
+        # sample bear against its underside, even between grid planes.
+        point[i] = wp.vec3(0.0, local[1], 0.0)
+        normal[i] = wp.transform_vector(body_q[e], wp.vec3(0.0, 0.0, -1.0))
+        edge_bond[i] = idx
+    else:
+        z = wp.max(local[2], 0.0)
+        width = EDGE_HALF_WIDTH + BEVEL_SLOPE*z
+        sign = float(1.0)
+        if vertex == a:
+            sign = -1.0
+        if local[2] >= -radius and sign*local[0] <= width + radius:
+            # Released copies resolve onto opposite bevels. Limit the first
+            # correction for a cut made off the nodal line.
+            offset = wp.min(width, sign*local[0] - 0.5*radius)
+            point[i] = wp.vec3(sign*offset, local[1], z)
+            normal[i] = wp.transform_vector(body_q[e], wp.normalize(wp.vec3(sign, 0.0, -BEVEL_SLOPE)))
 
 
 @wp.kernel
-def _release(q: wp.array[wp.vec3], velocity: wp.array[wp.vec3], force: wp.array[wp.vec3],
-             body_q: wp.array[wp.transform], qd: wp.array[wp.spatial_vector], reaction: wp.array[wp.vec3],
+def _loads(count: wp.array[int], shape: wp.array[int], blade_shape: int,
+           rigid: wp.array[int], rigid_capacity: int, invalid: wp.array[int],
+           forces: wp.array[wp.spatial_vector], edge_bond: wp.array[int],
+           active: wp.array[int], load: wp.array[float]):
+    i = wp.tid()
+    if i == 0 and (count[0] > shape.shape[0] or rigid[0] > rigid_capacity):
+        wp.atomic_max(invalid, 0, 1)
+    if i >= count[0] or shape[i] % 2 != blade_shape:
+        return
+    # Newton exports the reaction on the rigid body at the final iterate.
+    f = wp.spatial_top(forces[rigid_capacity + i])
+    if wp.length_sq(f) > 1.e-12:
+        wp.atomic_add(active, shape[i] // 2, 1)
+    idx = edge_bond[i]
+    if idx >= 0 and f[2] > 0.0:
+        wp.atomic_add(load, idx, f[2])
+
+
+@wp.kernel
+def _release(velocity: wp.array[wp.vec3], force: wp.array[wp.vec3],
+             qd: wp.array[wp.spatial_vector], reaction: wp.array[wp.vec3],
              pairs: wp.array[wp.vec2i], stiffness: wp.array[float], damping: wp.array[float],
              energy: wp.array[float], travel: wp.array[float], cut_time: wp.array[float],
-             contact: wp.array[int], clock: wp.array[float], radius: float, dt: float,
-             vertices: int, enabled: wp.array[int], toughness: wp.array[float]):
+             load: wp.array[float], clock: wp.array[float], dt: float,
+             vertices: int, enabled: wp.array[int], toughness: wp.array[float],
+             size: int, counts: wp.array2d(dtype=int), separated: wp.array[int]):
     e, j = wp.tid()
     i = e * pairs.shape[0] + j
-    if enabled[e] == 0:
+    if enabled[e] == 0 or load[i] <= 0.0 or cut_time[i] >= 0.0:
         return
     speed = wp.spatial_top(qd[e])
-    if contact[e] == 0 or cut_time[i] >= 0.0 or speed[1] < 0.001 or speed[2] > 0.002:
-        return
     a, b = pairs[j][0] + e * vertices, pairs[j][1] + e * vertices
-    local = wp.transform_point(wp.transform_inverse(body_q[e]), 0.5*(q[a]+q[b]))
-    if local[1] < EDGE_START or local[1] > EDGE_END or wp.abs(local[0]) > 0.0045:
-        return
-    if local[2] > BEVEL_HEIGHT or local[2] < -1.2*radius:
-        return
     relative = speed - 0.5*(velocity[a]+velocity[b])
-    slide = wp.vec3(0.0, wp.max(relative[1], 0.0), wp.min(relative[2], 0.0))
+    if wp.abs(speed[1]) < 0.001 or speed[2] > 0.002:
+        return
+    # Use the local load and relative draw of the just-solved substep.
+    # Carry the equal/opposite traction into the next implicit solve.
+    slide = wp.vec3(0.0, relative[1], wp.min(relative[2], 0.0))
     distance = wp.length(slide)*dt
     if distance < 1.0e-9:
         return
-    # Spend the area-weighted fracture energy over a finite process distance.
-    # Equal and opposite forces let the meat slow the same dynamic knife.
+    resistance = energy[j]*toughness[e]/CUT_DISTANCE
     remaining = CUT_DISTANCE - travel[i]
-    advance = wp.min(distance, remaining)
-    traction = slide * (energy[j]*toughness[e]/CUT_DISTANCE * advance/distance / wp.length(slide))
+    # The bevel converts edge pressure into a larger opening force.
+    advance = wp.min(remaining, distance * wp.min(1.0, load[i]/(BEVEL_SLOPE*resistance)))
+    traction = slide * (resistance * advance/distance / wp.length(slide))
     wp.atomic_add(force, a, 0.5*traction)
     wp.atomic_add(force, b, 0.5*traction)
     wp.atomic_add(reaction, e, -traction)
     travel[i] += advance
-    if distance >= remaining:
+    if advance >= remaining:
         stiffness[i] = 0.0
         damping[i] = 0.0
         cut_time[i] = clock[e]
-
-
-@wp.kernel
-def _bevel_normals(count: wp.array[int], shape: wp.array[int], blade_shape: int,
-                   indices: wp.array[wp.vec3i], side: wp.array[int], bond: wp.array[int],
-                   cut_time: wp.array[float], q: wp.array[wp.vec3], body_q: wp.array[wp.transform],
-                   point: wp.array[wp.vec3], normal: wp.array[wp.vec3], radius: float):
-    i = wp.tid()
-    if i >= count[0] or shape[i] % 2 != blade_shape:
-        return
-    vertex = indices[i][0]
-    e = vertex // bond.shape[0]
-    idx = bond[vertex % bond.shape[0]]
-    if idx < 0:
-        return
-    idx += e * (cut_time.shape[0] // body_q.shape[0])
-    local = wp.transform_point(wp.transform_inverse(body_q[e]), q[vertex])
-    if local[1] < EDGE_START or local[1] > EDGE_END or local[2] < -radius or local[2] > BEVEL_HEIGHT:
-        return
-    z = wp.max(local[2], 0.0)
-    width = EDGE_HALF_WIDTH + BEVEL_SLOPE*z
-    sign = float(side[vertex % side.shape[0]])
-    if wp.abs(local[0]) <= width + radius:
-        if cut_time[idx] < 0.0:
-            # An intact interface reacts at the underside of the edge. The
-            # two coincident samples cannot pass on opposite bevel faces.
-            point[i] = wp.vec3(wp.clamp(local[0], -EDGE_HALF_WIDTH, EDGE_HALF_WIDTH), local[1], 0.0)
-            normal[i] = wp.transform_vector(body_q[e], wp.vec3(0.0, 0.0, -1.0))
-        else:
-            # Released material halves resolve onto their respective bevels.
-            point[i] = wp.vec3(sign*width, local[1], z)
-            normal[i] = wp.transform_vector(body_q[e], wp.normalize(wp.vec3(sign, 0.0, -BEVEL_SLOPE)))
+        # One fully disconnected section splits the chain of slabs. The
+        # drive can use this even when the renderer records no frames.
+        if wp.atomic_add(counts, e, j // size, 1) == size - 1:
+            wp.atomic_max(separated, e, 1)
 
 
 @wp.kernel
@@ -164,7 +186,7 @@ class MeatWorld:
             raise ValueError("sim.num_envs must be a positive integer")
         self.board_z = cfg['board']['top_m']
         self.mesh = mesh = make_meat(spec, self.board_z)
-        self.cut_x = float(mesh.points[mesh.pairs[0, 0], 0])
+        self.cut_x = spec['size_m'][0] / 2 - spec['slice_thickness_m'] + knife.get('offset_x_m', 0.0)
         self.blade, self.handle, self.rivets = knife_meshes()
         self.arm = KnifeGrip(cfg)
         self.tool_mass = knife["mass_kg"] + self.arm.mass
@@ -216,8 +238,15 @@ class MeatWorld:
         self.model.soft_contact_kd = contact['damping_ns_m']
         self.solver = newton.solvers.SolverVBD(self.model, iterations=sim['iterations'],
             rigid_body_particle_contact_buffer_size=vertices)
-        self.pipeline = newton.CollisionPipeline(self.model, soft_contact_max=2 * n * vertices, rigid_contact_max=256 * n)
+        # The broad phase must cover at least a half cell on coarse grids.
+        pitch = spec["size_m"][0] / spec["cells"][0]
+        self.pipeline = newton.CollisionPipeline(self.model, soft_contact_max=2 * n * vertices,
+            rigid_contact_max=256 * n, soft_contact_gap=max(.010, .75*pitch))
         self.contacts = self.pipeline.contacts()
+        self.observables = self.solver.observables([self.solver.ObservableKind.CONTACT_F], contacts=self.contacts)
+        self.edge_bond = wp.empty(self.contacts.soft_contact_max, dtype=int, device=self.device)
+        self.edge_load = wp.zeros(n * len(mesh.pairs), dtype=float, device=self.device)
+        self.control_offset = wp.zeros(n, dtype=wp.vec3, device=self.device)
         self.state, self.other = self.model.state(), self.model.state()
         self.control = self.model.control()
         self.target = wp.full(n, wp.vec3(*initial), dtype=wp.vec3, device=self.device)
@@ -237,11 +266,8 @@ class MeatWorld:
         self.energy = wp.array((mesh.bond_areas*spec['fracture_j_m2']).astype(np.float32), device=self.device)
         self.cut_travel = wp.zeros(n * len(mesh.pairs), dtype=float, device=self.device)
         self.pairs = wp.array(mesh.pairs, dtype=wp.vec2i, device=self.device)
-        side = np.ones(len(mesh.points), dtype=np.int32)
-        side[:mesh.slice_start] = -1
         bond = np.full(len(mesh.points), -1, dtype=np.int32)
         bond[mesh.pairs] = np.arange(len(mesh.pairs))[:, None]
-        self.side = wp.array(side, device=self.device)
         self.bond = wp.array(bond, device=self.device)
         self.active_contact = wp.zeros(n, dtype=int, device=self.device)
         self.blade_reaction = wp.zeros(n, dtype=wp.vec3, device=self.device)
@@ -251,8 +277,7 @@ class MeatWorld:
         self.graph = None
         self.mass = float(self.model.particle_mass[:vertices].numpy().sum())
         self.rest_det = determinants(mesh.points, mesh.tets)
-        self.top_band = (np.abs(mesh.points[:, 0]-self.cut_x) < .016) & (
-            mesh.points[:, 2] > self.board_z + .90*spec['size_m'][2])
+        self.top_band = mesh.points[:, 2] > self.board_z + .90*spec['size_m'][2]
         self.top_reference = (mesh.points[:, 0] < 0) & (
             mesh.points[:, 2] > self.board_z + .90*spec['size_m'][2])
 
@@ -267,28 +292,31 @@ class MeatWorld:
 
     def _advance(self):
         k, m, c = self.cfg['knife'], self.model, self.contacts
-        wp.launch(command, self.n, [self.frame, self.paths, self.enabled, self.samples.separated, self.target],
-                  device=self.device)
+        wp.launch(command, self.n, [self.frame, self.paths, self.enabled, self.samples.separated,
+                  self.control_offset, self.target], device=self.device)
         radius = self.cfg['meat']['particle_radius_m']
         for _ in range(self.cfg['sim']['substeps']):
             s = self.state
             s.clear_forces()
             self.pipeline.collide(s, c)
             self.blade_reaction.zero_()
-            self.active_contact.zero_()
-            wp.launch(_blade_contact, c.soft_contact_max, [c.soft_contact_count, c.soft_contact_shape,
-                self.blade_shape, self.active_contact, c.soft_contact_indices, len(self.mesh.points),
-                c.rigid_contact_count, c.rigid_contact_max, self.invalid], device=self.device)
-            wp.launch(_release, (self.n, len(self.mesh.pairs)), [s.particle_q, s.particle_qd, s.particle_f,
-                s.body_q, s.body_qd, self.blade_reaction, self.pairs, m.spring_stiffness,
-                m.spring_damping, self.energy, self.cut_travel, self.cut_time, self.active_contact,
-                self.clock, radius, self.h, len(self.mesh.points), self.enabled, self.toughness], device=self.device)
+            wp.launch(_release, (self.n, len(self.mesh.pairs)), [s.particle_qd, s.particle_f,
+                s.body_qd, self.blade_reaction, self.pairs, m.spring_stiffness,
+                m.spring_damping, self.energy, self.cut_travel, self.cut_time, self.edge_load,
+                self.clock, self.h, len(self.mesh.points), self.enabled, self.toughness,
+                self.mesh.section_size, self.samples.broken, self.samples.separated], device=self.device)
             wp.launch(_drive, self.n, [s.body_q, s.body_qd, s.body_f, self.target,
                 self.blade_reaction, self.drive_force, self.tool_mass, k['max_force_n']], device=self.device)
             wp.launch(_bevel_normals, c.soft_contact_max, [c.soft_contact_count, c.soft_contact_shape,
-                self.blade_shape, c.soft_contact_indices, self.side, self.bond, self.cut_time, s.particle_q,
-                s.body_q, c.soft_contact_body_pos, c.soft_contact_normal, radius], device=self.device)
-            self.solver.step(s, self.other, self.control, c, self.h)
+                self.blade_shape, c.soft_contact_indices, self.pairs, self.bond, self.cut_time, s.particle_q,
+                s.body_q, c.soft_contact_body_pos, c.soft_contact_normal, radius,
+                self.mesh.section_size, self.edge_bond, self.invalid], device=self.device)
+            self.solver.step(s, self.other, self.control, c, self.h, observables=self.observables)
+            self.active_contact.zero_()
+            self.edge_load.zero_()
+            wp.launch(_loads, c.soft_contact_max, [c.soft_contact_count, c.soft_contact_shape,
+                self.blade_shape, c.rigid_contact_count, c.rigid_contact_max, self.invalid,
+                self.observables.contact_f, self.edge_bond, self.active_contact, self.edge_load], device=self.device)
             self.state, self.other = self.other, s
             wp.launch(_tick, self.n, [self.clock, self.h], device=self.device)
 
@@ -314,7 +342,7 @@ class MeatWorld:
             wp.copy(self.model.spring_damping, self.initial_damping)
             self.cut_time.fill_(-1.0)
             for buf in (self.cut_travel, self.clock, self.frame, self.invalid,
-                        self.active_contact, self.drive_force, self.blade_reaction):
+                        self.active_contact, self.edge_load, self.drive_force, self.blade_reaction):
                 buf.zero_()
             self.samples.reset()
         self.steps = 0
@@ -325,10 +353,15 @@ class MeatWorld:
         ratio = determinants(q, self.mesh.tets) / self.rest_det
         vertical_drop = self.mesh.points[:, 2] - q[:, 2]
         indentation = float(vertical_drop[self.top_band].max() - np.median(vertical_drop[self.top_reference]))
-        left, right = self.mesh.pairs.T
+        size = self.mesh.section_size
+        counts = (cuts >= 0).reshape(-1, size).sum(axis=1)
+        section = int(counts.argmax())
+        left, right = self.mesh.pairs.reshape(-1, size, 2)[section].T
         gap = q[right, 0] - q[left, 0]
         return dict(
             time_s=self.time, severed_bonds=int((cuts >= 0).sum()), total_bonds=len(cuts),
+            bonds_per_section=size, complete_sections=int((counts == size).sum()),
+            cut_section_x_m=float(self.mesh.points[left[0], 0]) if counts[section] else None,
             knife_xyz_m=blade[:3].tolist(),
             minimum_edge_clearance_m=float(min(-peaks[3], blade[2])) - self.board_z,
             minimum_volume_ratio=float(min(minimum, ratio.min())),
@@ -377,7 +410,8 @@ class MeatWorld:
             if self.time >= self.cfg["knife"]["retract_end_s"]:
                 checks["blade_contact"] = result["max_blade_contacts"] > 0
                 if enabled:
-                    checks["progressive_cut"] = bool(np.all(cuts >= 0) and np.ptp(cuts) > .10)
+                    checks["progressive_cut"] = bool(result["complete_sections"] == 1
+                        and result["severed_bonds"] == self.mesh.section_size and np.ptp(cuts[cuts >= 0]) > .10)
                     checks["slice_separated"] = result["median_slice_gap_m"] > .008
                     checks["visible_deformation"] = result["peak_indentation_m"] > .002
                 else:

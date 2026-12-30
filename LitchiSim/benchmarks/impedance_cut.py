@@ -76,7 +76,7 @@ def run(args):
         if not error and len(values) == n:
             if args.controls:
                 cuts = [x["severed_bonds"] for x in w.results]
-                if cuts != [len(w.mesh.pairs) if v else 0 for v in enabled]:
+                if cuts != [w.mesh.section_size if v else 0 for v in enabled]:
                     raise AssertionError("cut and intact worlds influenced each other")
                 result["severed"] = cuts
                 graph = w.graph

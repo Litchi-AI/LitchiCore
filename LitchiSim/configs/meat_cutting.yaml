@@ -8,7 +8,7 @@ sim:
 meat:
   size_m: [0.180, 0.105, 0.056]
   slice_thickness_m: 0.034
-  cells: [10, 10, 7]
+  cells: [16, 10, 7]
   density_kg_m3: 1050.0
   young_pa: 11000.0
   fat_young_pa: 6500.0
@@ -32,6 +32,7 @@ robot:
   yaw_deg: 24
   rest_q_rad: [0.0, -0.5, 0.0, -2.15, 0.0, 1.85, 0.75]
 knife:
+  offset_x_m: 0.0
   mass_kg: 0.23
   max_force_n: 28.0
   approach_s: 1.35
