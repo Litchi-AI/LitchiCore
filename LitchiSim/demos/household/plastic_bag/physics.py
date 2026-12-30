@@ -52,12 +52,15 @@ def _drive_handles(clock: wp.array(dtype=float), fps: float, dt: float, count: i
             v[i] = jaw_v[j]
             flags[i] = flags[i] | active
         return
-    x = wp.clamp(clock[0] * fps, 0.0, float(targets.shape[0] - 1))
+    # The native recorded driver has one clock and one override. A
+    # streaming workspace can instead supply one of each per local world.
+    world = j // targets.shape[1]
+    x = wp.clamp(clock[wp.min(world, clock.shape[0] - 1)] * fps, 0.0, float(targets.shape[0] - 1))
     k = int(x)
     a = x - float(k)
     column = j % targets.shape[1]
     target = targets[k, column] * (1.0 - a) + targets[wp.min(k + 1, targets.shape[0] - 1), column] * a
-    if override[0] != 0:
+    if override[wp.min(world, override.shape[0] - 1)] != 0:
         velocity = drive[j // count]
         target = q[i] + velocity * (dt * speed_limit / wp.max(speed_limit, wp.length(velocity)))
     jaw_v[j] = (target - q[i]) / dt

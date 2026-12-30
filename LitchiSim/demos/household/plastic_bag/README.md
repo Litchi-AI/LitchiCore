@@ -104,16 +104,14 @@ The two recorded films share [the CUDA frame driver](../../../src/litchisim/engi
 The first frame prepares Newton buffers. Subsequent preroll frames and
 moving frames reuse the same graph, resetting the clock after each held
 frame. Contact search still considers the full configured geometry.
-Each world retains the original 64 vertex and 128 edge records
-per primitive. Batches with more than 8192 point/shape candidates
+This carrier reserves 128 vertex and 192 edge records per primitive. Batches with more than 8192 point/shape candidates
 per world share a pool with space for 8192 active records per world. `contact_peaks()` checks the entire interval
 including preroll for exhausted capacity at verification. Any overflow
 invalidates the episode. History still stores every frame on the GPU.
 The solver rejects arrays outside signed 32-bit indexing before building
 replicas. Measure the actual batch with `python benchmarks/gpu_demos.py plastic-bag
---num-envs 64 --output RUN_DIR/film.json`. The two-world regression in
-`python -m benchmarks.check_film` also injects excess counts and verifies
-that a reset discards the rejected episode's peaks.
+--num-envs 64 --output RUN_DIR/film.json`. A full reset discards latched peak counts. The live carrier checks below
+exercise the carrier's larger contact buffers.
 
 ### CUDA policy input
 
@@ -132,3 +130,65 @@ reference trajectory until `reset()`. Inspect `state[0].particle_q`,
 runner remains necessary for the per-frame intersection and transfer grade.
 Run `python -m benchmarks.check_patch_grip --case plastic_bag` to compare
 held and released handles.
+
+### Grouped CUDA rollouts
+
+Use [StreamingShoppingBags](streaming.py) to train more bags than fit in
+one Newton collision workspace. The constructor takes the same configuration
+as the recorded scene. It builds a bounded group of complete carriers and
+tetrahedral fruit, then allocates separate persistent CUDA state for every
+world. Each step reuses that workspace across groups. Newton rebuilds its
+self-contact BVH from the current positions at the start of every group.
+The final partial group pads its spare lanes with an independent copy
+of the final real world and discards their outputs.
+
+```python
+from pathlib import Path
+import warp as wp
+import yaml
+from demos.household.plastic_bag.streaming import StreamingShoppingBags
+
+cfg = yaml.safe_load(Path("configs/plastic_bag.yaml").read_text())
+cfg["sim"]["num_envs"] = 8
+batch = StreamingShoppingBags(cfg, width=3)
+for _ in range(batch.preroll_frames):
+    batch.preroll_frame()
+force = wp.full(16, 32.0, dtype=float, device=batch.device)
+velocity = wp.full(16, wp.vec3(0., 0., .03), dtype=wp.vec3, device=batch.device)
+batch.apply(grip_normal_n=force, jaw_velocity_m_s=velocity)
+batch.step()
+positions = batch.state.q
+loads = batch.state.demand
+```
+
+Positions, velocities, previous adaptive velocities and activity flags
+are flat arrays with `batch.stride` entries per world. Force, velocity
+and load arrays use two consecutive entries per world. The grip check
+and jaw speed limit are identical to the direct driver. With no velocity
+override, the original interpolated jaw targets run on each world's own
+clock. Preroll advances real physics with the reference clock reset to
+zero after each frame. The live solver retains the release status,
+command, measured demand and peak of both grips, and each pin's last
+jaw velocity. No per-frame positions are retained.
+
+`batch.reset()` restores the initial placement and clears global contact
+peaks. Pass a flat CUDA `wp.bool` mask of length `batch.num_envs` to
+restore just those worlds to their initial unsolved placement. Their
+velocity commands, clocks and irreversible handle-release state reset
+together. Masked reset leaves the shared overflow check latched. Preroll
+is explicit and batch-wide. `batch.validate()` is a synchronized check for
+nonfinite state and contact capacity. A complete task score still requires
+the original verifier over every frame, including both intersection tests.
+
+```bash
+python -m benchmarks.check_streaming_plastic_bag --controls --num-envs 8 --width 3
+python -m benchmarks.check_streaming_plastic_bag --episode --num-envs 4 --width 2
+python -m benchmarks.check_streaming_plastic_bag --steps 1 --num-envs 4096 --width 16
+```
+
+The controls check compares a fresh native solve at the same group width,
+audits exact transfers, opens one jaw and checks a selective reset. The
+episode check allocates a separate recording only for the small validation
+batch and calls the original grader. The last command measures an initial
+live frame including graph setup. All three use the configured mesh,
+substeps, contact distances, elastic coefficients and iteration count.
