@@ -1,5 +1,6 @@
 """Two-way contact between the evolving card and measured convex tool parts."""
 import numpy as np
+from scipy.spatial.transform import Rotation
 import torch
 import warp as wp
 
@@ -56,7 +57,9 @@ def _contacts(m: Mesh, op: Operator, c: Contacts, ids: wp.array(dtype=int),
               lo: wp.array(dtype=V), hi: wp.array(dtype=V),
               starts: wp.array(dtype=int), planes: wp.array(dtype=wp.vec4d),
               centers: wp.array2d(dtype=wp.vec3), rotation: wp.array2d(dtype=wp.mat33),
-              bodies: wp.array(dtype=int)):
+              bodies: wp.array(dtype=int), intervals: wp.array(dtype=wp.vec2d),
+              interior: wp.array(dtype=int), origin: wp.array2d(dtype=wp.vec3),
+              basis: wp.array2d(dtype=wp.mat33)):
     e, k, i = wp.tid()
     if not op.active[e] or i >= m.info[e].vertices or m.fixed[e, i]:
         return
@@ -68,11 +71,21 @@ def _contacts(m: Mesh, op: Operator, c: Contacts, ids: wp.array(dtype=int),
     for j in range(3):
         if local[j] < lo[k][j]-radius-skin or local[j] > hi[k][j]+radius+skin:
             return
+    # Partition by material X in the common blade frame. Adjacent
+    # wedges meet at the same cross section. The two artificial end
+    # caps there must never produce equal and opposite contact loads.
+    body = bodies[k]
+    longitudinal = (wp.transpose(wp.mat33d(basis[e, body])) *
+                    (m.x[e, i]-V(origin[e, body])))[0]
+    if longitudinal < intervals[k][0] or longitudinal >= intervals[k][1]:
+        return
     normal = wp.transpose(r) * op.normal[e, i]
     maximum = wp.float64(-1.e12)
     face = int(-1)
     offset = wp.float64(0.)
     for j in range(starts[k], starts[k+1]):
+        if interior[j]:
+            continue
         a = planes[j]
         side = wp.vec3d(a[0], a[1], a[2])
         margin = radius * wp.abs(wp.dot(normal, side)) + skin
@@ -120,8 +133,8 @@ def _floor(m: Mesh, op: Operator, c: Contacts):
 
 # SPD contact Schur system C_ij (n_i dot n_j) + delta_ij / stiffness.
 # The block runs PCG on the active subset, then removes tensile reactions
-# before admitting newly penetrated points. The support solve uses all
-# penetrating points, as in the scalar Woodbury response. No variable-length
+# before admitting newly penetrated points. Support contacts must also
+# be compressive, with no adhesion to the table. No variable-length
 # array extraction, convergence poll or active-set decision on the host.
 @wp.func_native(r"""
 #if defined(__CUDA_ARCH__)
@@ -204,7 +217,16 @@ def _floor(m: Mesh, op: Operator, c: Contacts):
         p[i]=live?r[i]*inv[i]:0.;
         double rr=sum(r[i]*p[i]);
         double tol=fmax(1.e-32,rr*1.e-24);
-        for (int step=0;step<512 && rr>tol;++step) {
+        // Contacts on tiny cut fragments can differ in compliance by
+        // ten orders of magnitude. On a stalled solve restart from
+        // the measured residual. Keep the original convergence gate.
+        for (int step=0;step<2048 && rr>tol;++step) {
+            if (step && step%512==0) {
+                r[i]=live?depth[id]-apply(f):0.;
+                p[i]=live?r[i]*inv[i]:0.;
+                rr=sum(r[i]*p[i]);
+                if (!(rr>tol)) break;
+            }
             z[i]=live?apply(p):0.;
             double curvature=sum(p[i]*z[i]);
             if (!(curvature>0.)) break;
@@ -222,7 +244,6 @@ def _floor(m: Mesh, op: Operator, c: Contacts):
             if (!isfinite(rr) || rr>tol*10000.) op.failed.data[e]=14;
         }
         __syncthreads();
-        if (support) break;
         if (f[i]<-1.e-12) atomicExch(&remove,1);
         __syncthreads();
         if (i<n) {
@@ -236,9 +257,10 @@ def _floor(m: Mesh, op: Operator, c: Contacts):
         }
         __syncthreads();
         if (!repeat) break;
+        if (!i && it==19) op.failed.data[e]=15;
     }
     if (i<n) {
-        c.force.data[start+id]=support?f[i]:fmax(0.,f[i]);
+        c.force.data[start+id]=fmax(0.,f[i]);
         if (!support) prior[i]=f[i]>1.e-12?key[id]:-1;
     }
     if (!i && !support) c.prior_size.data[e]=n;
@@ -313,6 +335,28 @@ def contact_buffers(n):
     return c
 
 
+def _blade_partition(card, geom, planes):
+    """Keep exterior blade planes, using half-open slabs at shared sections."""
+    bounds = np.tile([-np.inf, np.inf], (len(geom), 1))
+    interior = []
+    for k, (g, faces) in enumerate(zip(geom, planes, strict=True)):
+        mask = np.zeros(len(faces), dtype=np.int32)
+        name = card.model.geom(g).name
+        if name.startswith("blade_collision_"):
+            i = int(name.rsplit("_", 1)[1])
+            q = card.model.geom_quat[g]
+            axis = Rotation.from_quat(np.roll(q, -1)).as_matrix()[0]
+            direction = faces[:, :3] @ axis
+            if i > 0:
+                bounds[k, 0] = card.edge_x[i]
+                mask[direction < -0.999999] = 1
+            if i+2 < len(card.edge_x):
+                bounds[k, 1] = card.edge_x[i+1]
+                mask[direction > 0.999999] = 1
+        interior.append(mask)
+    return bounds, np.concatenate(interior)
+
+
 class BladeContact:
     def __init__(self, card, data):
         self.card = card
@@ -324,6 +368,7 @@ class BladeContact:
         c.skin = card.cfg.get("contact_margin_m", .000005)
         c.stiffness = card.cfg.get("contact_stiffness_N_m", 100.)
         geom, planes, lo, hi = zip(*card.parts, strict=True)
+        bounds, interior = _blade_partition(card, geom, planes)
         self.geometry = [
             wp.array(geom, dtype=int),
             wp.array(np.stack(lo), dtype=V),
@@ -332,6 +377,8 @@ class BladeContact:
             wp.array(np.concatenate(planes), dtype=wp.vec4d),
             data.geom_xpos, data.geom_xmat,
             wp.array(card.model.geom_bodyid[list(geom)], dtype=int),
+            wp.array(bounds, dtype=wp.vec2d), wp.array(interior, dtype=int),
+            data.xpos, data.xmat,
         ]
 
     def reset(self):

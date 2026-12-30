@@ -115,9 +115,15 @@ Only changed worlds rebuild their operators. A mass-scaled symmetric
 factorization and inverse sweep supply the implicit response for the
 elastic iterations and both contact projections. [BladeContact](device_contact.py)
 matches warm-start keys and solves the active contact compliance system
-by diagonally preconditioned conjugate gradients. Tensile contacts leave
-before new penetrations enter. A separate support solve uses the original
-normals and post-blade positions. Both elastic retries and contact solves
+by diagonally preconditioned conjugate gradients. The shared sections of
+adjacent blade wedges partition the material along the blade axis. Only
+outer faces can generate contact forces. Blade and bench contacts both
+remove tensile reactions before admitting new penetrations. The bench
+uses the original normals and post-blade positions. For poorly conditioned
+contacts on small fragments, the solver recomputes the residual every
+512 iterations and restarts the search direction up to three times.
+Residual failure (code 14) and an unsettled contact set after 20 passes
+(code 15) invalidate the world. Elastic retries and contact solves
 terminate on the device. The 512-point capacity applies separately to
 blade contacts and support points. Successive blocks reuse scratch matrices
 across groups of 256 worlds. The default mesh arena allows 1024

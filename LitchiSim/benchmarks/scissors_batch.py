@@ -76,6 +76,61 @@ def contact_check(b, sheet):
     return maximum
 
 
+def support_check():
+    """Two overlapping candidates. Compliance at the first lifts the second."""
+    from demos.industrial.scissors_cutting.device_contact import _solve, contact_buffers
+    from litchisim.engine.backend.custom.sheet_batch import Operator
+
+    op = Operator()
+    op.active = wp.ones(1, dtype=int)
+    op.failed = wp.zeros(1, dtype=int)
+    op.compliance = wp.array([[[.1, .09], [.09, .1]]], dtype=wp.float64)
+    c = contact_buffers(1)
+    c.stiffness = 100.
+    c.count.fill_(2)
+    c.vertex[0, :2].assign(np.array([0, 1], dtype=np.int32))
+    c.key[0, :2].assign(np.array([0, 1], dtype=np.int32))
+    c.depth[0, :2].assign(np.array([.001, .00001]))
+    wp.launch(_solve, (1, 512), block_dim=512, inputs=[op, c, 1])
+    np.testing.assert_array_equal(op.failed.numpy(), 0)
+    np.testing.assert_allclose(c.force.numpy()[0, :2], [.001/.11, 0.], rtol=1.e-12, atol=0.)
+
+
+def seam_check(card):
+    """Three samples straddling a shared wedge boundary should each see one blade face."""
+    from demos.industrial.scissors_cutting.device_contact import _contacts, contact_buffers
+    from litchisim.engine.backend.custom.sheet_batch import Operator
+    from litchisim.engine.backend.custom.sheet_topology import Counts, Mesh
+
+    contact = card.contact
+    body = card.bottom
+    origin = contact.data.xpos[0, body:body+1].numpy()[0]
+    basis = contact.data.xmat[0, body:body+1].numpy()[0]
+    points = np.zeros((3, 3))
+    points[:, 0] = card.edge_x[2]+np.asarray([-2.e-6, 0., 2.e-6])
+    points[:, 2] = .001+card.face_gap*.5
+    info = Counts()
+    info.vertices = len(points)
+    m = Mesh()
+    m.info = wp.array([info], dtype=Counts)
+    m.x = wp.array((origin+points@basis.T)[None], dtype=wp.vec3d)
+    m.fixed = wp.zeros(m.x.shape, dtype=int)
+    op = Operator()
+    op.active = wp.ones(1, dtype=int)
+    op.failed = wp.zeros(1, dtype=int)
+    op.normal = wp.array(np.tile(basis[:, 2], (1, len(points), 1)), dtype=wp.vec3d)
+    c = contact_buffers(1)
+    c.radius, c.skin = contact.params.radius, contact.params.skin
+    c.count.zero_()
+    wp.launch(_contacts, (1, len(contact.geometry[0]), len(points)),
+              inputs=[m, op, c, *contact.geometry])
+    np.testing.assert_array_equal(op.failed.numpy(), 0)
+    n = int(c.count.numpy()[0])
+    lower = c.body.numpy()[0, :n] == body
+    np.testing.assert_array_equal(np.sort(c.vertex.numpy()[0, :n][lower]), np.arange(len(points)))
+    np.testing.assert_allclose(c.normal.numpy()[0, :n][lower]@basis[:, 2], -1., rtol=1.e-5)
+
+
 def geometry(cfg):
     """Two separate angled cuts, a closed interior hole and a missed stroke."""
     from benchmarks.check_sheet import reference
@@ -98,6 +153,7 @@ def geometry(cfg):
         raise AssertionError(f"uncut elastic mismatch {error}")
     b.reset(t)
     reaction_error = contact_check(b, s)
+    support_check()
     m = b.mesh
     debit = wp.empty(n, dtype=wp.float64)
     sweep = SweptArea(n, 1, device=sim["device"])
@@ -185,6 +241,7 @@ def native(args, cfg, result):
         initial_q = rigid.data.qpos.numpy().copy()
         result.update(dt=w.dt, substeps=w.substeps, warmup=warm, steps=ticks, window=width)
         if args.controls:
+            seam_check(w.card)
             # Capture on the nominal actions, then switch the commands on
             # the already running graphs before the closing stroke.
             inputs["scissors_action"] = w.servo.default_action
