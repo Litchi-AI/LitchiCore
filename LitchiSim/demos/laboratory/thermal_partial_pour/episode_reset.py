@@ -49,7 +49,7 @@ class EpisodeReset:
         save(d.ctrl, h.initial_ctrl)
         for a in (d.xpos, d.xmat, d.xquat, d.xipos, d.xaxis, d.xanchor, d.qfrc_bias,
                   d.qacc, d.qacc_warmstart, h.rigid.invalid, h.tick, h.err, h.poses,
-                  h.stats, h.loads, h.targets, h.override):
+                  h.stats, h.loads, h.targets, h.override, h.residual, p.phase):
             save(a)
         for _, stats in h.arms:
             save(stats)

@@ -66,7 +66,9 @@ and extra handle length let the film buckle under compression.
 The [bag](physics.py) uses the shared thin-film model with
 [shopping bag parameters](../../../configs/plastic_bag.yaml). The membrane and
 normal air drag contribute to a single prediction of film motion. Changing the
-handles and payload preserves that identity.
+handles and payload preserves that identity. The optional
+[training batch](#training-with-a-reduced-carrier) solves a reduced
+version of the same carrier dynamics in this package.
 
 ## Scope
 
@@ -192,3 +194,127 @@ episode check allocates a separate recording only for the small validation
 batch and calls the original grader. The last command measures an initial
 live frame including graph setup. All three use the configured mesh,
 substeps, contact distances, elastic coefficients and iteration count.
+
+## Training with a reduced carrier
+
+[TrainingBatch](training.py) provides a CUDA policy step without frame
+history or world grouping. Each block owns the complete live state of one
+carrier. The default scene, its native controller and its verifier still
+use [ShoppingBag](physics.py).
+
+```python
+from demos.household.plastic_bag.training import TrainingBatch
+
+batch = TrainingBatch(4096, "cuda:0", seed=0)
+try:
+    batch.reset(None)
+    initial = batch.observe()
+    for _ in range(batch.horizon):
+        action = batch.nominal_actions()
+        reward, success, failure = batch.step(action)
+        observation = batch.observe()
+finally:
+    batch.close()
+```
+
+A held preroll advances gravity and contact for 14 frames at construction.
+World zero uses the original fruit velocities. Other worlds start with
+seeded horizontal perturbations up to 5 mm/s before settling. Reset copies
+that world's settled initial state. `reset(mask)` takes a CUDA bool vector
+of length N. With no argument it resets all worlds. The caller handles
+termination, timeout and reset. There are 143 actions at 1/24 s after the
+initial observation, corresponding to 144 sampled frames. Only the nominal
+input lookup uses a per-world step index.
+
+Actions are float32 CUDA tensors of shape `[N, 8]`. Each jaw receives
+`[vx, vy, vz, grip]`, left first, normalized to the interval from -1 to 1.
+The velocity scales are 0.36, 0.15 and 0.38 m/s. Normal force spans 0 to
+32 N per jaw pair. Jaw centers have travel limits of ±0.52 m in x, ±0.22 m
+in y and 0.21 to 0.57 m in z. The nominal action is the finite difference
+of the native jaw targets with full grip force. A policy can replace all
+eight commands on every step.
+
+Observations are float32 CUDA tensors of shape `[N, 44]`. Each range below
+uses Python indexing and gives the scale applied to SI values.
+
+| Columns | Measurement | Scale |
+| --- | --- | --- |
+| 0–5 | Two jaw centers in xyz order | 2 |
+| 6–11 | Actual jaw velocities | 3 |
+| 12–13 | Trial tangential force demand on each pad | 0.25 |
+| 14–17 | Slip in x and z on each pad | 100 |
+| 18–19 | Released handles | 1 |
+| 20–28 | Three fruit centers | 4 |
+| 29–37 | Three fruit velocities | 2 |
+| 38 | Lowest fruit clearance | 6 |
+| 39 | Mean fruit displacement along x | Inverse target travel |
+| 40 | Peak clearance for the current flight | 6 |
+| 41 | Maximum tensile strain sampled during the step | 10 |
+| 42 | Lowest film height | 6 |
+| 43 | Horizontal distance in the current flight | Inverse target travel |
+
+`step` returns three CUDA vectors of length N. The first is a float32
+change in a potential measuring load clearance, suspended travel, set-down,
+jaw posture and lateral centering, with penalties for excess strain and
+failure. The remaining bool vectors indicate success and failure. Opening
+or losing a handle, colliding jaws or strain over 18% fails the step.
+A flight accumulates horizontal travel only while every fruit clears
+40 mm. The next takeoff resets flight distance and peak. Success requires
+a peak of at least 85 mm, suspended travel above 60% of the goal, final
+displacement within 25% of the goal, lateral centering within 80 mm and
+both jaws still holding and spread over 160 mm below 340 mm height.
+The lowest fruit must be within 12 mm of the table, all centers below
+100 mm and all speeds below 0.1 m/s.
+
+### Material and contact model
+
+[The reduced pattern](carrier.py) welds a box bottom, four walls and two
+loop handles into 248 nodes and 448 triangles. Each strap absorbs its share
+of the rounded throat area. The rest area is 0.216064 m². Lumping each
+rectangle's mass equally at its corners preserves the film mass at the
+configured areal density. Both diagonals carry tension. For a rectangle
+of width w and height h, multiply the native spring stiffness by
+`(3h/w - w/h)/4` on each horizontal edge, `(3w/h - h/w)/4` on each
+vertical edge and `(w/h + h/w)/4` on each diagonal. Contributions from
+adjacent rectangles add. These weights match the interior small-strain
+stretch and shear energy of the alternating native lattice per unit area.
+Free edges receive the extra half spring per fine boundary interval,
+scaled for series length. The same weights apply to axial damping. A
+sparse linearized slope-jump energy approximates the native flat hinges,
+with stiffness and damping scaled by the change in distance between slopes.
+
+[The CUDA kernel](film.cuh) uses 12 substeps and eight damped local
+3×3 Jacobi solves per substep. Its backward Euler objective includes
+mass, gravity, asymmetric stretch and compression, damping and contact.
+An adaptive gravity guess reduces drift under static load. Normal drag
+uses local tangents and lumped area. Each mandarin is a freely translating
+95 g oblate body. Penalty contact and Coulomb friction act at film vertices
+and edge midpoints, including both diagonals. The opposite forces enter
+the fruit solve. Fruit pairs and the counter also make contact. A hard
+counter bound limits penetration to 0.25 mm. Only the welded crown center
+of each strap starts in its gripper. The tangential reaction is limited
+by pad preload times friction. Excess demand slides the crown on the pad.
+Escape beyond its 18 mm half-width or 4.5 mm half-height is irreversible.
+
+The reduced model omits fine folds, film self-contact, the weak native
+triangle energy, fruit spin and elastic deformation. Its discrete
+contact samples and approximate hinge and grip reactions can change
+trajectories and release thresholds. Evaluate final policies separately
+with the native model and its full intersection checks. The training
+success signal does not certify the native grade.
+
+### Training checks
+
+```bash
+python -m benchmarks.check_plastic_bag_training
+python -m benchmarks.check_plastic_bag_training --episode --num-envs 4096 --output "$RUN_DIR/bag.json"
+```
+
+The default check covers mass, biaxial stiffness, independent commands,
+releases, masked reset, heavier fruit and disabled contact. The episode
+check varies initial conditions and jaw velocities. It times five windows
+of 24 actions after 23 warmup steps. The timer includes nominal action
+selection, physics, scoring and observation on device. A separate repeat
+checks the endpoint and every frame for triangle contact with the analytic
+fruit skins. The reported skin gap uses coordinates scaled along z by
+1/0.94. Its sign detects overlap. Run each size in a fresh process.

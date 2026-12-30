@@ -48,6 +48,7 @@ and lane width are in the config's `verify` section.
 | [`scene.py`](scene.py) | Builds the task for the shared runner: motion plan, solver, frontends, checks. |
 | [`physics.py`](physics.py) | `SnowPatchSolver`, `SinterBondDamage` and `ShovelBoundary` on the shared MPM solver. |
 | [`drive.py`](drive.py) | CUDA path interpolation, motor dynamics and blade impulse reduction. |
+| [`training.py`](training.py) | Optional CUDA training batch with a crushable bed, movable clods and three actuator commands. |
 | [`snowpack.py`](snowpack.py) | Snow-cover height and windrow, shared by the particle sampler and the static set. |
 | [`shovel.py`](shovel.py) | Procedural shovel geometry, grip frames and the prebuilt collider loader. |
 | [`motion.py`](motion.py) | Shovel beats, two-hand grips, dual-arm IK with null-space joint centring. |
@@ -138,12 +139,108 @@ vertical. Pitch rotates it around the blade lip in that heading. Roll turns the 
 shaft through the lower grip. A negative roll lowers the right edge. The blade stays tipped until
 6.4 s of path time so the load can slide off before the return stroke.
 
+## CUDA policy training
+
+The separate [training batch](training.py) uses the same shovel dimensions, snow
+cover, drive coefficients and planned shovel beats as the demo. One policy step
+is 0.05 s with 12 float32 contact steps. A batch owns one CUDA block per
+world, each with its own actuator and snow state. Setup samples the planned
+poses in the driveway frame before arm IK and prepares an immutable seeded
+density and strength field shared by all worlds. The blade starts at the
+edge of the patch. Resetting a world restores that field and its initial pose.
+
+```python
+from demos.household.shovel_snow.training import TrainingBatch
+
+batch = TrainingBatch(64, "cuda:0", seed=0)
+try:
+    batch.reset(None)
+    actions = batch.nominal_actions()
+    actions[1, 0] = -1.0  # brake
+    actions[2, 1] = 1.0   # pass above the snow
+    for _ in range(batch.horizon):
+        reward, success, failure = batch.step(actions)
+        observation = batch.observe()
+        # A training wrapper can call batch.reset(success | failure | timed_out).
+finally:
+    batch.close()
+```
+
+Actions are float32 CUDA rows in `[-1, 1]`. The first component maps linearly
+to the native drive fraction in `[0, 1]`. The remaining components target
+vertical and lateral offsets of up to 12 and 15 cm. Each trim axis models a
+10 kg slide with critically damped position control at 25 rad/s and a 0.7 m/s
+speed limit. Travel stops keep the blade above the paving. Contact impulses
+oppose or assist the motor by virtual work and load both slides. The nominal
+command is `[1, 0, 0]`. A loaded blade can be stopped with `[-1, 0, 0]`.
+The caller owns the 208-step horizon and passes a boolean CUDA mask to
+`reset`. Stepping never resets a world.
+
+| Observation indices | Quantity |
+| --- | --- |
+| 0–3 | Realized drive phase divided by 10.4 s, speed fraction, lateral and vertical trim divided by their limits |
+| 4 | Equivalent fully crushed area divided by 0.1 m² |
+| 5–13 | Lip centre in m, blade normal and lip velocity in m/s, each in driveway x, y, z order |
+| 14–16 | Mean reaction on the blade divided by 100 N |
+| 17 | Fraction of mobile clods with broken bonds |
+| 18–20 | Mass ever lifted, lifted mass still in the blade box and mass settled beyond the target, in kg |
+| 21–23 | Momentum of all mobile snow in kg m/s |
+
+**Discretization.** A 16 by 14 single layer of finite-mass snow clods covers
+the lane. Initial mass is local density times sampled volume above the frozen
+basal layer. Overlapping the blade with a basal cell irreversibly compacts
+its bed, bounded by the ice density of 917 kg/m³. Pressure times crushed
+volume determines the work and resulting reaction, with the opposite impulse
+taken by the paving. Adjacent intact clods exchange damped axial impulses
+limited by cohesion. Extension or compression beyond a recoverable strain
+of 2.5% scaled by strength contributes to fracture. Compression under
+contact also reduces clod thickness, limited by the work available against
+the pressure cap. Excess bond strain or absolute log volume change above
+`fracture_strain` irreversibly removes cohesion. Broken clods still collide
+through frictional impulses. Contact with the finite blade includes its
+curved back, side rims, rigid wall velocity and Coulomb slip. All clods
+persist through lift, flight, landing and return.
+
+**Scoring.** A clod becomes eligible for a throw when blade contact has
+raised it by at least 8 cm. A landed clod must be off the blade, moving
+slower than 0.2 m/s and supported by the terrain or one resting clod.
+Success requires at least 0.8 kg lifted, at least 80% of it landed and
+at least half the landed mass 30 cm past the right lane edge. An empty or
+undersized scoop carried beyond the lane by a blade half-width fails.
+Non-finite motion, escaping below the pavement or excessive clod speed also
+fail. A braked world can remain undecided until timeout. Reward is the change
+in a potential based on crushed area, snow elevation, lifted mass, transverse
+snow displacement and mass delivered. These checks use no simulation-time
+gates. The gallery still uses the original timed checks in `scene.py`.
+
+**Scope and limits.** This approximation resolves displacement, cutting
+resistance, fracture and transport at clod scale. It omits the native MPM
+stress field, sub-clod powder, moving windrow, ribs and shaft contact.
+The windrow is a fixed sloping contact surface. Damage is per clod and
+excludes the already bond-free substrate. The soft trim actuators extend the
+planned stroke without a new robot reachability audit. Absolute loads, bite
+mass, landing dispersion and breakage can differ from the native scene.
+Validate a policy in the full simulation before interpreting its forces
+or its timed throw grade.
+
+Run `python -m benchmarks.check_shovel_training --device cuda:0` for the CUDA
+regression. It checks partial reset, mixed controls, a single independent
+world, irreversible material state and a per-step momentum balance. The
+first nine columns of `diagnostics` are the blade reaction, its basal
+contribution and the floor impulse on mobile snow, each in N s. The change
+in mobile momentum equals gravity impulse plus floor impulse minus the
+blade reaction after subtracting its basal contribution. Columns 9–13 give
+peak resultant and drive loads in N, blade-box mass and landed mass in kg,
+and the sum of clod mass times fractional volume loss in kg.
+
 ## Solver scope
 
 [`SinterBondDamage`](physics.py) predicts irreversible changes to material strength
 from plastic strain history. Apply a prescribed strain ramp to a small sample and
 check the failure threshold and loss of cohesion after unloading. The engine
-supplies the bulk MPM step.
+supplies the bulk MPM step. The optional training batch uses a task-specific
+clod approximation of bond failure and blade feedback. It has no separate
+solver registration and does not change the default MPM path.
 
 ## Forces
 

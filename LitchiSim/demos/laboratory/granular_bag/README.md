@@ -27,6 +27,110 @@ motion with no contacts. The [wall projection](wall_projection.py) is a candidat
 for two-way coupling. Separate its mesh-dependent corrections from the impulse
 returned to a moving wall before counting it independently.
 
+The opt-in [training batch](training.py) reuses the configured canvas
+mass, grain dose, emitter geometry and grip friction. Its
+[discrete grains and suspended panels](training_dynamics.py) form a
+reduced model of this task. The normal force follows the same unilateral
+contact law. The large-row variant reuses the demo's spatial hash.
+Training and rendering have separate integration paths. The default
+Newton workflow and its checks are unchanged.
+
+## CUDA training batch
+
+Run from the project root with CUDA PyTorch and Warp installed.
+
+```python
+from demos.laboratory.granular_bag.training import TrainingBatch
+
+batch = TrainingBatch(num_envs=64, device="cuda:0", seed=0)
+try:
+    batch.reset(None)
+    obs = batch.observe()
+    for _ in range(batch.horizon):
+        reward, success, failure = batch.step(batch.nominal_actions())
+        obs = batch.observe()
+finally:
+    batch.close()
+```
+
+A policy step spans 1/30 s. The horizon is 480 steps. The example
+continues to the end to check settling. A trainer should track timeouts
+and call `reset(mask)` with a CUDA boolean vector of length N for the
+finished worlds before reading the next observation. There is no internal
+reset. Only the nominal controller reads a per-world step index. It
+samples the lift and shake from [motion.py](motion.py) and opens the
+hopper during the fill. Replace its output with any normalized CUDA
+float32 action tensor of shape (N, 5).
+
+| Action index | Meaning for inputs from −1 to +1 |
+| --- | --- |
+| 0, 1 | Independent left and right pad targets from 0 to 40 N, with 35 ms pressure response |
+| 2 | Closed through full flow, up to 0.2016 kg/s |
+| 3 | Vertical carriage speed from −0.25 to +0.25 m/s |
+| 4 | Lateral carriage speed from −0.75 to +0.75 m/s |
+
+The lift stroke is 0 to 125 mm. Lateral travel is ±120 mm. A metering
+slot must fill before admission. Each request checks the moving panels
+and existing grains at the next seeded outlet. A blocked request waits
+at the head of the queue. Closing the valve pauses the meter. Spilled
+grains continue moving and retain their mass.
+
+`observe()` returns a CUDA float32 tensor of shape (N, 28). Body coordinates
+are horizontal x, y and the heights of the left and right bottom edges.
+
+| Indices | Observations |
+| --- | --- |
+| 0–3 | Jaw x, lift, lateral and vertical speeds divided by 0.12 m, 0.1 m, 0.75 m/s and 0.25 m/s |
+| 4–7 | Body x relative to the jaw divided by width, y divided by depth, and both bottom displacements divided by 0.1 m |
+| 8–11 | Four body velocities in m/s |
+| 12–15 | Transverse pad loads divided by 10 N and two held flags |
+| 16–19 | Emitted, inside and spilled-to-ground fractions of the dose, then an outlet blockage flag |
+| 20–23 | Mean grain x relative to the bag divided by width, mean height above the floor divided by bag height, downward reaction divided by 10 N and normalized loaded travel |
+| 24–27 | Two pad compressions divided by 40 N, meter fraction and inside grains' mean lateral speed in m/s |
+
+`step()` returns a float32 reward and two boolean flags per world. The
+reward is the change in a potential of 6 times the retained fraction,
+8 times that fraction times normalized lift, and 4 times normalized
+loaded travel. It charges for pressure squared and blocked flow.
+Lift saturates at a 75 mm rise of the lower edge. Loaded travel integrates
+the absolute lateral velocity of the grain center of mass at policy
+cadence with the full dose inside and the floor raised. It saturates at
+0.4 m. Success requires both targets, all grains retained, both grips
+held, the body centered within 12 mm and low body and grain speeds.
+Ground spill or grip loss fails the task and sets the potential to −2.
+
+### Training physics and limits
+
+The regular discrete element method (DEM) batch uses 84 spherical parcels of 9.6 g, each carrying the
+mass and solid volume of 64 native material points. Six lanes feed
+these larger parcels. Use `native_grains=True` to check resolution at
+5,376 spheres and 24 lanes. Both represent the same 0.8064 kg dose.
+The seed offsets the original inlet jitter and birth velocities.
+The regular path uses 64 symplectic substeps per action and scans
+each world's short row in fixed order. The fine path uses 128 substeps
+and one linked hash table per world. Storage scales linearly with world
+and grain count. Neither path stores a rollout or a pair matrix.
+
+Two half-panel masses share horizontal motion and have independent
+vertical support, shear compliance and ground contact. Interpolating
+their heights tilts the open floor. Every wall contact uses the local
+panel velocity and returns the opposite force with the same interpolation
+weights. Each suspended panel carries tension only when extended. Its
+elastic force in newtons is `140 e + 600000 e³` for extension `e` in meters,
+with 5 N s/m axial damping. These approximate stiffnesses model the
+change from a loose to a taut panel. Lateral shear at the elevated grip
+also loads the two bottom edges through a force couple. Coulomb friction
+limits the transverse traction at each grip. Overload releases that side
+until reset. The other grip then feels the redistributed weight.
+
+This approximation omits cloth folds, local rim deformation, MPM strain
+history and grain spin. Spheres preserve solid volume and include direct
+impact damping. Peak grip forces, packing and mixing can differ from the
+Newton reference. Use the default workflow for cloth and material
+evaluation. Run `python -m benchmarks.check_granular_training --device cuda:0`
+for matched controls, mass and impulse checks, isolation and masked replay.
+The native inlet test remains `python -m benchmarks.check_granular_feed`.
+
 ## Reproduce
 
 ### Simulate

@@ -440,3 +440,47 @@ measurements. Only immutable per-world snapshots go to the workers. The
 parent owns the CUDA arrays and runs every solver step. Use
 `--verification-workers 1` for serial measurements. The normal demo uses
 serial verification.
+
+## Batched policy checks
+
+The [registration module](../src/litchisim/tasks/physical_batches.py) maps each
+short name to the owning scene. Use `LitchiSim-<name>-v0` for `rl train`
+and the short name for `python -m benchmarks.check_policy_batch`. Run from
+the source checkout on CUDA with the RL extra. Collect enough steps to
+include the relevant contact or material response.
+
+```bash
+python -m benchmarks.check_policy_batch GranularBag --num-envs 64 --steps 0
+python -m benchmarks.check_policy_batch GranularBag --num-envs 64 --steps 0 \
+  --checkpoint "$CHECKPOINT" --residual-scale 0.15
+python -m benchmarks.check_nail_policy pull
+python -m benchmarks.check_nail_policy drive
+python -m benchmarks.check_thermal_policy
+```
+
+- The first command uses the reference controller. `--perturb` forces the
+  final command channel to −1 in odd worlds. Its physical meaning depends on
+  the task. There is no imposed outcome for either group.
+- The second command uses a policy trained with `--task-option residual_scale=0.15`.
+  Direct control tasks default to the entire normalized action box. A positive
+  scale up to 2 appends the current reference command to the observation and
+  applies `clamp(reference + scale * policy, -1, 1)`. Supply the same scale at
+  training and evaluation. Tasks already defined as offsets use their native
+  reference and reject an additional scale. The zero-mean initialization of
+  the residual policy preserves the initial reference when exploration is off.
+- All tasks receive independent float32 commands on the GPU. The manager
+  replaces nonfinite input with a zero action, fails that world and resets it.
+  A fixed-size device mask clears terminated worlds, policy history and
+  episode counters. `extras["outcomes"]` and `extras["returns"]` preserve
+  terminal results alongside the next episode's observation. Checkpoints
+  resume the networks, normalization and optimizer with fresh physical episodes.
+- The check first exercises an invalid input, selective reset and checkpoint
+  boundary. Timed steps include observation, control, reward and automatic
+  reset. With `--steps 0` each world runs for one horizon. Totals count the
+  first outcome of each world only. Timings count every step, including new
+  episodes after early termination. Warp and Torch allocator peaks are
+  reported separately. They exclude driver overhead and external allocations.
+- An optimization step confirms that the learner can run. Evaluate independent
+  episodes, varied controls and physical measurements before drawing conclusions
+  about a trained policy. The reduced profiles approximate contact and transport.
+  Validate the resulting controller on the full scene for its intended use.

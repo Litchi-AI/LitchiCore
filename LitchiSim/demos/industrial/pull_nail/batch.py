@@ -51,6 +51,7 @@ class ClawBatch:
         n = len(selection)
         self.m, self.hz, self.length = m, hz, len(times)
         self.record = record
+        self.measure = None
         self.names = [m.geom(i).name for i in range(m.ngeom)]
         start = round(times[0] * hz)
         memory = np.tile([0., depth*M], (n, 1))
@@ -98,7 +99,7 @@ class ClawBatch:
             limits = np.full(58, 1.2)
             limits[plans[0].arm] = plans[0].arm_limit
             self.policy = TorqueCommands(r, limits)
-            history = (self.drive.index, b.memory, b.local, b.reaction, x.unknown, x.overlap,
+            history = (self.drive.index, self.drive.residual, b.memory, b.local, b.reaction, x.unknown, x.overlap,
                        self.policy.command, self.policy.enabled)
             # A full recording is read only after every row has been replaced.
             if not record:
@@ -133,13 +134,15 @@ class ClawBatch:
         wp.launch(arm_torque, (n, 14), inputs=[s, d.qvel, d.qfrc_bias, d.qfrc_applied], device=dev)
         self.policy.apply(s.index)
         wp.launch(apply_bore, n, inputs=[b, d.xpos, d.xmat, d.qfrc_applied], device=dev)
-        if self.record:
+        if self.record or self.measure is not None:
             wp.launch(pose_samples, (n, self.m.nq), inputs=[x, s.index, d.qpos], device=dev)
         wp.launch(before_step, n, inputs=[x, b, s.index, d.xpos, d.xmat, d.qvel], device=dev)
         r.integrate()
         c = d.contact
         wp.launch(contacts, d.naconmax, inputs=[x, s.index, d.nacon, c.worldid, c.geom, c.dist,
                                               c.efc_address, d.efc.force], device=dev)
+        if self.measure is not None:
+            self.measure(self)
         wp.launch(advance_index, n, inputs=[s.index], device=dev)
         r.check_step()
 

@@ -104,6 +104,8 @@ class RLEnvironmentCfg:
     is_finite_horizon: bool = False
     auto_reset: bool = True
     scale_rewards_by_dt: bool = True
+    # Opt-in for fixed-size tensor batches with stateless observation and reward terms.
+    device_reset_mask: bool = False
 
     def __post_init__(self) -> None:
         if self.decimation <= 0:
@@ -127,7 +129,17 @@ class RLEnvironment:
     ) -> None:
         self.cfg = cfg
         self.render_mode = render_mode
+        if cfg.device_reset_mask:
+            stateful = (cfg.commands or cfg.curriculum or cfg.metrics or cfg.recorders or cfg.events
+                        or any(t.history_length != 1 for g in cfg.observations.values()
+                               for t in g.terms.values())
+                        or any(hasattr(t.func, "reset") for t in cfg.rewards.values()))
+            if stateful or cfg.decimation != 1 or not cfg.auto_reset:
+                raise ValueError("Device reset masks require stateless terms, decimation=1 and auto_reset")
         self.runtime: SimulationRuntime = cfg.runtime.build()
+        if cfg.device_reset_mask and not callable(getattr(self.runtime, "reset_mask", None)):
+            self.runtime.close()
+            raise TypeError("Device masking requires runtime.reset_mask")
         runtime_device = torch.device(self.runtime.device)
         self._device = torch.device(device) if device is not None else runtime_device
         if self._device != runtime_device:
@@ -194,6 +206,8 @@ class RLEnvironment:
 
     @property
     def max_episode_length(self) -> int:
+        if self.cfg.device_reset_mask and self.max_episode_length_s <= 0.0:
+            return self.runtime.horizon
         if self.max_episode_length_s <= 0.0:
             return torch.iinfo(torch.int64).max
         return math.ceil(self.max_episode_length_s / self.step_dt)
@@ -296,15 +310,32 @@ class RLEnvironment:
         self.reward_buf = self.reward_manager.compute(dt=self.step_dt)
         self.metrics_manager.compute()
 
-        reset_env_ids = self.reset_buf.nonzero(as_tuple=False).squeeze(-1)
-        if len(reset_env_ids) > 0:
-            if self.cfg.auto_reset:
-                self.recorder_manager.record_pre_reset(reset_env_ids)
-                self._reset_idx(reset_env_ids)
-                self.runtime.refresh()
-                self.recorder_manager.record_post_reset(reset_env_ids)
-            else:
-                self._manual_reset_pending[reset_env_ids] = True
+        if self.cfg.device_reset_mask:
+            # CUDA nonzero() would synchronize the host on every policy step.
+            # Preserve pre-reset outcomes. Never use a data-dependent output size.
+            mask = self.reset_buf
+            self.extras["outcomes"] = self.termination_manager.term_dones.copy()
+            self.extras["returns"] = {
+                k: torch.where(mask, v, 0.) for k, v in self.reward_manager.episode_sums.items()
+            }
+            self.runtime.reset_mask(mask)
+            self.runtime.refresh()
+            actions = self.action_manager
+            for buf in (actions.action, actions.prev_action, *actions.processed_actions.values()):
+                buf.masked_fill_(mask[:, None], 0.)
+            for buf in (*self.reward_manager.episode_sums.values(),
+                        *self.termination_manager.term_counts.values(), self.episode_length_buf):
+                buf.masked_fill_(mask, 0)
+        else:
+            reset_env_ids = self.reset_buf.nonzero(as_tuple=False).squeeze(-1)
+            if len(reset_env_ids) > 0:
+                if self.cfg.auto_reset:
+                    self.recorder_manager.record_pre_reset(reset_env_ids)
+                    self._reset_idx(reset_env_ids)
+                    self.runtime.refresh()
+                    self.recorder_manager.record_post_reset(reset_env_ids)
+                else:
+                    self._manual_reset_pending[reset_env_ids] = True
 
         self.command_manager.compute(dt=self.step_dt)
         if "step" in self.event_manager.available_modes:
@@ -402,6 +433,14 @@ class RLEnvironment:
     def load_state_dict(self, state: dict[str, Any]) -> None:
         self.common_step_counter = int(state.get("common_step_counter", 0))
         self._sim_step_counter = int(state.get("sim_step_counter", 0))
+        runtime_state = state.get("runtime", {})
+        if self.cfg.device_reset_mask and (not runtime_state or runtime_state.get("restart_episodes")):
+            # A policy checkpoint contains no solver arrays. Start fresh
+            # episodes with matching physical clocks and manager histories.
+            if runtime_state:
+                self.runtime.load_state_dict(runtime_state)
+            self.reset()
+            return
         if "episode_length_buf" in state:
             self.episode_length_buf.copy_(
                 torch.as_tensor(state["episode_length_buf"], device=self.device)

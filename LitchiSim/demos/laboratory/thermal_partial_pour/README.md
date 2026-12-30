@@ -664,3 +664,41 @@ provisional scene assumption requiring sensitivity evidence.
 Use the default two-cup run at the top of this page to check the thermal camera
 with the demo's Git LFS glass mesh. Inspect visibility, sample-and-hold timing,
 the geometry-bound material response and the default viewer image.
+
+## Two-resolution pouring policy
+
+`LitchiSim-ThermalPartialPourStirred-v0` and
+`LitchiSim-ThermalPartialPourStirredNative-v0` share a 60 Hz interface.
+Two residual commands scale the desired tilt by 0.875–1.125 and the
+paddle spin by 0–2. The motor integrates angular increments, so speed
+changes preserve phase. A stationary spindle still follows the vertical
+plunge. Both profiles allow 36.6 s with a spindle stop at 35.2 s.
+The shorter public demonstration has its own timing. The goal, temperature
+tolerances, continuous hold, fill, retention and spill limits come from the
+[stirred configuration](../../../configs/thermal_partial_pour_stirred.yaml).
+
+The eleven observations are time fraction, measured tilt, normalized source,
+received, in-flight and spilled masses, normalized mean, minimum and maximum
+temperature errors, and the two commands. These include privileged physical
+measurements. A camera or real robot needs an estimator for hidden quantities.
+Reward follows changes in temperature error and spill, with a small input
+penalty and the terminal decision.
+
+[Training](training.py) models a secured pivot driven through a torque limit.
+The pressure head comes from tilted-frustum quadrature. A rectangular weir
+with effective width 34 mm and discharge coefficient 0.60 feeds a ballistic
+stream with a lip velocity factor of 0.48. Equal-mass remapping adds the hot
+inlet at the top of twelve layers. The particle heat solver supplies reference
+pair fluxes. A symmetric correction accounts for the filled height and
+a mixing diffusivity of `0.003 |N| D²`, with spindle rate N in turns/s and
+diameter D in metres. These are reduced-model coefficients. The column
+does not resolve radial hot spots, coherent splashes, cup slip or arm loads.
+Exceeded transit, layer, transport stability or cup bounds invalidate the world.
+
+[Native replay](training_native.py) uses the free glass, contact-driven hand,
+two-way MPM reaction and the full particle temperature field. It checks the
+hand's grip and support in addition to the thermal criteria. Replay a compatible
+checkpoint with `python -m benchmarks.check_policy_batch ThermalPartialPourStirredNative --num-envs 1 --steps 0 --checkpoint "$CHECKPOINT"`.
+Use small native batches. A layer-grade pass alone cannot certify the particle
+temperature extrema. Run `python -m benchmarks.check_thermal_policy` to check
+mass and heat balance, partial reset, underpour, overpour and speed response.

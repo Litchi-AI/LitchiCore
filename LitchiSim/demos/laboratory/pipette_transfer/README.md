@@ -139,3 +139,19 @@ Run the CUDA control, isolation and reset checks with
 `python benchmarks/check_pipette_pair.py --case check`. Use
 `--case bench --num-envs N` for short approach windows or
 `--case episode --num-envs N` for the complete paired task.
+
+### Paired transfer policy
+
+`LitchiSim-PipetteTransferPair-v0` uses both free droppers on every bench.
+At 25 Hz, seven normalized inputs add up to 12 mm of XYZ offset, a
+rotation vector with components up to 0.09 rad and a signed closure
+adjustment to the active hand target. Joint dynamics, reaction and
+chamber physics remain live. Observations include the two tip states,
+joint positions and velocities, contact loads, pressure, volume, drop
+count, opposed contact time, clearance and distance to the rack.
+Reward measures changes in aspirated and received volumes, spills, grip
+and return to the rack, with an action penalty and final grade.
+Both tools must pass the original volume, drop, balance, clearance,
+grip and parking checks. A mask resets only the requested benches.
+Run `python -m benchmarks.check_policy_batch PipetteTransferPair --num-envs 4 --steps 0 --perturb`
+to keep the hand open in alternating worlds.

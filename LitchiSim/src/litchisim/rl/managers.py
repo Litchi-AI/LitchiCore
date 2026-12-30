@@ -155,6 +155,10 @@ class ActionManager:
             value = action[:, self._slices[name]]
             if term_cfg.clip is not None:
                 value = torch.clamp(value, float(term_cfg.clip[0]), float(term_cfg.clip[1]))
+            if (isinstance(term_cfg.scale, (float, int)) and term_cfg.scale == 1
+                    and isinstance(term_cfg.offset, (float, int)) and term_cfg.offset == 0):
+                self.processed_actions[name].copy_(value)
+                continue
             scale = parameter_tensor(
                 term_cfg.scale, device=self.env.device, width=term_cfg.action_dim
             )
@@ -491,8 +495,9 @@ class ObservationManager:
         )
 
         flat_width = int(value[0].numel())
-        scale = parameter_tensor(term_cfg.scale, device=self.env.device, width=flat_width)
-        value = (value.reshape(self.env.num_envs, flat_width) * scale).reshape_as(value)
+        if not isinstance(term_cfg.scale, (float, int)) or term_cfg.scale != 1:
+            scale = parameter_tensor(term_cfg.scale, device=self.env.device, width=flat_width)
+            value = (value.reshape(self.env.num_envs, flat_width) * scale).reshape_as(value)
         if term_cfg.clip is not None:
             value = torch.clamp(value, float(term_cfg.clip[0]), float(term_cfg.clip[1]))
         if group_cfg.enable_corruption and term_cfg.noise is not None:

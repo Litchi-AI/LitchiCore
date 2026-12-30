@@ -68,3 +68,16 @@ It checks both the seven blows and the extraction, including release
 and rest on the wood. A missed grade produces a nonzero exit code
 after the report has been written. Use separate `drive` and `pull`
 runs for hover and lateral miss controls.
+
+## Policy control
+
+`LitchiSim-DriveNail-v0` uses the [claw policy interface](../pull_nail/training.py)
+for the independent 5.08 s drive interval. Seven normalized offsets change
+right-arm targets by at most 0.018 rad every 40 ms. Observations include
+joint and free-body states, current contact trace, residual targets and time.
+Reward follows measured depth change, action cost and the final drive grade.
+The streaming evaluator groups impacts 60 ms apart, checks grip, approach
+speed, offset and 20 ms advance at 4 kHz and preserves the seven-impact,
+depth, speed, overlap and drift limits. Run
+`python -m benchmarks.check_nail_policy drive` to compare both decisions
+with a complete independent [trace evaluation](simulate.py).

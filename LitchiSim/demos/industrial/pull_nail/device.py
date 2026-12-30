@@ -15,6 +15,7 @@ class DriveState:
     acceleration: wp.array2d(dtype=float)
     torque: wp.array2d(dtype=float)
     index: wp.array(dtype=int)
+    residual: wp.array2d(dtype=float)
 
 
 @wp.kernel(enable_backward=False)
@@ -24,6 +25,8 @@ def set_drive(s: DriveState, q: wp.array2d(dtype=float), v: wp.array2d(dtype=flo
     i = wp.min(s.index[e], s.targets.shape[1]-1)
     reference = s.targets[s.selection[e], i, j]
     err = reference[0] - q[e, j]
+    if j >= 29 and j < 36:
+        err += s.residual[e, j-29]
     ed = reference[1] - v[e, j]
     if j % 29 < 7:
         s.acceleration[e, j] = reference[2] + 6400.0*err + 145.0*ed
@@ -137,6 +140,7 @@ def drive_state(m, plans, selection, start, end):
     s.targets = wp.array(commands, dtype=wp.vec3)
     s.selection = wp.array(selection, dtype=int)
     s.index = wp.zeros(len(selection), dtype=int)
+    s.residual = wp.zeros((len(selection), 7), dtype=float)
     s.gains = wp.array(np.stack([plans[0].gains[:22], plans[0].kd[:22]], axis=-1), dtype=wp.vec2)
     s.limits = wp.array(plans[0].arm_limit, dtype=float)
     s.acceleration = wp.zeros((len(selection), m.nv), dtype=float)

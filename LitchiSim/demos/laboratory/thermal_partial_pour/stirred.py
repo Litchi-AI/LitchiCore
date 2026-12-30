@@ -24,6 +24,7 @@ def _boundary(
     ticks: wp.array(dtype=int), poses: wp.array2d(dtype=wp.transform),
     paddle: wp.array(dtype=wp.transform), clock: wp.array(dtype=int),
     count: int, bodies: int, source: int, stirrer: int, q: wp.array(dtype=wp.transform),
+    increments: wp.array(dtype=float), phase: wp.array(dtype=float), residual: wp.array2d(dtype=float),
 ):
     e = wp.tid()
     # Each substep samples the completed 960 Hz interval at the MPM endpoint.
@@ -40,7 +41,15 @@ def _boundary(
     pos = wp.lerp(wp.transform_get_translation(a), wp.transform_get_translation(b), u)
     quat = wp.normalize(qa * (1.0 - u) + qb * u)
     q[e * bodies + source] = wp.transform(pos, quat)
-    q[e * bodies + stirrer] = paddle[wp.min(k, paddle.shape[0] - 1)]
+    index = wp.min(k, paddle.shape[0] - 1)
+    base = paddle[index]
+    # Integrate a speed change, never teleport to a new angular position.
+    if k < increments.shape[0]:
+        phase[e] += residual[e, 1] * increments[index]
+    if phase[e] != 0.0:
+        turn = wp.quat_from_axis_angle(wp.vec3(0., 0., 1.), phase[e])
+        base = wp.transform(wp.transform_get_translation(base), turn * wp.transform_get_rotation(base))
+    q[e * bodies + stirrer] = base
     clock[e] = k + 1
 
 
@@ -172,6 +181,10 @@ class StirredPour:
         poses = [paddle_motion((k + 1) * self.sub_dt, center, **cfg["stirrer"])
                  for k in range(math.ceil(self.duration / self.dt) * self.substeps)]
         self.paddle = wp.array(np.asarray(poses, np.float32), dtype=wp.transform)
+        q = np.asarray(poses)[:, 5:7]
+        yaw = np.unwrap(2. * np.arctan2(q[:, 0], q[:, 1]))
+        self.increments = wp.array(np.diff(yaw, prepend=0.), dtype=float)
+        self.phase = wp.zeros(n, dtype=float)
         initial = np.empty(self.width, np.float32)
         initial[:source_count] = heat["source_temperature_c"]
         initial[source_count:] = heat["destination_temperature_c"]
@@ -201,6 +214,7 @@ class StirredPour:
         wp.launch(_boundary, self.num_envs, inputs=[
             h.tick, h.poses, self.paddle, self.clock, self.mpm_steps, self.bodies,
             self.source_cup_body, self.stirrer_body, self._state.body_q,
+            self.increments, self.phase, h.residual,
         ], device=self.device)
 
     def _post(self):
@@ -240,6 +254,7 @@ class StirredPour:
                 wp.copy(getattr(self._state, name), getattr(self._home, name))
             self.parallel.reset_history()
             self.clock.zero_()
+            self.phase.zero_()
             self.reaction.zero_()
             self.peak.zero_()
             self._clear()

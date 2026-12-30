@@ -52,6 +52,7 @@ def _hold(
     enabled: float,
     actions: wp.array2d(dtype=float),
     override: wp.array(dtype=bool),
+    residual: wp.array2d(dtype=float),
     invalid: wp.array(dtype=int),
 ):
     e = wp.tid()
@@ -128,6 +129,12 @@ def _hold(
     pinch = scurve(t, 0.60) * (1.0 - scurve(t - 1.50, 0.85))
     goal += wp.vec3(0.001173, 0.002772, 0.0) * pinch
     state[e, tool] = r
+    # Residual control changes only the drive targets. The pressure and
+    # delivered volume are still read from the articulated tools.
+    goal += 0.012 * wp.vec3(residual[e, 0], residual[e, 1], residual[e, 2])
+    turn = rotate(0.09 * wp.vec3(residual[e, 3], residual[e, 4], residual[e, 5])) * turn
+    if residual[e, 6] != 0.0:
+        closure = wp.clamp(closure + residual[e, 6], 0.0, 1.0)
     drive(e, ctrl, h, goal, closure * enabled, turn, xyz(turn))
 
 
@@ -270,6 +277,14 @@ def _reset_control(
             stats[e, j] = 0.0
 
 
+@wp.kernel(enable_backward=False)
+def _clear_residual(mask: wp.array(dtype=bool), residual: wp.array2d(dtype=float)):
+    e = wp.tid()
+    if mask[e]:
+        for j in range(7):
+            residual[e, j] = 0.0
+
+
 class Transfer(HandSequence):
     integrated_loads = True
 
@@ -298,6 +313,7 @@ class Transfer(HandSequence):
             self.reactions = wp.zeros((self.n, 2), dtype=wp.vec3)
             self.actions = wp.zeros((self.n, 7), dtype=float)
             self.override = wp.zeros(self.n, dtype=bool)
+            self.residual = wp.zeros((self.n, 7), dtype=float)
             self.profile = wp.array(FLASK_PROFILE, dtype=wp.vec2)
             h, v = fluid.column_heights, fluid.column_volumes
             self.moment = wp.array(
@@ -329,7 +345,7 @@ class Transfer(HandSequence):
             _hold, self.n,
             inputs=[self.p, self.stages.clock, self.track, self.ids, d.qpos,
                     d.xpos, d.xmat, d.ctrl, self.rigid.dt, self.enabled,
-                    self.actions, self.override, self.rigid.invalid],
+                    self.actions, self.override, self.residual, self.rigid.invalid],
             device=self.device,
         )
 
@@ -359,6 +375,7 @@ class Transfer(HandSequence):
                     self.reactions, self.loads, self.arms[0][1], self.actions, self.override, self.parked],
             device=self.device,
         )
+        wp.launch(_clear_residual, self.n, inputs=[mask, self.residual], device=self.device)
         self.results.clear()
         self.failures.clear()
 

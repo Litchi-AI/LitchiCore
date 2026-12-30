@@ -75,3 +75,17 @@ python -m litchisim.cli.main run pull-nail --headless --mode open
 `simulation.json` contains the control configuration and measured outcome. `record.npz` holds the physics-rate trace and frame poses. The score requires opposing grip, at least 0.1 s of simultaneous two-tine and pivot loading during withdrawal, over 25 mm of tip clearance while carried, separation and settled contact on the wood. Both ends of the nail must move less than 0.2 mm over the final six frames. The board must drift less than 2 mm with peak contact overlap below 0.65 mm and no unrelated contacts.
 
 The controls shift the approach sideways, hold the wrist before the lever stroke or open the fingers. Each should leave the nail embedded. Reducing the resistance gradient should reduce the measured peak withdrawal force. Depth and lateral board offset are in millimetres. The hand follows an open-loop path, so success depends on the actual alignment.
+
+## Policy control
+
+`LitchiSim-PullNail-v0` applies seven residual right-arm joint targets
+(up to 0.018 rad each) every 40 ms. The existing 4 kHz inverse dynamics
+controller and torque limits drive the hand. The observation includes joint
+and free-body states, the instantaneous contact trace, the previous offsets
+and elapsed fraction. Reward follows loaded prying time and carried height,
+with an action penalty and the terminal grade.
+[Online scoring](training.py) counts load, release, landing and sustained
+support at the physics rate. A six-frame ring retains both nail endpoints
+for the 0.20 mm rest test. The task still lasts 6.32 s.
+Run `python -m benchmarks.check_nail_policy pull` to compare the streaming
+decision with [full trace evaluation](simulate.py) under two different inputs.

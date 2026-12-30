@@ -91,6 +91,28 @@ The run saves `record.npz` and `simulation.json` under `outputs/pick_up_a_sheet_
 Check `lowest_end_m` for the final clearance. To watch the motion in Rerun, replace `--headless`
 with `--frontend rerun --live --set render.view_up=z`.
 
+### Train a CUDA policy
+
+The [batched policy tasks](src/litchisim/tasks/physical_batches.py) use the
+existing headless RL environment and RSL-RL runner. Run from this source tree
+with the scene assets and the `rl` extra. For example, to test a short rollout
+and two PPO updates on a single GPU, set an output directory and run
+
+```bash
+export RUN_DIR=/path/to/run
+uv run --locked --extra rl python -m benchmarks.check_policy_batch ShovelSnow --num-envs 64 --steps 0
+uv run --locked --extra rl litchisim rl train \
+  --registration-module litchisim.tasks.physical_batches \
+  --task LitchiSim-ShovelSnow-v0 --device cuda:0 --num-envs 64 \
+  --num-steps-per-env 32 --max-iterations 2 --log-root "$RUN_DIR"
+```
+
+A complete rollout of the reference controls checks the environment.
+To evaluate learned actions, pass `--checkpoint /path/to/model_final.pt`
+to the benchmark. The [policy checks](benchmarks/README.md#batched-policy-checks)
+explain the action modes, reset behavior and interpretation of results.
+Each demo documents the resolution and physical limits of its training profile.
+
 ### Render a demo
 
 Render the paper pickup from the full recording above. OVRTX needs an RTX-capable NVIDIA GPU

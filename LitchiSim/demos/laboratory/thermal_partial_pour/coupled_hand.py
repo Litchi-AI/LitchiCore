@@ -25,11 +25,11 @@ def _command(
     control: wp.array2d(dtype=float), err: wp.array2d(dtype=wp.vec3),
     b: int, handle: wp.vec3, axis: wp.vec3, dt: float, enable: float, speed: float,
     targets: wp.array2d(dtype=float), override: wp.array(dtype=bool),
-    invalid: wp.array(dtype=int),
+    invalid: wp.array(dtype=int), residual: wp.array2d(dtype=float),
 ):
     i = wp.tid()
     k = wp.min(tick[i], p.shape[0] - 1)
-    a = p[k, 3]
+    a = p[k, 3] * (1.0 + 0.125 * residual[i, 0])
     goal = wp.vec3(p[k, 0], p[k, 1], p[k, 2])
     grasp = p[k, 4]
     blend = p[k, 5] * enable
@@ -116,6 +116,7 @@ class CoupledHand(Carry):
         self.err = wp.zeros((self.n, 2), dtype=wp.vec3, device=self.device)
         self.tick = wp.zeros(self.n, dtype=int, device=self.device)
         self.stats = wp.zeros(self.n, dtype=_Grip, device=self.device)
+        self.residual = wp.zeros((self.n, 2), dtype=float, device=self.device)
         self.targets = wp.zeros((self.n, 5), dtype=float, device=self.device)
         self.override = wp.zeros(self.n, dtype=bool, device=self.device)
         self.poses = wp.empty((self.n, steps_per_interval + 1), dtype=wp.transform, device=self.device)
@@ -132,6 +133,7 @@ class CoupledHand(Carry):
         self.err.zero_()
         self.override.zero_()
         self.targets.zero_()
+        self.residual.zero_()
         self.report = {}
 
     def command(self):
@@ -139,7 +141,7 @@ class CoupledHand(Carry):
         wp.launch(_command, self.n, inputs=[
             self.h, self.tick, self.goals, d.xpos, d.xmat, d.ctrl, self.err, self.b,
             self.handle, self.axis, self.rigid.dt, self.enable, self.speed, self.targets,
-            self.override, self.rigid.invalid,
+            self.override, self.rigid.invalid, self.residual,
         ], device=self.device)
 
     def feedback(self):
