@@ -168,7 +168,13 @@ class Fingertips:
                  + vv[..., None] * np.asarray(grid.v_axis_local))
         world = turn.apply(local.reshape(-1, 3)) + pose[:3]
         rind, rest = r['rind_x'][k], r['rind_rest']
-        near = (np.linalg.norm(rind - world.mean(axis=0), axis=1) < 0.012) & ((rest[:, 0] > 0) == (key[0] == 'right'))
+        distance = np.linalg.norm(rind - world.mean(axis=0), axis=1)
+        near = distance < 0.012
+        if 'rind_interface_nodes' in r:
+            # The closest material patch may now be on either side of the initial x plane.
+            near &= np.linalg.norm(rest - rest[distance.argmin()], axis=1) < 0.012
+        else:
+            near &= (rest[:, 0] > 0) == (key[0] == 'right')
         if near.sum() < 8:
             return np.zeros(uu.shape)
         # the rind under a pad hardly bends: one affine map takes it back to rest

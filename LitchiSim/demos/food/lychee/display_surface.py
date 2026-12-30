@@ -142,7 +142,7 @@ class CutRind:
     solved states, the last one included.
     """
 
-    def __init__(self, rest, thickness, faces, parent, frames, relief):
+    def __init__(self, rest, thickness, faces, parent, frames, relief, breaks=None):
         welded = parent[faces]
         sphere = trimesh.creation.icosphere(subdivisions=LEVEL)
         d, tri = np.asarray(sphere.vertices), np.asarray(sphere.faces)
@@ -151,7 +151,9 @@ class CutRind:
         wander = .00024 * wave_noise(middle, .0023 / RADIUS, 3, 3) + .00013 * wave_noise(middle, .0009 / RADIUS, 4, 3)
         owner = face_of(unit(middle + wander / RADIUS), rest[faces])
         first, second = interior_edges(tri)
-        severed, reach = self._sever(welded, owner[first // 3], owner[second // 3], opened_edges(faces, parent, frames))
+        # Recover openings from separated nodes only for older single-suture recordings.
+        broken = opened_edges(faces, parent, frames) if breaks is None else breaks[0]
+        severed, reach = self._sever(welded, owner[first // 3], owner[second // 3], broken)
         label = joined_corners(tri, first[~severed], second[~severed])
         lips = np.r_[first[severed], second[severed]]
         if len(lips):
@@ -169,6 +171,25 @@ class CutRind:
         self._outer = Carrier(rest, faces, d * base[:, None], *near)
         self._inner = Carrier(rest * (1 - thickness / np.linalg.norm(rest, axis=1, keepdims=True)), faces, self.rest_inner, *near)
         self._build_lips(lips)
+        self._release = None
+        if breaks is not None and len(lips):
+            # The detailed mesh has fixed topology for USD. Keep a torn lip welded until
+            # its solver interface actually fails, including at branches and at crack tips.
+            keys = np.sort(broken, axis=1) @ [len(faces), 1]
+            times = dict(zip(keys, breaks[1]))
+            cut = np.sort(np.stack((owner[first[severed] // 3], owner[second[severed] // 3]), 1), axis=1)
+            release = np.array([times.get(key, np.inf) for key in cut @ [len(faces), 1]])
+            # A fine edge can cross a vertex between non-neighbours. Associate those
+            # few edges with the nearest failed wall, in undeformed material coordinates.
+            missing = ~np.isfinite(release)
+            if missing.any():
+                centres = rest[faces].mean(axis=1)
+                near = cKDTree(centres[broken].mean(axis=1)).query(centres[cut[missing]].mean(axis=1))[1]
+                release[missing] = breaks[1][near]
+            at = np.full(len(d), np.inf)
+            np.minimum.at(at, self.faces.ravel()[lips], np.tile(release, 2))
+            np.minimum.at(at, self.faces.ravel()[next_corner(lips)], np.tile(release, 2))
+            self._release = at[self._line]
 
     @staticmethod
     def _sever(welded, a, b, broken):
@@ -226,7 +247,7 @@ class CutRind:
         offset = points - mean[weld]
         return offset, -(offset * away).sum(1)
 
-    def evaluate(self, outside, inside):
+    def evaluate(self, outside, inside, time=None):
         """(name, points, faces, texture coordinates, normals) of skin, membrane and torn edge for the solved nodes."""
         inner, _ = self._inner.move(inside, self.rest_inner)
         outer, turn = self._outer.move(outside, self.rest_outer)
@@ -237,6 +258,8 @@ class CutRind:
         offset, opening = self._apart(outer[line], away)
         gap = np.linalg.norm(offset, axis=1)
         shut = 1 - smoothstep(np.maximum(opening / (2 * OPEN), gap / .0004 - 1))[:, None]
+        if self._release is not None:
+            shut[time < self._release] = 1
         outer[self._beside] -= (shut * offset)[self._lip] * self._follow
         gap *= 1 - shut[:, 0]
         inner[line] += away * np.minimum(self._fringe, .4 * gap)[:, None]

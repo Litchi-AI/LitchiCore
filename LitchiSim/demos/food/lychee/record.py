@@ -46,7 +46,7 @@ def capture(cfg, path):
              joints=np.stack(joints).astype(np.float32), joint_names=np.array(task.robot.names),
              rind_rest=mesh.rind[:len(mesh.parent)], rind_parent=mesh.parent, rind_faces=mesh.rind_faces,
              flesh_faces=mesh.flesh_faces, hand_names=np.array([name for name, *_ in task.robot.solids]),
-             hand_pose=np.stack(poses), **packed(contacts))
+             hand_pose=np.stack(poses), **task.fracture_record(), **packed(contacts))
     path.with_name('verification.json').write_text(json.dumps(setup.verify(), indent=2) + '\n')
     path.with_name('config.yaml').write_text(yaml.safe_dump(cfg, sort_keys=False))
 

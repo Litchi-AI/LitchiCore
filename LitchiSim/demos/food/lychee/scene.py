@@ -1,4 +1,4 @@
-"""Open a lychee: squeezed until the rind tears along its suture (the default), or peeled (``layered_scene.yaml``)."""
+"""Open a lychee: squeezed until the rind tears under load (the default), or peeled (``layered_scene.yaml``)."""
 
 
 def build(cfg):

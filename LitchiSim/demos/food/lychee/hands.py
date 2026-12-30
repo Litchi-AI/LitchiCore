@@ -1,10 +1,10 @@
 """The two robot hands that squeeze the lychee open: grips, arm motion and the collision meshes' poses.
 
 The shared dual FR3 + Sharpa Wave assembly, posed by forward kinematics of its Newton model. Both hands take the fruit
-the way people do: thumbs on the robot's side, index and middle fingers on the far side, the pads beside the suture.
+the way people do: thumbs on the robot's side, index and middle fingers on the far side, the pads on opposite sides of the grip.
 A grip is solved for an arm and its hand together (pads on their points of the fruit, pad normals into it, every other
-part clear of the fruit and of the other hand, joints near a relaxed posture); squeezing and opening then move only
-the fingers, and the hands turn about the fruit's underside to lay it open.
+part clear of the fruit and of the other hand, joints near a relaxed posture). In the default motion the fingers
+squeeze with both palms still, then the upper hand relaxes and lifts away.
 
 Fruit frame: x to the right half (the robot's right), y away from the robot, z towards the crown.
 """
@@ -146,7 +146,16 @@ class Grips:
 
     def __init__(self, robot: Robot, radius, config: dict):
         self.robot, self.radius, self.c = robot, radius, config
-        self.R = Rotation.from_matrix(np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]))
+        work = Rotation.from_matrix(np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]))
+        # Tilt the line joining the hands about the thumb-to-index axis. A positive
+        # angle raises the right grip. Fruit orientation and gravity are independent.
+        tilt = Rotation.from_euler("y", -float(config["grip"].get("tilt_deg", 0)), degrees=True)
+        yaw = Rotation.from_euler("z", float(config["fruit"].get("yaw_deg", 0)), degrees=True)
+        self.R = work * yaw
+        self.grip_frame = work * tilt
+        grip_from_fruit = tilt.inv() * yaw
+        self.fruit_from_grip = grip_from_fruit.inv()
+        self.grip_x = grip_from_fruit.as_matrix()[0]
         self.at = np.asarray(config["fruit"]["at"], float)
         self.samples = {}
         for side in SIDES:          # a few points of every collision mesh, to keep them out of the fruit and apart
@@ -197,7 +206,8 @@ class Grips:
 
     def targets(self, side, lift):
         mirror = np.array([-1.0 if side == "left" else 1.0, 1.0, 1.0])
-        return {finger: self.surface(np.asarray(d, float) * mirror, lift[finger] if isinstance(lift, dict) else lift)
+        return {finger: self.surface(self.fruit_from_grip.apply(np.asarray(d, float) * mirror),
+                                     lift[finger] if isinstance(lift, dict) else lift)
                 for finger, d in self.c["grip"]["pads"].items()}
 
     def residual(self, side, lift, weights):
@@ -220,7 +230,7 @@ class Grips:
                 room = far - self.radius((f / far[..., None]).reshape(-1, 3)).reshape(far.shape)
                 room -= press - 2.0e-3 if pad else 0.35 * press + 1.0e-3
                 out.append(np.minimum(room, 0.0) / (1.0e-3 if pad else 3.0e-4))
-                out.append(np.minimum(-sign * f[..., 0] - c["half_gap_m"], 0.0) / 1.0e-3)   # its own side of the suture
+                out.append(np.minimum(-sign * (f @ self.grip_x) - c["half_gap_m"], 0.0) / 1.0e-3)
                 out.append(np.minimum(f[..., 2] + c["lowest_m"], 0.0) / 1.0e-2)
             return np.concatenate(out, axis=1)
 
@@ -238,7 +248,7 @@ class Motion:
 
     Every hand has a posture for each entry of ``lifts`` (how far its pads are off the rind, negative pressing it in),
     solved with its palm in one place. The fingers move between them, and the palm is carried by ``moves``: each a
-    smooth turn about a point of the fruit and a shift (fruit frame) over a time window, one after another."""
+    smooth turn about a point and a shift (grip frame) over a time window, one after another."""
 
     def __init__(self, grips: Grips, duration_s: float, fps: float):
         c, robot = grips.c["motion"], grips.robot
@@ -297,7 +307,7 @@ class Motion:
             step[:3, 3] = about - turn.apply(about) + u * np.asarray(move.get("shift", (0.0, 0.0, 0.0)), float)
             total = step @ total
         world = np.eye(4)
-        world[:3, :3], world[:3, 3] = g.R.as_matrix(), g.at
+        world[:3, :3], world[:3, 3] = g.grip_frame.as_matrix(), g.at
         return world @ total @ np.linalg.inv(world)
 
     def _follow(self, side, q, goal):

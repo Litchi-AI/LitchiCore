@@ -88,7 +88,7 @@ FILMS = {
         "apple-peeling": "One hand rotates the apple as the other draws a swivelling blade along the fruit. A continuous strip curls away.",
         "lime-slicing": "One arm supports a lime while the other draws a knife through it. The second lime is cut into thinner rounds.",
         "lime-peeling": "Three fingertips turn an upright lime between downward strokes of the knife. Strips of rind fall onto the board.",
-        "lychee": "Two hands squeeze the fruit until its rind cracks, then tear it open along the suture and turn half of the shell away.",
+        "lychee": "The film shows the earlier single-suture model. In the current demo, two hands squeeze the fruit and the rind can crack anywhere under tension.",
         "meat-transfer": "One hand steadies the pieces as the other turns a cleaver flat, slides it underneath them and tips them into a bowl.",
         "banana": "One hand steadies the banana as the other pinches the stem and pulls a flap down the curve of the fruit.",
         "wax-apple-cut": "A blade cuts through the wax apple on the board. Watch the exposed flesh as the two parts separate.",

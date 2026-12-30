@@ -1,8 +1,8 @@
-"""Squeezing a lychee until its rind tears along the suture, on Newton's VBD solver.
+"""Squeezing a lychee until its rind tears, on Newton's VBD solver.
 
-* The rind and the flesh are neo-Hookean solids. The flesh is nearly incompressible: pressed between the fingers it
-  bulges and loads the rind from inside, as a real fruit does.
-* Across the suture the two halves of the rind hold together through cohesive ties at the outer and the inner surface
+* The rind and the flesh are neo-Hookean solids. The fingers squeeze the fruit between opposing pads.
+  The flesh bulges and loads the rind from inside.
+* Adjacent regions of the rind hold together through cohesive ties at the outer and the inner surface
   (the mailer demo's law: elastic up to the strength, then softening until the tear energy is spent, irreversible).
   They break one after another, so the crack starts where the squeeze stretches the rind most and runs from there.
 * The flesh is bonded to the rind's inner skin by the same law, much weaker.
@@ -43,6 +43,11 @@ class Parameters:
     flesh_damping_s: float = 2.0e-3
     seed_young_pa: float = 6.0e6
     seed_size_m: tuple = (0.005, 0.005, 0.009)   # half axes of the stone
+    rind_strength_pa: float = 2.8e5
+    rind_energy_j_m2: float = 38.0
+    rind_stiffness_pa_m: float = 2.0e10
+    shear_weight: float = 0.0           # optional slip contribution once both skins are opening
+    # Only the legacy suture uses the following strength gradient and scatter.
     suture_strength_pa: float = 2.5e5
     suture_energy_j_m2: float = 150.0
     suture_stiffness_pa_m: float = 2.0e10
@@ -54,8 +59,8 @@ class Parameters:
     bond_strength_pa: float = 1.5e4
     bond_energy_j_m2: float = 4.0
     bond_stiffness_pa_m: float = 1.5e9
-    stem_strength_pa: float = 2.0e5     # the flesh grows from the stem, at the fruit's underside: it stays on the half
-    stem_energy_j_m2: float = 200.0     # of the rind that keeps the stem (the left one)
+    stem_strength_pa: float = 2.0e5     # the flesh grows from the stem, at the fruit's underside: it stays on the rind
+    stem_energy_j_m2: float = 200.0     # at the stem
     stem_size_m: float = 0.0045
     gravity_m_s2: tuple = (0.0, 0.0, -9.81)      # in the fruit frame
     contact_radius_m: float = 1.5e-4
@@ -109,15 +114,42 @@ def drive_bodies(clock: wp.array(dtype=float), fps: float, dt: float, poses: wp.
     qd1[b] = v
 
 
+@wp.func
+def _opening(k: int, pairs: wp.array(dtype=int), q: wp.array(dtype=wp.vec3), columns: int, shear: float):
+    """The wall can tear through only while both skins are in tension."""
+    # Two pairs per edge in winding order. The inner copies follow the outer columns.
+    first = 4 * ((k % columns) // 2)
+    a, b = pairs[first], pairs[first + 1]
+    c, d = pairs[first + 2], pairs[first + 3]
+    tangent = (q[c] - q[a]) + (q[d] - q[b])
+    tangent += (q[c + columns] - q[a + columns]) + (q[d + columns] - q[b + columns])
+    radial = (q[a] - q[a + columns]) + (q[b] - q[b + columns])
+    radial += (q[c] - q[c + columns]) + (q[d] - q[d + columns])
+    normal = wp.normalize(wp.cross(tangent, radial))
+    # Average along the edge on each skin. An indentation can open one
+    # skin in bending while the other remains closed and carries load.
+    outer = 0.5 * ((q[b] - q[a]) + (q[d] - q[c]))
+    inner = 0.5 * ((q[b + columns] - q[a + columns]) + (q[d + columns] - q[c + columns]))
+    opening = wp.min(wp.dot(outer, normal), wp.dot(inner, normal))
+    if opening <= 0.0:
+        return float(0.0)
+    delta = 0.5 * (outer + inner)
+    slip = delta - normal * wp.dot(delta, normal)
+    return wp.sqrt(opening * opening + shear * shear * wp.dot(slip, slip))
+
+
 @wp.kernel
 def cohesive_ties(pairs: wp.array(dtype=int), rest: wp.array(dtype=float), q: wp.array(dtype=wp.vec3),
                   ke: wp.array(dtype=float), kd: wp.array(dtype=float), d0: wp.array(dtype=float),
                   df: wp.array(dtype=float), clock: wp.array(dtype=float), opening: wp.array(dtype=float),
                   damage: wp.array(dtype=float), broke: wp.array(dtype=float), stiffness: wp.array(dtype=float),
-                  damping: wp.array(dtype=float)):
+                  damping: wp.array(dtype=float), free_columns: int, shear: float):
     """Bilinear irreversible law on each tie's opening beyond its rest length."""
     k = wp.tid()
-    gap = wp.max(opening[k], wp.length(q[pairs[2 * k]] - q[pairs[2 * k + 1]]) - rest[k])
+    separation = wp.length(q[pairs[2 * k]] - q[pairs[2 * k + 1]]) - rest[k]
+    if k < 2 * free_columns:
+        separation = _opening(k, pairs, q, free_columns, shear)
+    gap = wp.max(opening[k], separation)
     opening[k] = gap
     d = damage[k]
     if gap > d0[k]:
@@ -223,25 +255,39 @@ class Rupture:
                               vertices=[wp.vec3(*x) for x in mesh.flesh], indices=mesh.flesh_tets.ravel().tolist(),
                               density=1050.0, k_mu=mu, k_lambda=lam, k_damp=p.flesh_damping_s * p.flesh_young_pa,
                               particle_radius=p.contact_radius_m)
-        # the suture's ties (outer ones, then inner ones), then the flesh's bonds
-        rng = np.random.default_rng(p.seed)
-        S = len(mesh.suture)
-        area = np.tile(mesh.suture_width * 0.5 * self._thickness(), 2)
-        at_crown = np.exp(-(mesh.suture_angle * np.linalg.norm(mesh.rind[mesh.suture[:, 0]], axis=1)
-                            / p.crown_size_m) ** 2)
-        at_stem = np.exp(-((np.pi - np.abs(mesh.suture_angle)) * np.linalg.norm(mesh.rind[mesh.suture[:, 0]], axis=1)
-                           / p.stem_rind_m) ** 2)
-        strength = np.tile((1.0 + p.suture_scatter * np.clip(rng.normal(size=S), -2, 2))
-                           * (1.0 - p.crown_weakness * at_crown) * (1.0 + p.stem_toughness * at_stem), 2)
-        pairs = np.concatenate([mesh.suture, mesh.suture + P,
-                                np.c_[flesh0 + mesh.bonds[:, 0], mesh.bonds[:, 1] + P]])
-        ke = np.r_[p.suture_stiffness_pa_m * area, p.bond_stiffness_pa_m * mesh.bond_area]
+        # the rind ties (outer ones, then inner ones), then the flesh's bonds
+        S = len(mesh.joins)
+        area = np.tile(mesh.join_width * 0.5 * self._thickness(), 2)
         column = mesh.rind[mesh.bonds[:, 1]]
-        stem = ((np.linalg.norm(column[:, :2] - [-0.7 * p.stem_size_m, 0.0], axis=1) < p.stem_size_m) & (column[:, 2] < 0.0)
-                & (mesh.rind_side[mesh.bonds[:, 1]] < 0.0))
-        peak = np.r_[p.suture_strength_pa * strength * area,
+        self.free_columns = 0
+        if mesh.suture_angle is None:
+            # A closed triangular surface has three corners per face and two per edge.
+            if S != P:
+                raise ValueError("incomplete rind interface network")
+            self.free_columns = P
+            values = (p.rind_strength_pa, p.rind_energy_j_m2, p.rind_stiffness_pa_m)
+            if not np.isfinite((*values, p.shear_weight)).all() or min(values) <= 0 or p.shear_weight < 0:
+                raise ValueError("invalid cohesive parameters")
+            strength = 1.0
+            stiffness, stress, toughness = p.rind_stiffness_pa_m, p.rind_strength_pa, p.rind_energy_j_m2
+            stem = (np.linalg.norm(column[:, :2], axis=1) < p.stem_size_m) & (column[:, 2] < 0.0)
+        else:
+            rng = np.random.default_rng(p.seed)
+            stem = ((np.linalg.norm(column[:, :2] - [-0.7 * p.stem_size_m, 0.0], axis=1) < p.stem_size_m)
+                    & (column[:, 2] < 0.0) & (mesh.rind_side[mesh.bonds[:, 1]] < 0.0))
+            stiffness, stress, toughness = p.suture_stiffness_pa_m, p.suture_strength_pa, p.suture_energy_j_m2
+            at_crown = np.exp(-(mesh.suture_angle * np.linalg.norm(mesh.rind[mesh.joins[:, 0]], axis=1)
+                                / p.crown_size_m) ** 2)
+            at_stem = np.exp(-((np.pi - np.abs(mesh.suture_angle)) * np.linalg.norm(mesh.rind[mesh.joins[:, 0]], axis=1)
+                               / p.stem_rind_m) ** 2)
+            strength = np.tile((1.0 + p.suture_scatter * np.clip(rng.normal(size=S), -2, 2))
+                               * (1.0 - p.crown_weakness * at_crown) * (1.0 + p.stem_toughness * at_stem), 2)
+        pairs = np.concatenate([mesh.joins, mesh.joins + P,
+                                np.c_[flesh0 + mesh.bonds[:, 0], mesh.bonds[:, 1] + P]])
+        ke = np.r_[stiffness * area, p.bond_stiffness_pa_m * mesh.bond_area]
+        peak = np.r_[stress * strength * area,
                      np.where(stem, p.stem_strength_pa, p.bond_strength_pa) * mesh.bond_area]
-        energy = np.r_[p.suture_energy_j_m2 * strength * area,
+        energy = np.r_[toughness * strength * area,
                        np.where(stem, p.stem_energy_j_m2, p.bond_energy_j_m2) * mesh.bond_area]
         nodes = np.concatenate([mesh.rind, mesh.flesh])
         rest = np.linalg.norm(nodes[pairs[:, 0]] - nodes[pairs[:, 1]], axis=1)
@@ -249,7 +295,7 @@ class Rupture:
         for (i, j), k, c, length in zip(pairs, ke, kd, rest):
             builder.add_spring(int(i), int(j), float(k), float(c), 0.0)
             builder.spring_rest_length[-1] = float(length)
-        self.sutures, self.ties = 2 * S, len(pairs)
+        self.rind_ties, self.ties = 2 * S, len(pairs)
         # the hands: one kinematic body per collision mesh, with a distance field for contact over its whole surface;
         # Newton mixes the friction of a pair as the root of the product
         finger = newton.ModelBuilder.ShapeConfig(mu=p.finger_friction ** 2 / p.wet_friction, ke=p.contact_ke,
@@ -317,7 +363,8 @@ class Rupture:
             wp.launch(cohesive_ties, dim=self.ties,
                       inputs=[self.model.spring_indices, self.model.spring_rest_length, state[1].particle_q,
                               self._ke, self._kd, self._d0, self._df, self.clock, self.opening, self.damage,
-                              self.broke, self.model.spring_stiffness, self.model.spring_damping], device=dev)
+                              self.broke, self.model.spring_stiffness, self.model.spring_damping,
+                              self.free_columns, p.shear_weight], device=dev)
             wp.launch(calm, dim=self.model.particle_count, inputs=[state[1].particle_qd, self._keep], device=dev)
             wp.launch(tick, dim=1, inputs=[self.clock, self.dt], device=dev)
             state[0], state[1] = state[1], state[0]

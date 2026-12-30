@@ -34,8 +34,10 @@ class Episode:
 
     ``record`` holds K samples in the world frame, in metres: ``times``; ``rind_x`` and ``rind_in_x`` (K, P, 3), the
     rind's outer and inner nodes; ``flesh_x`` (K, N, 3); ``joints`` (K, n), named by ``joint_names``. Constant:
-    ``rind_rest`` (P, 3), the outer nodes at rest in the fruit's frame (z to the crown, the suture near x = 0);
-    ``rind_parent``, each node's index before the suture was split; ``rind_faces`` and ``flesh_faces``.
+    ``rind_rest`` (P, 3), the outer nodes at rest in the fruit's frame (z to the crown, the stem at -z);
+    ``rind_parent``, each node's index before splitting; ``rind_faces`` and ``flesh_faces``.
+    Free rind records include ``rind_interface_nodes`` (edge, end, side) and
+    ``rind_break_s`` (edge, layer, end), the first full failures in seconds (+inf if intact).
     """
 
     def __init__(self, record, maps):
@@ -44,8 +46,15 @@ class Episode:
         self.robot = RobotVisuals(yaml.safe_load((ROOT / 'configs/courier_bag.yaml').read_text()))
         rest, relief = record['rind_rest'].astype(float), np.load(maps['relief'])
         thickness = np.linalg.norm(self.rind_x[0] - self.rind_in_x[0], axis=1).mean()
+        breaks = None
+        if 'rind_interface_nodes' in record:
+            # Every free prism has three private columns, numbered face * 3 + corner.
+            neighbours = record['rind_interface_nodes'][:, 0] // 3
+            when = record['rind_break_s'].max(axis=(1, 2))
+            failed = np.isfinite(when)
+            breaks = neighbours[failed], when[failed]
         self.rind = CutRind(rest, thickness, record['rind_faces'], record['rind_parent'],
-                            [*self.rind_x[::12], self.rind_x[-1]], relief)
+                            [*self.rind_x[::12], self.rind_x[-1]], relief, breaks)
         # The fruit frame at the start of the record gives the flesh at rest.
         start, centre = self.rind_x[0].astype(float), rest.mean(0)
         turn = Rotation.align_vectors(rest - centre, start - start.mean(0))[0]
@@ -59,7 +68,8 @@ class Episode:
         now = between(self.flesh_x, sample)
         turn = Rotation.align_vectors(now - now.mean(0), self.flesh_rest - self.flesh_rest.mean(0))[0]
         points, faces, normals, uv = self.seed.moved(now.mean(0), turn.as_matrix())
-        return (*self.rind.evaluate(between(self.rind_x, sample), between(self.rind_in_x, sample)), self.flesh.evaluate(now),
+        skin = self.rind.evaluate(between(self.rind_x, sample), between(self.rind_in_x, sample), between(self.times, sample))
+        return (*skin, self.flesh.evaluate(now),
                 ('Seed', points, faces, uv, normals))
 
     def robot_poses(self, samples):
@@ -94,6 +104,8 @@ def author_shot(path, scene, episode, samples, camera, *, fps, sun, card=None):
     meshes = {}
     for frame, sample in enumerate(samples):
         for name, points, faces, uv, normals in episode.surfaces(sample):
+            if not len(faces):
+                continue
             if frame == 0:
                 look = UsdShade.Material.Get(stage, f'/World/Looks/{looks[name]}')
                 meshes[name] = write_mesh(stage, f'/World/Fruit/{name}', points, faces, normals, uv, look)

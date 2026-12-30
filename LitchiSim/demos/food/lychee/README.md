@@ -1,25 +1,29 @@
 # Lychee peeling
 
-Two robot hands squeeze a lychee beside its suture until the rind cracks between
-the thumbs and the crown. The tear runs along the suture, and the right half of
-the shell turns away from the flesh.
+The lower hand supports the lychee while the upper thumb and index finger
+squeeze its shoulders. The fingers relax before the upper hand lifts away.
+The lips of the crack can come back together as the fruit unloads. Any
+neighbouring pair of rind elements can separate under load. Cracks may
+branch, join or stop, and the pieces can have different sizes. The gallery
+film predates this change and uses the single-suture model described below.
 
 ## Implementation
 
 - `squeeze.py` is the scene: the planned hands, the solved fruit, viewers and checks.
 - `hands.py` solves both hands' grips on the fruit (thumbs on the robot's side,
-  index and middle fingers behind) with the arms, then moves only the fingers to
-  squeeze and only the palms to open. It uses the shared dual FR3 + Sharpa Wave
+  index and middle fingers behind) with the arms. The fingers squeeze with both
+  wrists still. It uses the shared dual FR3 + Sharpa Wave
   assembly and its Newton kinematics.
-- `rupture_mesh.py` builds the fruit: a rind one millimetre thick in two halves
-  that meet along a wandering suture, and the flesh with its stone.
+- `rupture_mesh.py` builds the 1.24 mm rind as a closed surface of triangular
+  prisms, each made of three tetrahedra. It also builds the flesh and stone.
 - `rupture.py` steps both on Newton's VBD solver.
 - `sensors.py` turns the solver's contact forces into what the fingertips feel:
   each finger's force and each pad's optical tactile image.
 
-The grip, the squeeze and the opening are in `configs/lychee.yaml`; the materials
-and the tear are the defaults of `rupture.Parameters`. An earlier model, which
-peels a scanned shell, is kept as [`layered_scene`](#scanned-layered-rind-in-the-robot-scene).
+The grip, finger movement, wrist motion and material overrides are in
+[`configs/lychee.yaml`](../../../configs/lychee.yaml). Other parameters take
+their defaults from `rupture.Parameters`. The earlier scanned shell model
+is available as [`layered_scene`](#scanned-layered-rind-in-the-robot-scene).
 
 ## Solver scope
 
@@ -29,27 +33,69 @@ supplies elasticity, contact, friction and time stepping. The scene adds the tea
 These forces act on the fruit, and no others:
 
 - Elasticity and viscosity of the rind, the flesh and the stone (neo-Hookean
-  tetrahedra). The flesh is nearly incompressible, so squeezing it loads the rind
-  from inside.
-- Cohesion across the suture, at the outer and the inner surface: elastic up to a
-  strength, then softening until the tear energy is spent, never healing. The
-  suture is weakest at the crown's scar and toughest around the stem. Where and
-  when it tears follows from the squeeze: here it breaks first on the thumbs'
-  side, about 40 degrees from the crown, and reaches the crown moments later.
-- The same law, much weaker, between the flesh and the rind's inner skin, and about
-  as strong as the suture at the stem, where the flesh grows from the shell. The stem
-  stays with the left half, so the flesh does too.
+  tetrahedra). Squeezing the flesh loads the rind from inside.
+- Both endpoints of each shared wall carry cohesive ties at the outer and
+  inner surfaces. Each tie represents a quarter of the wall area. At every
+  substep, the solver averages the endpoint displacements along each skin
+  and projects them onto the current wall normal. The smaller of the two
+  normal openings, clamped to zero, drives damage. This approximation
+  requires tension through the wall to break all four ties together.
+  Bending that leaves one skin closed cannot initiate a through crack.
+  The default `shear_weight` is zero. A positive value also counts mean
+  tangential slip in quadrature while both skins open.
+- Damage tracks the largest opening so far. Softening starts at
+  `rind_strength_pa / rind_stiffness_pa_m` and ends at
+  `2 * rind_energy_j_m2 / rind_strength_pa`. Once broken, ties stay broken
+  even if the lips close. The strength and toughness are uniform throughout
+  the rind. The yellow stripe on the skin has no mechanical role.
+- Weaker bonds join the flesh to the inner skin, with stronger attachment
+  around the stem. Incident prisms share each flesh vertex's bonded area.
 - Contact and Coulomb friction of the hands' whole collision meshes on the fruit,
   and of rind and flesh on each other. Nothing is attached to a finger.
 - Gravity.
 
-The hands are kinematic: they follow the plan whatever the fruit does. The rind
-can tear only along the suture, as a lychee squeezed this way does; cracks across
-the halves are not modelled. Material values are typical of fruit tissue, not
-measured on this one. No juice is simulated.
+The hands follow a kinematic plan. Fracture is discrete. The path is limited
+to inter-prism walls, and changing `fruit.mesh.seed` or the mesh resolution can
+change the result. A failed wall spans the rind thickness. This model omits
+sub-element cuts, partial-depth cracks within a wall and juice.
 
-Before the shot (`motion.preroll_s`) the left hand closes on a fruit that floats,
-held back by drag. The drag is gone and the full weight is on before time zero.
+Before the shot (`motion.preroll_s`) both hands close on the fruit while drag
+limits its motion. The drag is gone and the full weight is on before time zero.
+
+`grip.tilt_deg` rotates the grip around the thumb-to-index axis. At 0° the
+hands face each other across the fruit. At 90° the right hand is above the
+left. Pad targets and wrist motions follow the grip frame. The fruit stays
+upright and gravity is unchanged. The upper fingers press farther inward
+than the supporting fingers. The region between the upper pads can stretch
+and open, with the same fracture law everywhere on the rind. The pad offsets
+in `motion.lifts` are kinematic targets relative to the resting skin. They
+do not specify a force or the indentation of the moving fruit. Turning a
+loaded wrist can continue to tear the rind near a pad, so the upper fingers
+return to a light grip and open before the wrist translates.
+
+### Material data and limits
+
+[Chen et al. (2011), sections 1.2–1.4 and 2.2](https://nygcxb.ijournals.cn/nygcxb/article/pdf/20111267#page=2)
+tested fresh Feizixiao lychees. The demo uses their rind specimen thickness,
+flesh compression modulus (0.45 MPa) and transverse stone modulus (5.86 MPa).
+Their two rind tensile moduli average 5.02 MPa. To use that reference with
+the current grip, pass `--set rupture.rind_young_pa=5020000`.
+
+The default models a firmer rind. The effective modulus (12 MPa) and fracture
+energy (22 J/m²) are simulation choices to reduce indentation and crack
+branching under the rigid fingertips. Both need experimental calibration.
+Each tissue is isotropic here. The rind and flesh Poisson ratios follow the
+paper's model. The stone shares the flesh Poisson ratio in this solver.
+[The rubber roller experiment on Thieu fruit](https://www.mdpi.com/2624-7402/1/4/40)
+provides an estimate for pad friction (0.90).
+
+The simulated fruit is 34 mm wide. Its size, contact geometry and squeeze rate
+differ from the plate tests. Compare the crack direction and the opening during
+the squeeze separately from any tears during release. Whole-fruit plate
+loads and tangential peeling force have different loading conditions from a
+fingertip. Cohesive strength and fracture energy are effective model parameters
+that still require calibration. The solver has no prescribed initiation point,
+time or crack path.
 
 ## Reproduce
 
@@ -59,14 +105,50 @@ From the `LitchiSim/` directory:
 
 ```bash
 uv run --locked litchisim demo assets lychee --fetch
-uv run --locked litchisim run lychee --headless
+uv run --locked litchisim run lychee --frontend headless
 ```
 
-Use `--duration 1` for a short solve. After stepping, the run reports how much of
-the suture tore and when it started, which half kept the flesh, the fingers'
-largest force and contact overlap, and the arms' distance from their joint limits. See
-[asset management](../../../data/README.md#fetch-and-verify-a-pack) for selective
-downloads and checksum verification.
+Use `--duration 1` for a short solve. The report includes the number of
+interfaces, first failure time and rest position in fruit coordinates,
+the total length of broken edges in the undeformed mesh, and peak finger
+force and overlap. The distance to each initial side is a diagnostic only.
+See [asset management](../../../data/README.md#fetch-and-verify-a-pack)
+for selective downloads and checksum verification.
+
+#### Check the load path
+
+Keep the mesh and material fixed and rotate the fruit inside the same grip.
+Compare `first_tear_rest_m` and the broken edges in fruit coordinates. For a
+control, hold the fruit with both hands and skip the squeeze and release.
+The control should have no fractured walls.
+
+```bash
+uv run --locked litchisim run lychee --frontend headless --set fruit.yaw_deg=55
+uv run --locked litchisim run lychee --frontend headless --duration 2.0 \
+  --set 'motion.fingers.left=[away, [-0.75, -0.3, hold]]' \
+  --set 'motion.fingers.right=[away, [-0.75, -0.3, hold]]' \
+  --set 'motion.moves.right=[]'
+```
+
+To isolate squeezing, end the default run at 1.9 s. The upper fingers begin
+to relax at 1.93 s and the wrist starts lifting at 3.42 s. For a longer
+hold at full squeeze, remove the release and wrist motion.
+
+```bash
+uv run --locked litchisim run lychee --frontend headless --duration 1.9
+uv run --locked litchisim run lychee --frontend headless --duration 4.4 \
+  --set 'motion.fingers.right=[away, [-0.75, -0.3, hold], [0.25, 1.75, squeeze]]' \
+  --set 'motion.moves.right=[]'
+```
+
+To run the legacy mesh with the current motion and materials, replace the
+mesh settings as a group. The two halves can separate only along the generated
+suture.
+
+```bash
+uv run --locked litchisim run lychee --frontend headless \
+  --set 'fruit.mesh={thickness_m: 0.001, gap_m: 0.0004, fine_m: 0.0006, coarse_m: 0.0009, flesh_m: 0.0012, wander_m: 0.00045, seed: 3}'
+```
 
 ### Film with OVRTX
 
@@ -79,23 +161,27 @@ uv run --locked --group ovrtx --python 3.12 litchisim demo render lychee \
 
 The command solves the task once (`record/record.npz`), replays that record in a
 summer kitchen and writes `render/final.mp4` (the whole task) and
-`render/cell.mp4` (a 10-second loop). The record holds the rind's outer and
-inner nodes, the flesh's surface and the robot's joints 240 times per second;
-`replay.Episode` lists its fields. Finished frames stay in `frames/`, so the same
+`render/cell.mp4` (a looping cut). The record holds the rind's outer and
+inner nodes, the flesh's surface and the robot's joints 240 times per second.
+`rind_interface_nodes[edge, endpoint, side]` identifies the paired outer
+columns. `rind_break_s[edge, layer, endpoint]` gives the substep failure time
+in seconds relative to the shot. Unbroken ties have time `+inf`.
+`replay.Episode` lists the fields. Finished frames stay in `frames/`, so the same
 command resumes an interrupted render. `--record PATH` films an existing record,
 and `--shot crack:0:30` renders part of a shot. Shots, lenses and cuts are in
 `configs/lychee.yaml` under `render.film`.
 
 `skin.py` grows the tubercles, the colours and the flesh's veins on a sphere.
-`display_surface.py` lays them over the solved rind and cuts it along the
-suture that failed in the solve, `replay.py` writes robot, rind and flesh as
+`display_surface.py` follows the recorded separations and opens the fine
+surface only at failed walls, using their recorded break times. Legacy records
+use the older gap-based reconstruction. `replay.py` writes robot, rind and flesh as
 time-sampled USD inside the set of `kitchen.py`, and `film.py` averages the
 shutter, grades and cuts.
 
 What is solved and what is dressing:
 
 - Robot joints, rind motion, the crack and the flesh come from the record, at
-  real size. The crack's growth plays at half speed from recorded samples.
+  real size. The crack's growth plays at one fifth speed in the default close-up.
   Real-time shots average the four recorded samples under a 180-degree shutter.
   The last close-up averages ten moments there, on straight lines between those
   samples, so the departing hand blurs smoothly.
@@ -105,9 +191,8 @@ What is solved and what is dressing:
   does not show.
 - The tubercles stand up to 0.9 mm above the solved outer surface, which is
   smooth, so those under a fingertip sink into its rubber pad. The white fringe
-  of the lips is drawn and grows with the solved gap. Where the thumbs press the
-  suture shut, its two sides overlap by up to 0.4 mm in the solve and are drawn as
-  one skin until they part.
+  of the lips is drawn and grows with the solved gap. When torn lips come
+  back into contact, the display smooths over small overlaps.
 - The flesh follows its solved surface; the drawn hollows, ribs and crinkles lie
   up to 0.3 mm below it. The stone that shades it from inside, the wetness and the
   colour are drawn too. No juice is simulated or drawn.
@@ -133,8 +218,8 @@ camera, with the fingertip up.
   them to a record made before they were kept, by the same contact law at the
   recorded positions and the solve's own clock, which adds substeps in float32 and
   runs about 1 ms ahead of `frame / fps` by the end. Friction takes each substep
-  to make an equal share of the frame's motion. Against a solve that kept its
-  forces, each finger's force differs by a median 2% until the halves part (4 s)
+  to make an equal share of the frame's motion. In the original single-suture test, compared with the
+  recorded forces, each finger's force differs by a median 2% until the halves part (4 s)
   and 4% after.
 - `sensors.py` spreads the contacts over each pad's taxel grid with the shared
   `MPMTactileSensor` and the Sharpa Wave preset. The solve's rind is smooth at the
