@@ -178,7 +178,7 @@ class ContactBatch:
         for initial, out in self.initial:
             wp.launch(_restore, (len(ids), len(initial)), inputs=[ids, initial, out], device=self.device)
 
-    def advance(self, centers, terminal):
+    def advance(self, centers, terminal, cutting):
         self._preserve(terminal, restore=False)
         d, n = self.device, self.n
         self.controller.boundaries(self.action, self.a.body_q, self.fruit, self.tool,
@@ -195,6 +195,7 @@ class ContactBatch:
                                body_flag_filter=newton.BodyFlags.KINEMATIC)
             self.pipeline.collide(self.a, self.contacts)
             self.a.clear_forces()
+            cutting.apply(self.a, terminal)
             self.solver.step(self.a, self.b, self.control, self.contacts, self.dt/self.steps,
                              observables=self.obs)
             self.a, self.b = self.b, self.a

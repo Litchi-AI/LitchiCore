@@ -127,6 +127,7 @@ def _accumulate_blade_sweep(
     changed: wp.array2d(dtype=wp.int32),
     samples: wp.array2d(dtype=wp.vec3),
     active: wp.array(dtype=int),
+    removal: wp.array2d(dtype=int),
 ):
     e, tid = wp.tid()
     if active and active[e] == 0:
@@ -166,6 +167,13 @@ def _accumulate_blade_sweep(
             wp.atomic_max(changed, e, 1, edge)
             if old >= 0.0 and distance < 0.0:
                 wp.atomic_add(removed, e, 1)
+                if removal:
+                    # The old-distance crossing counts each voxel exactly
+                    # once even where successive blade segments overlap.
+                    wp.atomic_add(removal, e, 0, 1)
+                    wp.atomic_add(removal, e, 1, tid // (ny * nz))
+                    wp.atomic_add(removal, e, 2, (tid // nz) % ny)
+                    wp.atomic_add(removal, e, 3, tid % nz)
 
 
 @wp.kernel
@@ -234,7 +242,8 @@ class VoxelSweeps:
             self.body, self.distance, self.combined, self.status, edge,
         ], device=self.device)
 
-    def advance(self, edges, *, radius: float, sweep_samples: int = 8, points=None, active=None):
+    def advance(self, edges, *, radius: float, sweep_samples: int = 8, points=None,
+                active=None, removal=None):
         """Enqueue all segments. Status gives count, last active segment and invalid input.
 
         An optional int32 active mask disables entire worlds without changing
@@ -244,6 +253,10 @@ class VoxelSweeps:
         like the per-world field, in the same frame as the edges. Material
         indices stay fixed. The accumulated field is a history of closest
         approaches, not an instantaneous signed distance in spatial coordinates.
+
+        Optional int32 removal[world,4] receives count, sum(i), sum(j), sum(k)
+        for newly crossed material samples in this call. These moments refer
+        to undeformed grid indices, even if sample positions are supplied.
         """
         if points is not None and (
             not isinstance(points, wp.array) or points.device != self.device
@@ -260,11 +273,18 @@ class VoxelSweeps:
         if active is not None and (active.device != self.device or active.dtype != wp.int32
                                    or active.shape != (self.shape[0],)):
             raise ValueError("expected a CUDA int32 sweep mask per world")
+        if removal is not None:
+            largest = max(self.shape[1] // (self.ny * self.nz), self.ny, self.nz)
+            if (not isinstance(removal, wp.array) or removal.device != self.device
+                    or removal.dtype != wp.int32 or removal.shape != (self.shape[0], 4)
+                    or self.shape[1] * largest >= 2**31):
+                raise ValueError("expected int32 removal moments within grid index capacity")
+            removal.zero_()
         wp.launch(_sweep_frame, self.shape[0], inputs=[edges, self.normal, self.status, active], device=self.device)
         for i in range(1, edges.shape[2]):
             wp.launch(_accumulate_blade_sweep, self.shape, inputs=[
                 self.body, self.removed, i, self.distance, self.origin, self.spacing, self.ny, self.nz,
-                edges, radius, samples, self.status, points, active,
+                edges, radius, samples, self.status, points, active, removal,
             ], device=self.device)
             self._combine(i)
 

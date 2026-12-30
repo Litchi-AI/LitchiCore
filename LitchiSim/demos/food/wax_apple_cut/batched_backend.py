@@ -11,6 +11,7 @@ from litchisim.engine.backend.custom.voxel_cut import VoxelSweeps
 
 from . import batched_fracture as cut
 from .batched_contact import ContactBatch
+from .cutting_load import CuttingLoad
 from .device import _record_pose
 from .device_control import D
 
@@ -124,6 +125,7 @@ class BatchedWaxAppleCutBackend:
         self.command = wp.empty(n, dtype=wp.vec3, device=d)
         self.worlds = wp.array(np.arange(n, dtype=np.int64), device=d)
         self.rigid = ContactBatch(world, controller, n)
+        self.cutting = CuttingLoad(self.rigid, self.sweeps, self.origin, self.radius, cfg)
         self._stream = wp.Stream(d)
         self.reset()
         # The uncaptured MuJoCo Warp solver reads its convergence flag on the
@@ -168,6 +170,7 @@ class BatchedWaxAppleCutBackend:
         with wp.ScopedStream(wp.stream_from_torch(torch.cuda.current_stream(self.torch_device)), sync_exit=True):
             indices = wp.from_torch(ids)
             self.rigid.reset(indices)
+            self.cutting.reset(indices)
             wp.launch(cut.reset, len(ids), device=d, inputs=[indices, self.rigid.action.center, self.m])
             wp.launch(_reset_grid, (len(ids), self.cells), device=d, inputs=[
                 indices, w.body, w.distance, w.combined, self.columns,
@@ -182,7 +185,7 @@ class BatchedWaxAppleCutBackend:
         wp.launch(_record_pose, n, device=d, inputs=[r.a.body_q, r.tool, r.stride, self.previous])
         for row in range(2):
             if row == 1:
-                r.advance(m.center, m.separated)
+                r.advance(m.center, m.separated, self.cutting)
             wp.launch(cut.material_edge, (n, len(self.profile)), device=d, inputs=[
                 m, r.a.body_q, r.fruit, r.tool, r.stride, self.profile, self.origin, row])
         self._measure(self.worlds, self.previous)
@@ -195,7 +198,9 @@ class BatchedWaxAppleCutBackend:
                 m, first, self.points, self.keys, self.mesh.id, self.nodes, self.faces,
                 self.radius+self.spacing, self.spacing*.5])
         wp.launch(cut.gate, n, device=d, inputs=[m, r.overflow, self.spacing*.5])
-        w.advance(m.edges, radius=self.radius, sweep_samples=self.samples, active=m.active)
+        w.advance(m.edges, radius=self.radius, sweep_samples=self.samples, active=m.active,
+                  removal=self.cutting.state.removal)
+        self.cutting.prepare(m.edges)
         wp.launch(cut.schedule, n, device=d, inputs=[m, w.status, w.removed, r.start, self.every])
         wp.launch(cut.projection, w.shape, device=d, inputs=[
             m, w.status, w.body, w.combined, self.columns])
@@ -249,6 +254,8 @@ class BatchedWaxAppleCutBackend:
             "support_loaded": held,
             "knife_loaded": loaded,
             "damage_fraction": damage,
+            "cutting_work_j": values(self.cutting.state.work).clone(),
+            "peak_cutting_force_n": values(self.cutting.state.peak).clone(),
             "cut_coverage": values(m.coverage) / self.projected,
             "cut_separation": values(m.separation).clone(),
             "separated": separated,

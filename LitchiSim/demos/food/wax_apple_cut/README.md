@@ -111,9 +111,9 @@ bulk component; an interpolated bridge must be cut before independent bodies
 are created. The fragment
 collision meshes are convex hull approximations of their closed cut surfaces;
 they inherit pose and COM velocity without a separation kick. Both fragments
-continue in Newton with hand, board, mutual, and blade contacts. The unsevered
-cut remains geometric: bulk fruit reaction forces on the cutting blade and
-fruit deformation are not modeled. Tool grasp, gravity, board and hand
+continue in Newton with hand, board, mutual, and blade contacts. In this scripted
+sequence the unsevered cut remains geometric. The separate RL backend
+includes a blade reaction described below. Neither path deforms the flesh. Tool grasp, gravity, board and hand
 contacts are dynamic throughout, with blade-fragment contacts after severing.
 
 After the downward stroke, `task.times.clear_board` specifies when the
@@ -224,9 +224,48 @@ must also keep at least one of these components free of even diagonal
 contact with any other material island. This conservative test rejects
 ambiguous Marching Cubes bridges and can delay termination. The RL path
 does not construct post-cut rigid fragments. Use the scripted run for
-fragment motion and the closed-mesh collider transfer. As in the script,
-the intact blade sweep erodes material geometrically and does not apply
-a bulk cutting reaction to the tool.
+fragment motion and the closed-mesh collider transfer.
+
+### Cutting resistance in the RL task
+
+[CuttingLoad](cutting_load.py) uses the same physical response for one
+and many worlds. A newly eroded voxel contributes once, at the first
+crossing of zero distance. The GPU accumulates the number of crossings
+and their index sums while sweeping. Their mean gives a material point
+fixed in the fruit. The projected area increment is the removed volume
+divided by the full kerf width, ΔA = N Δx³ / (2 r). No extra voxel field
+is needed.
+
+Each completed sweep sets a power budget P = G ΔA / Δt for the following
+rigid tick. G is work per unit projected area, including both new faces.
+The provisional 8 J/m² is an uncalibrated material parameter. The response
+lags by one 5 ms tick. The last sweep at disconnection leaves no subsequent
+contact tick. A repeated pass through an open slot supplies no new budget.
+Unused work expires.
+
+At each contact substep the relative point velocity includes each body's
+angular motion about its COM. Its blade-plane component has speed u. The
+load opposes that component only while it agrees with the measured advance
+of the nearest moving edge segment. Its magnitude is the smaller of
+P / sqrt(u² + u₀²) and m_eff u / h. Here u₀ is 0.002 m/s, h is the
+contact step and m_eff includes both bodies' translational and rotational
+inertia along the load direction. This bounds dissipative power by P and
+prevents the cutting impulse alone from reversing slip. Equal and opposite
+forces at one point give each body a torque about its own COM. Newton sends
+the resulting world-space wrenches to MuJoCo before solving contacts.
+
+The diagnostic signals `cutting_work_j` and `peak_cutting_force_n` track
+the integral of resisting power evaluated before each substep and the
+largest force so far. Set `rl.cutting_energy_j_m2` to zero to disable the
+response. The analytic check covers effective mass, withdrawal and rotation.
+Its optional CUDA comparison uses a common solved pickup for the loaded
+cut, two zero-energy cuts and a raised-blade control. It also checks the
+actual MuJoCo wrench, angular balance, work bounds and selected reset.
+
+```bash
+python -m benchmarks.check_wax_load --device cpu
+python -m benchmarks.check_wax_load --output "$OUT/load.json"
+```
 
 Use an empty output directory, hydrated assets and the CUDA environment
 of the scripted demo. The mixed control compares descent with a miss and

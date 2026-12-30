@@ -259,6 +259,10 @@ rl:
   initial_knife_velocity: [0.0, 0.0, 0.0]
   knife_workspace_lower: [0.30, -0.050, 0.0485]
   knife_workspace_upper: [0.50, 0.020, 0.180]
+  # Provisional work per projected cut area, including both faces.
+  # Zero disables the cutting reaction for a controlled comparison.
+  cutting_energy_j_m2: 8.0
+  cutting_speed_scale_m_s: 0.002
   hand_collision_spacing: 0.001
   hand_collision_penalty_weight: 25.0
   hand_penetration_scale: 0.005
