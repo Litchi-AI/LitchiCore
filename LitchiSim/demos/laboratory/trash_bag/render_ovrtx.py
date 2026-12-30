@@ -50,11 +50,11 @@ def simulate(cfg: dict, output: Path) -> None:
         while round(len(film) * rate) <= (k + 1) * bag.spec.substeps:
             film.append(bag.substate(round(len(film) * rate) - 1 - k * bag.spec.substeps).astype(np.float32))
     report = setup.verify()
-    traces = load_inputs(cfg)[1]["arms"].get("measurements", {})
+    traces = {**load_inputs(cfg)[1]["arms"].get("measurements", {}), **bag.trace(0)}
     np.savez_compressed(output / "bag.npz", **traces, points=np.array(points), base=np.array(base),
                         film=np.array(film), film_fps=shot.VIDEO_FPS,
                         triangles=triangles.astype(np.int32), frame0=1, h=bag.grid["h"],
-                        render_h=(S @ bag.grid["h"]).astype(np.float32), contents_dz=bag.contents_dz,
+                        render_h=(S @ bag.grid["h"]).astype(np.float32),
                         rest_pairs=bag.rest_pairs, rest_lengths=bag.rest_lengths)
     steady = np.asarray(bag.ms_per_frame)
     report = dict(model=bag.info, verification=report, frames=bag.frames, wall_s=round(time.perf_counter() - started, 1),

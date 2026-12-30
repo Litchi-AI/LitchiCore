@@ -7,6 +7,7 @@ thin_film_vbd extensions (membrane, self_exclude) are bound to this instance's k
 
 from dataclasses import dataclass, fields
 import time
+import warnings
 
 import numpy as np
 import warp as wp
@@ -49,6 +50,9 @@ class BagSpec:
     hem_spring_ke_n_m: float = 200.0
     pin_spacing_m: float = 0.02
     grab_frame: int = 90
+    channel_drag_n_s: float = 0.035
+    pad_stiffness_n_m: float = 5000.0
+    grip_friction: float = 1.65
     # self contact
     self_contact: bool = True
     self_contact_margin_m: float = 0.00075
@@ -60,7 +64,8 @@ class BagSpec:
     friction: float = 0.2
     soft_contact_gap_m: float = 0.01
     contents_margin_m: float = 0.006        # shell of the carton and paper balls: their corners against the film
-    contents_lift_m: float = 0.02
+    contents_mass_kg: float = 0.052
+    sling_slack_m: float = 0.030
     # solver
     substeps: int = 10
     iterations: int = 6
@@ -75,6 +80,10 @@ class BagSpec:
                 if key in values:
                     raise ValueError(f"{section}.{key} repeats a key of another section")
                 values[key] = value
+        if "contents_lift_m" in values:
+            values.pop("contents_lift_m")
+            warnings.warn("contents_lift_m is obsolete. Lift now depends on the measured drawstring load.",
+                          stacklevel=2)
         known = {f.name for f in fields(cls)}
         unknown = sorted(set(values) - known)
         if unknown:
@@ -82,6 +91,12 @@ class BagSpec:
         spec = cls(**values)
         if spec.substeps < 2 or spec.substeps % 2 or spec.iterations < 1:
             raise ValueError("substeps must be even (the captured frame swaps two states); iterations >= 1")
+        for key in ("contents_mass_kg", "channel_drag_n_s", "pad_stiffness_n_m", "areal_density_kg_m2"):
+            if not np.isfinite(getattr(spec, key)) or getattr(spec, key) <= 0:
+                raise ValueError(f"{key} must be finite and positive")
+        for key in ("grip_friction", "sling_slack_m"):
+            if not np.isfinite(getattr(spec, key)) or getattr(spec, key) < 0:
+                raise ValueError(f"{key} must be finite and nonnegative")
         return spec
 
 
@@ -136,17 +151,17 @@ def initial_positions(geom, s, h):
 
 
 @wp.kernel
-def lift_body(clock: wp.array(dtype=float), fps: float, scale: wp.array(dtype=float), dz: wp.array(dtype=float),
+def replay_body(clock: wp.array(dtype=float), fps: float, dz: wp.array(dtype=float),
               q0: wp.array(dtype=wp.transform), q1: wp.array(dtype=wp.transform),
               qd0: wp.array(dtype=wp.spatial_vector), qd1: wp.array(dtype=wp.spatial_vector)):
-    """The contents body risen by dz (per frame, row k: shot frame k + 1)."""
+    """Replay the load integrated by the optional offline motor solve."""
     body = wp.tid()
     x = wp.clamp(clock[0] * fps, 0.0, float(dz.shape[0] - 1))
     f0 = int(wp.floor(x))
     f1 = wp.min(f0 + 1, dz.shape[0] - 1)
     a = x - float(f0)
-    t = wp.transform(wp.vec3(0.0, 0.0, (dz[f0] * (1.0 - a) + dz[f1] * a) * scale[body]), wp.quat_identity())
-    v = wp.spatial_vector(wp.vec3(0.0, 0.0, (dz[f1] - dz[f0]) * fps * scale[body]), wp.vec3(0.0))
+    t = wp.transform(wp.vec3(0.0, 0.0, dz[f0] * (1.0 - a) + dz[f1] * a), wp.quat_identity())
+    v = wp.spatial_vector(wp.vec3(0.0, 0.0, (dz[f1] - dz[f0]) * fps), wp.vec3(0.0))
     q0[body] = t
     q1[body] = t
     qd0[body] = v
@@ -184,17 +199,10 @@ class BagSimulation(RecordedFilm):
         self.count = len(local0)
 
         route = RouteB(plan)
-        frame_ids = list(range(1, self.frames + 1))
-        states = route.solve_states(frame_ids, grab=spec.grab_frame)
         hem = BagHem(route, grid["s"], grid["h"], local0, self.origin)
         weights = hem.pin_weights(spacing=spec.pin_spacing_m)
         hard = np.flatnonzero(weights >= 0.999)
         weak = np.flatnonzero((weights > 0.0) & (weights < 0.999))
-        targets = np.zeros((self.frames, self.count, 3))
-        for k, f in enumerate(frame_ids):
-            hands = {s: route.endpoint(s, f, spec.grab_frame) for s in "LR"}
-            targets[k] = hem.targets(states[f]["lam"], hands, states[f]["lift"])
-        self.states = states
 
         builder = newton.ModelBuilder()
         self.start = start = builder.particle_count
@@ -226,15 +234,36 @@ class BagSimulation(RecordedFilm):
         builder.body_color_groups = [np.array([body], dtype=np.int32)]  # the one (kinematic) body
         if body != 0 or builder.body_count != 1:
             raise ValueError("expected one kinematic contents body per bin")
-        model = film_model(builder, spec, num_envs, self.device)
+        vertices = np.concatenate([hard, weak])
         kinematic = np.concatenate([start + hard, np.array(anchors, dtype=np.int64)])
-        if "loop_lift" in plan:
-            # Approximate slack between the cinched neck and the contents.
-            self.contents_dz = np.maximum(np.asarray(plan["loop_lift"][:self.frames]) - .030, 0.)
+        self.drawstring = None
+        measured = plan["arms"].get("measurements")
+        if measured is not None:
+            # Only robot.dynamic supplies a pre-integrated, measured load.
+            frames = range(1, self.frames + 1)
+            self.states = route.solve_states(frames, grab=spec.grab_frame)
+            pin_tracks = np.empty((self.frames, len(vertices), 3), dtype=np.float32)
+            for f, state in self.states.items():
+                hands = {s: route.pinch(s, f) for s in "LR"}
+                pin_tracks[f - 1] = hem.targets(state["lam"], hands, state["lift"])[vertices]
+            dz = np.maximum(measured["loop_lift_m"][:self.frames] - spec.sling_slack_m, 0.)
+            self._offline_dz = wp.array(dz, dtype=float, device=self.device)
+            tracked = kinematic.astype(np.int32)
         else:
-            self.contents_dz = shot.contents_rise(frame_ids, spec.contents_lift_m, route.contents_frames)
-        self._dz = wp.array(self.contents_dz.astype(np.float32), dtype=float, device=self.device)
-        self.lift_scale = wp.ones(num_envs, dtype=float, device=self.device)
+            # This demo moves its pins in drive_solids. Leave no scripted
+            # particle tracks for the shared film driver's follow kernel.
+            for i in kinematic:
+                builder.particle_flags[i] = int(builder.particle_flags[i]) & ~int(newton.ParticleFlags.ACTIVE)
+            tracked = np.empty(0, dtype=np.int32)
+            pin_tracks = np.empty((self.frames, 0, 3), dtype=np.float32)
+        model = film_model(builder, spec, num_envs, self.device)
+        if measured is None:
+            from .device_drawstring import Drawstring
+
+            self.drawstring = Drawstring(hem, vertices, kinematic, spec, num_envs, self.device)
+            self.load_history = wp.empty((self.frames, num_envs), dtype=self.drawstring.state.dtype,
+                                         device=self.device)
+        self.body_history = wp.empty((self.frames, num_envs), dtype=wp.transform, device=self.device)
 
         self.self_excluded_from = None
         if spec.self_contact and spec.self_exclude_above_m is not None:
@@ -243,8 +272,7 @@ class BagSimulation(RecordedFilm):
                     and np.all(grid["h"][:first] <= spec.self_exclude_above_m)):
                 raise RuntimeError("the film's rows are not numbered from the bottom")
             self.self_excluded_from = start + first
-        pin_tracks = np.concatenate([targets[:, hard], targets[:, weak]], axis=1).astype(np.float32)
-        super().__init__(model, spec, shot.FPS, kinematic.astype(np.int32), pin_tracks,
+        super().__init__(model, spec, shot.FPS, tracked, pin_tracks,
                          exclude_from=self.self_excluded_from, num_envs=num_envs)
         self.info = dict(particles=int(model.particle_count), bag=self.count, hard_pins=len(hard), weak=len(weak),
                          triangles=int(model.tri_count), colors=len(model.particle_color_groups),
@@ -253,10 +281,41 @@ class BagSimulation(RecordedFilm):
                          build_s=round(time.perf_counter() - started, 2))
 
     def drive_solids(self):
-        state = self.state
-        wp.launch(lift_body, dim=self.num_envs,
-                  inputs=[self.clock, float(self.fps), self.lift_scale, self._dz, state[0].body_q, state[1].body_q,
-                          state[0].body_qd, state[1].body_qd], device=self.device)
+        if self.drawstring is not None:
+            self.drawstring.integrate(self.clock, self.substep_dt)
+            self.drawstring.drive(self.state, self.stride)
+        else:
+            a, b = self.state
+            wp.launch(replay_body, dim=self.num_envs, device=self.device,
+                      inputs=[self.clock, float(self.fps), self._offline_dz, a.body_q, b.body_q,
+                              a.body_qd, b.body_qd])
+
+    def _record(self):
+        wp.copy(self.body_history[self.recorded], self.state[0].body_q)
+        if self.drawstring is not None:
+            wp.copy(self.load_history[self.recorded], self.drawstring.state)
+        super()._record()
+
+    def reset(self):
+        super().reset()
+        # External rigid poses are outside SolverVBD.reset.
+        for state in self.state:
+            wp.copy(state.body_q, self.model.body_q)
+            wp.copy(state.body_qd, self.model.body_qd)
+        if self.drawstring is not None:
+            self.drawstring.reset()
+
+    def trace(self, world):
+        """Read recorded collider poses and drawstring measurements at verification or export."""
+        poses = self.body_history[:self.recorded, world].contiguous().numpy()
+        out = dict(contents_dz=poses[:, 2])
+        if self.drawstring is not None:
+            s = self.load_history[:self.recorded, world].contiguous().numpy()
+            out.update(hem_lambda=s["gather"], loop_lift_m=s["rise"], grip_mask=s["held"],
+                       cord_pull_n=s["pull_n"], sling_n=s["sling_n"], support_n=s["support_n"],
+                       knot_xyz=np.stack((s["left"], s["right"]), axis=1) + self.origin,
+                       leg_rest_m=s["lip"][:, 3])
+        return out
 
     def keep_substeps(self):
         """Retain the substeps of the latest frame, so a film can be read at its own rate. Call before stepping."""
@@ -285,7 +344,7 @@ class BagSimulation(RecordedFilm):
 
     def contents_rise(self):
         """The contents' rise [m] at the current frame."""
-        return float(self.contents_dz[min(self.frame, self.frames) - 1])
+        return float(self.state[0].body_q[:1].numpy()[0, 2])
 
     def render_mesh(self, render):
         """(render_mesh.RenderMesh over this film and its colliders, its subdivision map, its triangles);
@@ -294,6 +353,8 @@ class BagSimulation(RecordedFilm):
 
         S, tri = subdivided(self.count, self.grid["tris"], render.get("subdivide", 2))
         smooth = render.get("smooth")
-        return RenderMesh(S, self.colliders, self.contents_dz, self.origin, clearance=render.get("clearance_m", 0.0008),
+        # The live mesh follows the current z translation of world zero.
+        dz = self.state[0].body_q.view(wp.float32).flatten()[2:3]
+        return RenderMesh(S, self.colliders, dz, self.origin, clearance=render.get("clearance_m", 0.0008),
                           smooth=tuple(float(v) for v in smooth) if smooth else None, fps=self.fps, triangles=tri,
                           taubin=int(render.get("taubin", 0)), device=self.device), S, tri

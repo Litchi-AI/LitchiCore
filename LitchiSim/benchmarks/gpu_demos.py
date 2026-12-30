@@ -36,8 +36,9 @@ def vary_inputs(case, world, n):
         world.gpu.p.offset.assign((.001*ramp).astype(np.float32))
         return "horizontal emission velocity offset from 0 to 1 mm/s"
     if case == "trash-bag":
-        world.lift_scale.assign((1.-.01*ramp).astype(np.float32))
-        return "contents lift 100 to 99 percent"
+        world.drawstring.mass.assign((world.spec.contents_mass_kg * (1. + .1*ramp)).astype(np.float32))
+        world.drawstring.friction.assign((world.spec.grip_friction * (1. - .1*ramp)).astype(np.float32))
+        return "contents mass 100 to 110 percent, pinch friction 100 to 90 percent"
     if case == "plastic-bag":
         # Vary only initial fruit velocities, before the physical preroll.
         v = world.state[0].particle_qd
@@ -73,8 +74,8 @@ def check_episode(case, world, report):
         metric = "retained_fraction"
         valid = values >= .9
     elif case == "trash-bag":
-        values = np.array([r["final"]["mouth_x_mm"] for r in world.results])
-        metric = "mouth_x_mm"
+        values = np.array([r["final"]["contents_dz_mm"] for r in world.results])
+        metric = "contents_dz_mm"
         valid = values > 0.
     elif case == "plastic-bag":
         values = np.array([row["transfer_m"] for row in world.results])

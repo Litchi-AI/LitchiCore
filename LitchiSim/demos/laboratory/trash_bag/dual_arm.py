@@ -82,16 +82,25 @@ def retarget(source: str, grab: int, dynamic=False):
     data.qpos[:] = np.r_[START[0], CLOSED, START[1], CLOSED]
     mj.mj_kinematics(model, data)
     contacts = [pair.contact_frame(model, data, hands, side) for side in range(2)]
-    q, transforms, errors = [], [], []
+    # Distal surface separation depends on the finger posture, independently
+    # of the wrist transform. Reuse measurements at repeated postures.
+    surfaces = {}
+    q, transforms, errors, gaps = [], [], [], []
     for frame in plan["frames"]:
         elapsed = frame - grab
+        blend = shot.mj((elapsed + 18) / 18)
+        gaps.append([])
         for side, key in enumerate("LR"):
             path = plan["sides"][key]["pinch"]
-            data.qpos[side * 29 + 7 : side * 29 + 29] = OPEN + (CLOSED - OPEN) * shot.mj((elapsed + 18) / 18)
+            data.qpos[side * 29 + 7 : side * 29 + 29] = OPEN + (CLOSED - OPEN) * blend
             target = _target(path[frame - 1], elapsed, side, contacts[side])
             _solve(model, data, side, target)
             wrist = data.body(f"a{side}_panda_link8")
-            pinch = wrist.xpos + wrist.xmat.reshape(3, 3) @ contacts[side][0]
+            if (side, blend) not in surfaces:
+                surfaces[side, blend] = pair.contact_frame(model, data, hands, side)
+            center, _, gap = surfaces[side, blend]
+            pinch = wrist.xpos + wrist.xmat.reshape(3, 3) @ center
+            gaps[-1].append(gap)
             if frame >= grab:
                 errors.append(np.linalg.norm(pinch - path[frame - 1]))
             path[frame - 1] = pinch.tolist()
@@ -126,6 +135,7 @@ def retarget(source: str, grab: int, dynamic=False):
         "transforms": np.array(transforms),
         "report": summary,
         "joints": q,
+        "pinch_gap_m": np.array(gaps),
         "model": model,
     }
     return plan

@@ -118,7 +118,8 @@ class RenderMesh:
                         for v, t, _ in colliders]
         self.mesh_ids = wp.array([m.id for m in self._meshes], dtype=wp.uint64, device=self.device)
         self.lifted = wp.array([int(lift) for _, _, lift in colliders], dtype=int, device=self.device)
-        self.dz = wp.array(np.asarray(dz, np.float32), dtype=float, device=self.device)
+        # A single live device height during simulation or a sampled trace for offline replay.
+        self.dz = dz if isinstance(dz, wp.array) else wp.array(np.asarray(dz, np.float32), dtype=float, device=self.device)
         self.offset = wp.vec3(*map(float, offset))
         self.clearance, self.smooth, self.fps = clearance, smooth, fps
         self.reset = 1

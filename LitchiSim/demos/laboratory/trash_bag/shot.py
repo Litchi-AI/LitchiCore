@@ -3,8 +3,6 @@
 World = the set's frame lifted 0.9 m (the counter top). Real metres, 24 fps, shot frames 1-216.
 """
 
-import numpy as np
-
 FPS = 24
 FRAMES = 216
 VIDEO_FPS = 30                         # the film's rate; README.md lists what is read at it and what is interpolated
@@ -28,9 +26,3 @@ def mj(t):
     """Minimum jerk 0..1."""
     t = min(max(t, 0.0), 1.0)
     return t ** 3 * (10 - 15 * t + 6 * t * t)
-
-
-def contents_rise(frames, lift, span):
-    """The contents' rise [m] at each shot frame: min-jerk by ``lift`` over span = (first, last frame)."""
-    f0, f1 = span
-    return np.array([lift * mj((f - f0) / (f1 - f0)) for f in frames])

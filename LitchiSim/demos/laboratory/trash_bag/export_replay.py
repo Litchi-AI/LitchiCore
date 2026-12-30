@@ -92,15 +92,15 @@ def _sample(mesh, points, time, normals=None):
         mesh.CreateNormalsAttr().Set(Vt.Vec3fArray.FromNumpy(np.ascontiguousarray(normals, np.float32)), time)
 
 
-def arm_motion(plan, route, grab, frames, fps):
+def arm_motion(plan, path, frames, fps):
     """Body transforms (frames, bodies, 4, 4) and the two pinches (frames, 2, 3) at every film frame."""
     arms = plan["arms"]
     model, data = arms["model"], mj.MjData(arms["model"])
     recorded = arms.get("measurements", {}).get("film_qpos")
     if recorded is None:                                    # prescribed joints: the position loop is fed linearly
-        at, source = np.arange(frames) * shot.FPS / fps, np.arange(shot.FRAMES)
-        path = np.array([[route.endpoint(side, k + 1, grab) for side in "LR"] for k in source])
-        qpos, pinches = (np.stack([np.interp(at, source, x) for x in values.reshape(len(source), -1).T], 1)
+        at = np.arange(frames) * shot.FPS / fps
+        qpos, pinches = (np.stack([np.interp(at, np.arange(len(values)), x)
+                                    for x in values.reshape(len(values), -1).T], 1)
                          for values in (arms["joints"], path))
         pinches = pinches.reshape(frames, 2, 3)
     else:
@@ -184,7 +184,10 @@ def write_replay(geometry, plan, record, output, cfg, device):
     def still(name, part, finish, tile=1.0):
         return write_mesh(stage, f"/World/{name}", *part, looks[finish], tile=tile)
 
-    transforms, pinches = arm_motion(plan, route, grab, frames, fps)
+    path = record.get("knot_xyz")
+    if path is None:  # Legacy prescribed-grip records predate knot samples.
+        path = np.array([[route.endpoint(side, f, grab) for side in "LR"] for f in plan["frames"]])
+    transforms, pinches = arm_motion(plan, path, frames, fps)
     robots = [(still(f"Robot_{i}", creased(vertices, faces, 32.0), finish, 0.32).AddTransformOp(), body)
               for i, (body, vertices, faces, finish) in enumerate(robot_parts(plan))]
     for name, part in zip(("Bin", "BinInside"), look.round_bin(geometry["TB_bin@1:v"], geometry["TB_bin@1:t"])):
@@ -197,10 +200,22 @@ def write_replay(geometry, plan, record, output, cfg, device):
     # per film frame: the lift of the contents, and each leg's share of the drawstring outside the hem
     at = np.arange(frames) * shot.FPS / fps
     rise = np.interp(at, np.arange(len(record["contents_dz"])), record["contents_dz"])
-    states = route.solve_states(plan["frames"], grab)
-    in_hem = np.array([[route.geometry(side, states[f]["lam"], route.endpoint(side, f, grab), states[f]["lift"])["H"]
-                        for side in "LR"] for f in plan["frames"]])
-    legs = np.stack([0.5 * (shot.STRING_L0 - np.interp(at, np.arange(len(in_hem)), used)) for used in in_hem.T], 1)
+    if "measurements" in plan["arms"]:
+        states = route.solve_states(plan["frames"], grab)
+        in_hem = np.array([[route.geometry(side, states[f]["lam"], route.pinch(side, f), states[f]["lift"])["H"]
+                            for side in "LR"] for f in plan["frames"]])
+        lengths = .5 * (shot.STRING_L0 - in_hem)
+    elif "leg_rest_m" in record:
+        lengths = np.repeat(record["leg_rest_m"][:, None], 2, axis=1)
+    else:
+        # For older replays, estimate the enclosed length from the recorded
+        # string row outside each notch. This only affects the drawn tape.
+        ring = record["base"][:, np.isclose(record["h"], shot.H_STR)]
+        segments = np.linalg.norm(np.roll(ring, -1, axis=1) - ring, axis=2).reshape(len(ring), 2, -1)
+        arc = np.linspace(-.5 * shot.BAG_W, .5 * shot.BAG_W, segments.shape[2] + 1)
+        notch = np.diff(np.clip(arc, -route.lip_half, route.lip_half)) / np.diff(arc)
+        lengths = .5 * np.maximum(0., shot.STRING_L0 - segments @ (1. - notch))
+    legs = np.stack([np.interp(at, np.arange(len(lengths)), leg) for leg in lengths.T], 1)
 
     spec = BagSpec.from_config(cfg)
     solids = [(geometry[f"{name}@1:v"] - np.array(shot.BIN_C), geometry[f"{name}@1:t"], name != "TB_bin")

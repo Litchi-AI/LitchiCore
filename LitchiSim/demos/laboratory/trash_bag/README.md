@@ -11,15 +11,23 @@ In the default GPU film benchmark, the [Panda and Sharpa assembly](../../../src/
 supplies the two seven-axis arms, five-finger hands, visual meshes and joint
 limits. [The grasp controller](dual_arm.py) retargets the source FR3 pinch
 paths to that workcell. The thumb and index finger close on each exposed
-loop. The midpoint of the opposed distal surfaces, evaluated with forward
-kinematics, drives the hem. The arm and hand joint limits, velocity limits,
-pinch gap and path error are checked during setup.
+loop. Forward kinematics supplies the midpoint
+and gap of the opposed distal surfaces throughout closure. Setup checks the
+joint limits, speeds, final gap and path error.
 
-Drawstring length conservation sets the hem targets. The visible string
-legs follow those targets and the pinch points. Newton solves film contact
-and self-contact. Joint motion and contents lift are prescribed. The grasp
-is a no-slip boundary condition after closure. The model omits the
-dynamics of the cords and the friction needed to hold them.
+The [CUDA drawstring model](device_drawstring.py) evaluates each grip at
+every film substep. A hand must close around a free loop. Pad compression
+sets the available friction, and an overloaded loop slips free. Each
+extended leg pulls on the channel, with the fold and knot drag from
+[the motor model](drawstring.py). Mean branch tension works against
+channel drag to gather the hem along [Route B](hem.py).
+
+The vertical cord reactions accelerate the hem against gravity, drape
+stiffness and damping. The contents have a separate mass and velocity.
+They rest on a unilateral support until the bag takes up the slack and
+can carry their weight. Newton sees the resulting hem pins and contents
+pose and velocity before each contact solve. A full run also checks that
+both grips held and the contents left support.
 
 ## Motor-driven drawstring preview
 
@@ -86,8 +94,10 @@ crossings, and writes `bag.npz`, `simulation.json`, `metrics.json`, `replay.usdc
 and `render/demo.mp4` at 30 fps. The film is read at the solver substep nearest to
 each frame (within 0.9 ms). With `--dynamic` the arms and knots are read at exact motor
 ticks; by default the prescribed joints and pinches are interpolated linearly between
-the 24 fps shot frames. The lift of the contents and the free length of the drawstring
-are interpolated that way in both modes.
+the 24 fps shot frames. Both modes use the recorded contents trajectory. The
+default run also records the grip mask, pinch or free fold endpoints,
+unloaded leg length, gather, hem lift and vertical forces for replay and
+verification. Lengths are in metres and forces in newtons.
 Use `--no-render` to stop after scoring, `--frames N` for a shorter run, or
 `--record path/to/bag.npz` with the original configuration to re-score and render an
 existing film record. The film of this demo was rendered with `--dynamic`. With a
@@ -112,10 +122,20 @@ separate OVRTX environment, run the module with the simulation interpreter and p
 
 ## Solver scope
 
-The shared thin-sheet dynamics cover the membrane and its normal air drag. The
-[hem calculation](hem.py) uses hand positions and a prescribed family of shapes to
-enforce the drawstring length. Treat it as a task boundary and check the length
-residual separately.
+The shared thin-sheet dynamics cover membrane strain, bending, normal air
+drag, contact and self-contact. The drawstring is a reduced boundary model
+specific to this demo. A table indexed by gather and pull angle describes
+the symmetric hem shapes, lip positions and remaining cord length. The
+channel resists reopening. It has no twisting degree of freedom. The legs
+stretch in tension only. Their inertia and self-contact are omitted.
+
+In the default mode the hands follow prescribed joint paths. The film and
+contents interact through moving colliders, with a vertical sling constraint
+representing the bag's support of the payload. The detailed VBD reactions
+do not feed back to the hand controller or the reduced load. Model
+coefficients are illustrative. The [two-world check](../../../benchmarks/check_gpu_demos.py)
+compares lifted loads, misses both loops in one bin, holds the other pair
+of hands still under load and checks static force balance after settling.
 
 ## Implementation
 
@@ -126,9 +146,10 @@ residual separately.
   CUDA graph. Instance-specific VBD extensions give compressed springs 5% of
   their tensile stiffness, correct the membrane Hessian and omit the closely
   packed hem band from self-contact.
-- [`hem.py`](hem.py) computes the gather state from the loop endpoints
-  and the drawstring length. The drawstring line is pinned every 2 cm, and
-  springs pull the surrounding band toward kinematic targets.
+- [`hem.py`](hem.py) computes the family of channel shapes and pin weights.
+  The drawstring line is pinned every 2 cm. Springs pull the surrounding
+  band toward the solved channel. The offline motor mode uses its own
+  measured load history and length-conserving gather.
 - [`render_mesh.py`](render_mesh.py) subdivides and smooths the film and projects
   render vertices out of colliders. [`look.py`](look.py) adds the folds below
   the solver's cell size, and [`export_replay.py`](export_replay.py) writes the
@@ -144,9 +165,12 @@ See [`SOURCE.md`](SOURCE.md) for attribution and asset terms.
 
 `sim.num_envs` replicates independent bins, contents bodies, films and hem
 springs on `sim.device`. The hem exclusion is evaluated in the particle
-numbering of each bin. The lift controller reads a per-world `lift_scale`
-array with a default multiplier of one. The viewer and recorder display
-world zero. Keep its lift scale at one for matching render geometry.
+numbering of each bin. Each world has independent pinch samples, grasp
+state, gather, masses and velocities. The default GPU benchmark increases
+`colliders.contents_mass_kg` by up to 10% and reduces `hem.grip_friction`
+by up to 10%. The viewer and recorder display world zero. Verification
+uses each world's recorded collider poses. A legacy `contents_lift_m`
+setting issues a warning and has no effect.
 
 The [recording driver](../../../src/litchisim/engine/backend/custom/thin_film_vbd/driver.py)
 queues VBD substeps and retains every solved frame in device memory.

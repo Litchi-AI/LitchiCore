@@ -23,6 +23,11 @@ MASS = 0.00095
 LOAD_MASS = 0.063  # kg, effective vertical inertia of the loaded bag
 LOAD_STIFFNESS = 14.0  # N/m, resistance of the draped film
 LOAD_DAMPING = 4.0  # N s/m
+BRANCH_STIFFNESS = 22.0  # N/m per leg
+FOLD_STIFFNESS = 16.0  # N/m
+FOLD_LENGTH = 0.025  # m
+FOLD_OUT, FOLD_DOWN = 0.034, 0.0254  # unloaded fold offset from the lips, m
+KNOT_DRAG = 0.05  # N s/m
 DIGITS = ("thumb", "index")
 KNOTS = ("knotL", "knotR")
 
@@ -121,12 +126,12 @@ def cord_load(lips, rest, position, velocity):
     """
     delta = lips - position[:, None, :]
     length = np.linalg.norm(delta, axis=2)
-    tension = 22.0 * np.maximum(0.0, length - rest[:, None])
+    tension = BRANCH_STIFFNESS * np.maximum(0.0, length - rest[:, None])
     force = np.sum(delta * (tension / np.maximum(length, 1.0e-8))[:, :, None], axis=1)
-    offset = np.array([[-0.034, 0.0, -0.0254], [0.034, 0.0, -0.0254]])
+    offset = np.array([[-FOLD_OUT, 0.0, -FOLD_DOWN], [FOLD_OUT, 0.0, -FOLD_DOWN]])
     error = position - (lips.mean(axis=1) + offset)
-    fold = 16.0 * error / (1.0 + (error**2).sum(axis=1, keepdims=True) / 0.025**2)
-    return force - fold - 0.05 * velocity
+    fold = FOLD_STIFFNESS * error / (1.0 + (error**2).sum(axis=1, keepdims=True) / FOLD_LENGTH**2)
+    return force - fold - KNOT_DRAG * velocity
 
 
 def simulate(plan, grab, compression=0.05, verify=True):
@@ -233,7 +238,6 @@ def simulate(plan, grab, compression=0.05, verify=True):
                 min_grip = min(min_grip, pressure.min())
     q = np.asarray(q)
     measured = np.asarray(measured)
-    plan["loop_lift"] = rises
     for i, key in enumerate("LR"):
         plan["sides"][key]["pinch"] = measured[:, i].tolist()
     limit = m.jnt_range[:58]

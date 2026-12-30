@@ -56,22 +56,73 @@ def strain(device):
 
 
 def cinch(device):
+    from demos.laboratory.trash_bag.drawstring import LOAD_STIFFNESS
+
     s = build("laboratory.trash_bag", device)
     try:
         w = s.runtime_backend
-        w.lift_scale.assign(np.array([1., .99], dtype=np.float32))
+        d = w.drawstring
         assert w.model.particle_count == 2*w.stride and w.model.body_count == 2
-        assert w.self_excluded_from < w.stride
-        for _ in range(int(s.warmup_seconds/s.dt)):
-            s.warmup_step()
-        for k in range(int(s.duration/s.dt)):
-            advance_resident(s, k)
+        assert w.self_excluded_from < w.stride and d.state.device == device
+        masses = np.array([1., 1.1], dtype=np.float32) * w.spec.contents_mass_kg
+        d.mass.assign(masses)
+        d.friction.assign(np.array([1., .9], dtype=np.float32) * w.spec.grip_friction)
+
+        copy, assign = wp.copy, wp.array.assign
+
+        def device_copy(dest, src, *args, **kwargs):
+            assert src.device == dest.device == device
+            return copy(dest, src, *args, **kwargs)
+
+        def device_assign(dest, src):
+            assert isinstance(src, wp.array) and src.device == dest.device == device
+            return assign(dest, src)
+
+        def episode():
+            with (patch.object(wp.array, "numpy", side_effect=AssertionError("host read in cinch step")),
+                  patch.object(wp.array, "assign", device_assign), patch.object(wp, "copy", device_copy)):
+                for _ in range(int(s.warmup_seconds/s.dt)):
+                    s.warmup_step()
+                for k in range(int(s.duration/s.dt)):
+                    s.step(k*s.dt, {})
+            return d.state.numpy().copy()
+
+        nominal = episode()
         s.verify()
         assert all(r["maximum_inside"] == 0 and r["frames"] == 216 for r in w.results)
+        assert nominal["contents"][0] > nominal["contents"][1] > 0.
+        np.testing.assert_array_equal(nominal["support_n"], 0.)
+        for world in range(2):
+            assert w.trace(world)["contents_dz"][-1] == nominal["contents"][world]
         w.reset()
         assert w.recorded == 0
         np.testing.assert_array_equal(w.state[0].particle_q.numpy(), w.model.particle_q.numpy())
-        print("PASS cinch, contents, world-local hem exclusion and reset")
+        for state in w.state:
+            np.testing.assert_array_equal(state.body_q.numpy(), w.model.body_q.numpy())
+            np.testing.assert_array_equal(state.body_qd.numpy(), w.model.body_qd.numpy())
+        np.testing.assert_array_equal(d.state.numpy(), d.initial.numpy())
+
+        # Reuse the captured graph. Both hands miss the loops in bin zero.
+        # In bin one they stop with the load already suspended.
+        hands = d.controls.numpy().copy()
+        hands[0, :, :, 1] += .015
+        hands[1, 181:] = hands[1, 180]
+        d.controls.assign(hands)
+        held = episode()
+        miss, stopped = w.trace(0), w.trace(1)
+        for key in ("grip_mask", "hem_lambda", "loop_lift_m", "contents_dz", "cord_pull_n", "sling_n"):
+            np.testing.assert_array_equal(miss[key], 0.)
+        np.testing.assert_allclose(miss["support_n"], masses[0]*9.81, atol=2.e-5)
+        np.testing.assert_array_equal(np.ptp(w.samples(0)[:, d.pins.numpy()], axis=0), 0.)
+        assert held["held"][1] == 3 and 0. < held["contents"][1] < nominal["contents"][1]
+        np.testing.assert_allclose(stopped["contents_dz"][-6:], held["contents"][1], atol=2.e-5)
+        weight = (d.cloth + masses[1]) * 9.81
+        np.testing.assert_allclose(held["pull_n"][1], weight + LOAD_STIFFNESS*held["rise"][1], atol=.002)
+        np.testing.assert_allclose(held["sling_n"][1], masses[1]*9.81, atol=.002)
+        with np.testing.assert_raises(AssertionError):
+            s.verify()
+        assert set(w.failures) == {0} and "missed or lost a loop" in w.failures[0]
+        print("PASS cinch, mass and friction variation, missed grip, static load balance and reset")
     finally:
         s.close()
 

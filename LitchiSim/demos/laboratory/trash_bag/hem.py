@@ -1,5 +1,7 @@
-"""Route B: the hem's path family (the drawstring channel), its gather state per frame from the arms' plan by
-drawstring length conservation, and per-particle hem targets.
+"""Route B hem geometry, pin locations and the offline motor model's length solve.
+
+The default CUDA model uses these curves as a function of gather and pitch.
+It advances gather from measured tension in device_drawstring.py.
 
 State lambda in [0, 2]:
 - [0, 1] slide: the hem ring, still a circle round the bin axis, slides up the outer wall and over the rim
@@ -9,7 +11,7 @@ State lambda in [0, 2]:
 
 Per face the path runs corner (u = 0) -> notch -> corner (u = 1). Face L's u = 0 is the -Y corner, face R's
 the +Y corner, as the film coordinate s (face L s in [0, W], face R s in [W, 2W]).
-Conservation per face: H(lambda) + |P - lip A| + |P - lip B| = L0, H the string inside the hem, P the pinch point.
+Unstretched length per face: H(lambda) + |P - lip A| + |P - lip B| = L0, H the string inside the hem, P the pinch point.
 The film's drawstring line is pinned to the path every few centimetres; the rest of the hem band follows through
 weak springs to its targets.
 """
@@ -18,7 +20,7 @@ import math
 
 import numpy as np
 
-from .shot import BAG_W, BIN_C, H_STR, HEM_FROM, NECK_Z, STRING_L0, mj
+from .shot import BAG_W, BIN_C, H_STR, HEM_FROM, NECK_Z, STRING_L0
 
 AXIS = np.array(BIN_C[:2])                     # the hem ring's centre (x, y)
 R_START = 0.1515                               # placed hem centre line at the notch (folded over, outside the bead)
@@ -156,7 +158,7 @@ def solve_lambda(side, hand, lift, gaps, lo):
 
 
 class RouteB:
-    """The arms' plan (``frames``, ``sides.{L,R}.pinch`` per frame, ``args``) and the hem timing it sets."""
+    """Drawstring geometry and the two measured pinch paths."""
 
     def __init__(self, plan):
         self.plan = plan
@@ -164,15 +166,6 @@ class RouteB:
         self.gaps = (float(a["lip_gap0"]), float(a["lip_gap1"]))  # lip-to-lip path length, open -> cinched
         self.lip_half = float(a["lip_gap0"]) / 2  # the film's hard-pinned lips sit at the open gap
         self.lam_smooth = float(a["lam_smooth"])
-        self.lift = float(a["lift"])
-        self.lift_frames = (float(a["lift_f0"]) + 2.0, float(a["lift_f1"]))
-        self.contents_frames = (float(a["contents_f0"]), float(a["contents_f1"]))
-
-    def lift_at(self, f):
-        if "loop_lift" in self.plan:
-            return self.plan["loop_lift"][int(f) - 1]
-        f0, f1 = self.lift_frames
-        return self.lift * mj((f - f0) / (f1 - f0))
 
     def pinch(self, side, f):
         i = min(max(int(round(f)) - 1, 0), len(self.plan["frames"]) - 1)
@@ -183,7 +176,7 @@ class RouteB:
 
     def endpoint(self, side, frame, grab):
         # Dynamic loops are free even while the hands approach.
-        sample = frame if "loop_lift" in self.plan else max(frame, grab)
+        sample = frame if "measurements" in self.plan["arms"] else max(frame, grab)
         return self.pinch(side, sample)
 
     def legs(self, side, frame, grab, state):
@@ -193,10 +186,10 @@ class RouteB:
         return ((hem["lipA"], pinch), (hem["lipB"], pinch))
 
     def solve_states(self, frames, grab):
-        """frame -> dict(lam, lift); lam never decreases; the loop is free before grab."""
+        """Reconstruct the offline motor solve only, using its measured knot and load history."""
         out, lam_prev = {}, 0.0
         for f in frames:
-            st = dict(lift=self.lift_at(f))
+            st = dict(lift=self.plan["arms"]["measurements"]["loop_lift_m"][f - 1])
             lam = 0.0
             if f >= grab:
                 ls = [solve_lambda(s, self.pinch(s, f), st["lift"], self.gaps, lam_prev) for s in "LR"]

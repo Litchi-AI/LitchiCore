@@ -65,30 +65,49 @@ def build(cfg: dict[str, Any]) -> DemoSetup:
     grid = bag.grid
     mouth = np.flatnonzero(grid["h"] >= shot.BAG_H - 1e-6)  # the film's top row
     triangles = grid["tris"].astype(np.int32)
-    def measure(world, scale):
+
+    def measure(world):
         rows = bag._rows if world == 0 else []
         if len(rows) == bag.recorded:
             return rows
+        trace = bag.trace(world)
+        if not all(np.isfinite(values).all() for values in trace.values()):
+            raise FloatingPointError(f"nonfinite drawstring or contents in world {world}")
         for frame, q in enumerate(bag.samples(world, len(rows)), start=len(rows)+1):
             x = q[bag.start:bag.start+bag.count].astype(np.float64)+bag.origin
             if not np.isfinite(x).all():
                 raise FloatingPointError(f"nonfinite film in world {world}, frame {frame}")
-            inside, deepest, _ = solids.inside(x, float(bag.contents_dz[frame-1])*scale)
-            rows.append(dict(frame=frame, inside=inside, deepest_mm=1000.0*deepest,
+            dz = float(trace["contents_dz"][frame - 1])
+            inside, deepest, _ = solids.inside(x, dz)
+            rows.append(dict(frame=frame, inside=inside, deepest_mm=1000.0*deepest, contents_dz_mm=1000.0*dz,
                              mouth_x_mm=1000.0*float(np.ptp(x[mouth, 0])),
                              mouth_y_mm=1000.0*float(np.ptp(x[mouth, 1])),
                              bottom_mm=1000.0*float(x[:, 2].min()-shot.FLOOR),
                              stretch_p99=stretch_p99(x, bag.rest_pairs, bag.rest_lengths)))
+            if bag.drawstring is not None:
+                rows[-1].update(hem_lift_mm=1000.0*float(trace["loop_lift_m"][frame - 1]),
+                                grip_mask=int(trace["grip_mask"][frame - 1]),
+                                cord_pull_n=float(trace["cord_pull_n"][frame - 1]),
+                                support_n=float(trace["support_n"][frame - 1]))
         return rows
 
     route = RouteB(plan)
 
-    def strings(frame):
-        for side in "LR":
-            for i, (lip, pinch) in enumerate(route.legs(side, frame, bag.spec.grab_frame, bag.states[frame])):
+    def strings(frame, load):
+        for side, sign in zip("LR", (-1, 1), strict=True):
+            if load is None:
+                legs = route.legs(side, frame, bag.spec.grab_frame, bag.states[frame])
+            else:
+                x, y, z, _ = load["lip"]
+                knot = load["left" if side == "L" else "right"] + bag.origin
+                legs = [(bag.origin + [sign*x, dy, z], knot) for dy in (-y, y)]
+            for i, (lip, pinch) in enumerate(legs):
                 cord = trimesh.creation.cylinder(radius=shot.CORD_RADIUS, segment=[lip, pinch], sections=16,
                                                  process=False)
                 yield f"trash_bag/cord_{side}_{i}", cord
+
+    def current_load():
+        return None if bag.drawstring is None else bag.drawstring.state[:1].numpy()[0]
 
     def register(frontend) -> None:
         frontend.add_deformable_mesh("trash_bag/film", bag.film_world().astype(np.float32), triangles,
@@ -103,7 +122,7 @@ def build(cfg: dict[str, Any]) -> DemoSetup:
         worktop.apply_translation([0., -.04, shot.BIN_C[2] - .0275])
         frontend.add_mesh("trash_bag/counter", worktop.vertices, worktop.faces,
                           color=(.35, .39, .38), solid=True)
-        for name, cord in strings(1):
+        for name, cord in strings(1, current_load()):
             frontend.add_deformable_mesh(name, cord.vertices, cord.faces, color=shot.CORD_COLOR, solid=True)
         for i, part in enumerate(plan["arms"]["parts"]):
             frontend.add_mesh(f"trash_bag/robot_{i}", part.vertices, part.faces,
@@ -114,7 +133,7 @@ def build(cfg: dict[str, Any]) -> DemoSetup:
             "task_name": "trash_bag",
             "task_sequence": "draw-drawstring-cinch",
             "physics_backend": "Newton_VBD_film_soft_compression_springs",
-            "hem_driver": "route_B_drawstring_length_conservation",
+            "hem_driver": "offline_motor_knots" if bag.drawstring is None else "CUDA_drawstring_load",
             "arms": plan["arms"]["report"]["model"],
         })
 
@@ -132,7 +151,8 @@ def build(cfg: dict[str, Any]) -> DemoSetup:
         frontend.update_pose("trash_bag/TB_bin", np.zeros(3, dtype=np.float32), _IDENTITY)
         frame = min(bag.frame, bag.frames)
         frontend.update_pose("trash_bag/counter", np.zeros(3), _IDENTITY)
-        for name, cord in strings(frame):
+        load = current_load()
+        for name, cord in strings(frame, load):
             frontend.update_mesh(name, cord.vertices)
             frontend.update_pose(name, np.zeros(3), _IDENTITY)
         poses = plan["arms"]["transforms"][frame - 1]
@@ -140,11 +160,11 @@ def build(cfg: dict[str, Any]) -> DemoSetup:
             transform = poses[part.body]
             frontend.update_pose(f"trash_bag/robot_{i}", transform[:3, 3],
                                  Rotation.from_matrix(transform[:3, :3]).as_quat())
-        row = measure(0, 1.0)[-1] if bag.recorded else None
+        row = measure(0)[-1] if bag.recorded else None
         if row is not None:
             frontend.update_scalar("bag/mouth_x_mm", row["mouth_x_mm"])
             frontend.update_scalar("bag/mouth_y_mm", row["mouth_y_mm"])
-        frontend.update_scalar("bag/hem_lambda", float(bag.states[frame]["lam"]))
+        frontend.update_scalar("bag/hem_lambda", float(bag.states[frame]["lam"] if load is None else load["gather"]))
         frontend.update_scalar("bag/contents_rise_mm", 1000.0 * bag.contents_rise())
 
     def verify():
@@ -152,13 +172,18 @@ def build(cfg: dict[str, Any]) -> DemoSetup:
             raise AssertionError("the trash bag did not advance")
         bag.results, bag.failures = [], {}
         usage = bag.contact_peaks()
-        for world, scale in enumerate(bag.lift_scale.numpy()):
+        for world in range(bag.num_envs):
             try:
-                rows = measure(world, float(scale))
+                rows = measure(world)
             except FloatingPointError as exc:
                 bag.failures[world] = str(exc)
                 continue
             failed = failures(rows, verify_cfg, "max_inside_particles")
+            if len(rows) == shot.FRAMES and bag.drawstring is not None:
+                if any(row["grip_mask"] != 3 for row in rows[bag.spec.grab_frame - 1:]):
+                    failed.append("missed or lost a loop")
+                if rows[-1]["contents_dz_mm"] <= 0.0:
+                    failed.append("contents remain supported by the bin")
             if failed:
                 bag.failures[world] = failed
             bag.results.append(dict(
