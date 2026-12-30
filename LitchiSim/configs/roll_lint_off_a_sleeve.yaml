@@ -6,6 +6,6 @@ render:
   view_up: z
   ovrtx: {default: true}
   camera:
-    position: [-0.15, -0.255, 0.455]
-    look_target: [0.014, -0.017, 0.190]
-    vertical_fov_deg: 33
+    position: [-0.16, -0.210, 0.555]
+    look_target: [0.014, -0.017, 0.230]
+    vertical_fov_deg: 39
