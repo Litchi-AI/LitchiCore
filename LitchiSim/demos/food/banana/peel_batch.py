@@ -226,6 +226,21 @@ class PeelBatch:
                 wp.launch(_pad_targets, self.pressure.shape, inputs=[
                     self.origin, *overrides, b.tool, b.tool_rotation, self.requested, self.invalid,
                 ], device=self.device)
+        self.solve(live, robot)
+        if (tick + 1) % self.stride == 0:
+            slot = (tick + 1) // self.stride - 1
+            wp.launch(_sample_faces, self.centers.shape, inputs=[
+                slot, b.q, b.core_pose, b.tool, self.solver.rest, self.areas, self.centers, self.moved,
+                self.pinch, self.weighted, self.weights,
+            ], device=self.device)
+            wp.launch(_sample_edges, self.first.shape, inputs=[
+                slot, b.q, b.damage, self.solver.pairs, self.solver.edge_faces,
+                self.moved, self.body, self.first, self.peak,
+            ], device=self.device)
+
+    def solve(self, live, robot):
+        """Resolve the measured pad commands, slip and two-way load exchange."""
+        b = self.rows
         wp.launch(_begin_patch, b.captured.shape, inputs=[
             b.grip_owner, b.captured, b.phase, self.slip,
         ], device=self.device)
@@ -241,16 +256,6 @@ class PeelBatch:
         ], device=self.device)
         if robot is not None:
             robot.feedback()
-        if (tick + 1) % self.stride == 0:
-            slot = (tick + 1) // self.stride - 1
-            wp.launch(_sample_faces, self.centers.shape, inputs=[
-                slot, b.q, b.core_pose, b.tool, self.solver.rest, self.areas, self.centers, self.moved,
-                self.pinch, self.weighted, self.weights,
-            ], device=self.device)
-            wp.launch(_sample_edges, self.first.shape, inputs=[
-                slot, b.q, b.damage, self.solver.pairs, self.solver.edge_faces,
-                self.moved, self.body, self.first, self.peak,
-            ], device=self.device)
 
     def _verification_views(self, task):
         """Bound the number of pending mesh queries and keep CUDA in the parent."""

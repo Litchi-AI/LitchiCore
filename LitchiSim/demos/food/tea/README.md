@@ -153,3 +153,97 @@ to check capacity, mixed hand commands and the transfer of live state.
 The test reports the error between repeated native trials separately from
 the error introduced by grouping. A single step cannot verify a complete
 pour or show sustained training speed.
+
+### Policy rollouts with live controls
+
+Use [`TrainingBatch`](training.py) for headless policy learning on CUDA.
+The default `litchisim run tea` scene, grader and full-resolution streaming
+path keep their original resolution and motion controls. Both paths require
+the native tea pack. Run the following from the LitchiSim source root.
+
+```python
+from demos.food.tea.training import TrainingBatch
+
+batch = TrainingBatch(64, "cuda:0", seed=0)
+try:
+    batch.reset(None)
+    for _ in range(batch.horizon):
+        observation = batch.observe()
+        action = batch.nominal_actions()  # replace with a policy(observation)
+        reward, success, failure = batch.step(action)
+        batch.reset(success | failure | (batch.clock >= batch.horizon))
+finally:
+    batch.close()
+```
+
+Each policy step covers 0.1 s in twenty 5 ms substeps. The horizon is
+202 steps. The caller owns termination, timeouts and reset. An omitted
+mask resets all rows. A CUDA boolean mask of shape `[N]` resets only the
+selected rows, including packet contents, pinch state, accounting and local
+clocks. Physics continues if the caller keeps stepping a completed row.
+The local clock selects nominal actions only. A policy may start or stop
+flow at any point. The seed selects a repeatable set of outlet samples
+shared as immutable input by all worlds.
+
+Pass a CUDA float32 tensor of shape `[N, 5]`. Commands are clipped to
+`[-1, 1]`. Nonpositive grip commands open the jaw. Nonpositive flow
+commands stop discharge.
+
+| Index | Action | Physical range |
+| --- | --- | --- |
+| 0 | Combined pinch normal force | Positive part times 36 N. Opening or exceeding the friction budget releases the patch until reset. |
+| 1 | Pad height relative to the initial pinch | ±40 mm, with 0.2 m/s travel limit |
+| 2 | Packet outlet | Positive part times 20 parcels/s. An obstructed mouth stalls discharge. |
+| 3, 4 | Horizontal discharge velocity in pot x and y | Each adds ±1.2 m/s to the source velocity |
+
+Observations are independent CUDA float32 snapshots of shape `[N, 24]`.
+Heights use the pot rim as origin. The third return value from `step`
+is a failure flag. Both flags are boolean tensors of shape `[N]`.
+
+| Columns | Quantities in order |
+| --- | --- |
+| 0–3 | Held flag, pinch height / 40 mm, required traction in N, mean crown height / 40 mm |
+| 4–7 | Mean base clearance over pot floor / 20 mm, mean absolute base speed in m/s, mean inward draw / 20 mm, vertical contact load in N |
+| 8–11 | Fraction of seated panels, fraction of hem outside, cloth containment estimate, fractional outlet charge |
+| 12–15 | Emitted, currently retained, settled and spilled mass as fractions of the full packet |
+| 16–21 | Mean position of emitted parcels divided by 0.118 m and mean velocity in m/s, both in xyz order |
+| 22–23 | Peak current parcel speed in m/s, fraction of packet in transit |
+
+Reward is the change in `seated + 2 * cloth_inside + 10 * retained +
+6 * settled - 20 * spilled`, using the measured fractions. There is no
+time or completion term. Success requires an open grip, seated and outside
+hem fractions of at least 95%, at least 80% cloth containment, the whole
+charge discharged, no unresolved flight, a positive contact load and at
+least 90% of the packet inside, below the upper 100 mm of the pot and
+moving slower than 35 mm/s. More than 10% lost outside the pot 60 mm below
+the rim, a slipped hem, invalid state or excessive parcel speed fails the
+world. A closed outlet alone can never finish.
+
+#### Reduced mechanics and limits
+
+The model samples 16 meridians of the [sewn liner](liner.py). Each has a
+crown mass, a base mass and a coordinate for material sliding over the
+rim. The masses sum to the area times the configured cotton density.
+Tension uses an implicit axial spring with slack in compression. Neighboring
+panels resist shear. The rim and floor provide unilateral support.
+The drawn length follows a capstan friction bound and viscous slip.
+The grip starts acquired and compares the required vertical reaction
+with the available pad friction. Constrained hoop radii and vertical-only
+pin motion omit folds, finger surface contact after release, self-contact,
+lid closure and robot dynamics. Use the native run for fine deformation,
+absolute grip loads and final scene verification.
+
+Fifty equal-mass spherical parcels of radius 11 mm represent the 500
+source leaves. Each carries ten leaf membranes' mass. A metered outlet
+checks clearance before admitting each parcel. After discharge, gravity,
+pair impulses and frictional collisions with the moving liner, rim and
+table determine the trajectories. Contact reactions act on adjacent
+panels, so the load changes the support height. The cavity test uses
+the source profile and current parcel centers. Cloth containment samples
+the projected inner surface with the native ring and floor proportions
+and counts the outside cuff as exterior. This discretization resolves
+neither individual leaf shape nor fine packing.
+
+Run `python -m benchmarks.check_tea_training --device cuda:0` to compare
+strong, weak, held, closed-outlet and deflected pours, check loaded support
+against packet weight and verify partial reset and replay.

@@ -194,6 +194,10 @@ class Upright(UprightBatch):
     def __init__(self, task):
         self.cfg = task.cfg["robot"]
         self.model, self.parts, hands, speeds = pair.assemble(BASES, 0.005, decorate)
+        if "motor_dt_s" in self.cfg:
+            self.model.opt.timestep = self.cfg["motor_dt_s"]
+        if "motor_tolerance" in self.cfg:
+            self.model.opt.tolerance = self.cfg["motor_tolerance"]
         self.servo = pair.Servo(self.model, speeds)
         self.data = self.servo.data
         self.substeps = round(task.dt / self.model.opt.timestep)
@@ -237,7 +241,8 @@ class Upright(UprightBatch):
         start = np.array([-0.0385, 0.0007, 0.083])
         scratch.qpos[29:36] = [0.6, 0.15, 0.45, -2.0, 0.0, 2.0, 0.78]
         samples = []
-        times = np.arange(0.0, self.cfg["duration_s"] + 0.001, 1 / 60)
+        duration = self.cfg.get("reference_duration_s", self.cfg["duration_s"])
+        times = np.arange(0.0, duration + 0.001, 1 / 60)
         for t in times:
             u = np.clip((t - 1.0) / 6.5, 0.0, 1.0)
             if 0.0 < u < 0.08:

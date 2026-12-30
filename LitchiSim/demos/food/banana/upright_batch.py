@@ -10,13 +10,20 @@ from .peel_batch import device_command
 
 @wp.kernel
 def _motor(
-    tick: wp.array[int], target: wp.array2d[wp.vec2], gains: wp.array[wp.vec2],
+    cursor: wp.array[float], rate: wp.array[float], target: wp.array2d[wp.vec2], gains: wp.array[wp.vec2],
     preload: wp.array[float], limits: wp.array[float], action: wp.array2d[float],
     q: wp.array2d[float], v: wp.array2d[float], bias: wp.array2d[float],
     ctrl: wp.array2d[float], peak: wp.array2d[float], invalid: wp.array[int],
 ):
     e, j = wp.tid()
-    goal = target[tick[0], j]
+    # The table samples the desired motion at motor tick midpoints. At
+    # unit speed the ordinary controller still addresses exact table rows.
+    t = wp.clamp(cursor[e] + 0.5 * (rate[e] - 1.0), 0.0, float(target.shape[0] - 1))
+    i = int(t)
+    goal = target[i, j]
+    if rate[e] != 1.0 or t != float(i):
+        goal = wp.lerp(goal, target[wp.min(i + 1, target.shape[0] - 1), j], t - float(i))
+        goal = wp.vec2(goal[0], rate[e] * goal[1])
     error = wp.vec2(goal[0] - q[e, j], goal[1] - v[e, j])
     residual = action[e, j]
     if not wp.isfinite(residual):
@@ -76,19 +83,20 @@ def _contacts(
 @wp.kernel
 def _after_motor(
     v: wp.array2d[float], speeds: wp.array[float], peak: wp.array2d[float],
-    tick: wp.array[int],
+    tick: wp.array[int], cursor: wp.array[float], rate: wp.array[float],
 ):
     e, j = wp.tid()
     wp.atomic_max(peak, e, 1, wp.abs(v[e, j]) / speeds[j])
-    if e == 0 and j == 0:
-        tick[0] += 1
+    if j == 0:
+        tick[e] += 1
+        cursor[e] += rate[e]
 
 
 @wp.kernel
 def _measure(
     fruit: int, frame: wp.mat33, center: wp.vec3, tips: wp.array[int], local: wp.array[wp.vec3],
     x: wp.array2d[wp.vec3], r: wp.array2d[wp.mat33], support: wp.array2d[int],
-    normal: wp.array[float], past_settle: int, stats: wp.array2d[float],
+    normal: wp.array[float], tick: wp.array[int], settle_ticks: int, stats: wp.array2d[float],
     tool: wp.array2d[wp.vec3], rotation: wp.array2d[wp.quat],
 ):
     e = wp.tid()
@@ -101,7 +109,7 @@ def _measure(
         tool[e, j] = inverse * (point - pos)
         rotation[e, j] = wp.quat_from_matrix(inverse * r[e, b])
     z = (frame * (0.5 * (tool[e, 0] + tool[e, 1])))[2]
-    if past_settle != 0:
+    if tick[e] > settle_ticks:
         digits = int(0)
         for j in range(support.shape[1]):
             digits += support[e, j]
@@ -173,7 +181,10 @@ class UprightBatch:
         with wp.ScopedDevice(dev):
             # Only desired joint angles/rates are tabulated. Measured joint,
             # fingertip and fruit trajectories come from the Newton solve.
-            times = (np.arange(len(task.batch.times) * self.substeps) + 0.5) * self.rigid.dt
+            samples = len(task.batch.times) * self.substeps
+            if "reference_duration_s" in self.cfg:
+                samples = round(self.cfg["reference_duration_s"] / self.rigid.dt)
+            times = (np.arange(samples) + 0.5) * self.rigid.dt
             desired = np.stack((self.reference(times), self.reference(times, 1)), axis=-1)
             self.target = wp.array(desired, dtype=wp.vec2)
             self.gains = wp.array(np.column_stack((self.servo.kp, self.servo.kd)), dtype=wp.vec2)
@@ -184,7 +195,9 @@ class UprightBatch:
             self.offsets = wp.array(np.asarray([p for _, p in self.tips]), dtype=wp.vec3)
             channels, digits = _contact_channels(self.model)
             self.channels = wp.array(channels, dtype=int)
-            self.tick = wp.zeros(1, dtype=int)
+            self.tick = wp.zeros(n, dtype=int)
+            self.cursor = wp.zeros(n, dtype=float)
+            self.rate = wp.ones(n, dtype=float)
             self.action = wp.zeros((n, self.model.nu), dtype=float)
             self.invalid = wp.zeros(n, dtype=int)
             self.peak = wp.zeros((n, 3), dtype=float)
@@ -200,7 +213,8 @@ class UprightBatch:
         self.rigid.reset()
         self.rigid.data.qacc_warmstart.zero_()
         self.rigid.data.overflow.zero_()
-        for buf in (self.tick, self.action, self.invalid, self.peak, self.reaction, self.net,
+        self.rate.fill_(1.0)
+        for buf in (self.tick, self.cursor, self.action, self.invalid, self.peak, self.reaction, self.net,
                     self.cross, self.support, self.normal, self.stats):
             buf.zero_()
         self.stats[:, 0].fill_(float(self.support.shape[1]))
@@ -212,7 +226,7 @@ class UprightBatch:
     def _motor_step(self):
         d = self.rigid.data
         wp.launch(_motor, self.action.shape, inputs=[
-            self.tick, self.target, self.gains, self.bias_torque, self.limits, self.action,
+            self.cursor, self.rate, self.target, self.gains, self.bias_torque, self.limits, self.action,
             d.qpos, d.qvel, d.qfrc_bias, d.ctrl, self.peak, self.invalid,
         ], device=self.device)
         wp.launch(_wrenches, self.n, inputs=[
@@ -228,7 +242,7 @@ class UprightBatch:
             self.channels, self.cross, self.support, self.normal,
         ], device=self.device)
         wp.launch(_after_motor, self.action.shape, inputs=[
-            d.qvel, self.speeds, self.peak, self.tick,
+            d.qvel, self.speeds, self.peak, self.tick, self.cursor, self.rate,
         ], device=self.device)
 
     def advance(self, t, inputs):
@@ -237,15 +251,24 @@ class UprightBatch:
             self.action.zero_()
         else:
             device_command(residual, self.action, "motor_torque_nm")
+        self.integrate(t)
+
+    def integrate(self, t=None):
+        """Advance held device controls and measure both fingers on the fruit."""
         for _ in range(self.substeps):
             self.rigid.step(self._motor_step)
         self.measure(t)
 
     def measure(self, t):
         d, b = self.rigid.data, self.shell.worlds
+        # The demo supplies its original pre-step time. Training has
+        # independent clocks and can reset any row between policy calls.
+        settle = round(0.2 / self.rigid.dt) + self.substeps
+        if t is not None:
+            settle = -1 if t > 0.2 else 2147483647
         wp.launch(_measure, self.n, inputs=[
             self.fruit_id, self.frame, self.center, self.bodies, self.offsets,
-            d.xpos, d.xmat, self.support, self.normal, int(t > 0.2), self.stats,
+            d.xpos, d.xmat, self.support, self.normal, self.tick, settle, self.stats,
             b.tool, b.tool_rotation,
         ], device=self.device)
 

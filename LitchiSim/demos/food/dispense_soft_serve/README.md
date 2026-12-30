@@ -166,3 +166,65 @@ Wave use the shared workcell assets and their existing source/license records;
 the official right hand adapter uses Sharpa revision 6eea427. All runtime payloads
 are declared by the demo's entry in `data/asset_manifest.json` and fetched through
 the CLI. No external run-host files are needed.
+
+## CUDA training batch
+
+[TrainingBatch](training.py) isolates the draw and catch with the cup
+already in hand. The default robot, capture and native delivery audit
+remain separate. The batch uses the original Newton hinge and pressure
+dependent gate friction at 2 kHz. A rate-limited compliant pad contacts
+the upper support point of the rotating ellipsoidal lever knob. The
+resulting hinge angle sets rack travel. The same [three-section
+inversion](online.py) integrates the valve flux from a finite supply
+of 230 mL. The pad commands a position and cannot pull the lever back.
+
+Instantiate `TrainingBatch(num_envs, device, seed=0)` on CUDA and call
+`reset(None)` initially. A CUDA boolean vector selects worlds for reset.
+Seeded initial cup offsets repeat on reset. Each `step(actions)` advances
+80 ms. CUDA float32 actions in [-1, 1] command vertical pad displacement
+(15 mm clearance to 65 mm down, zero at first contact), hand velocity
+along x, y and z (100 mm/s on each axis), and grip normal force (0–10 N).
+`nominal_actions()` circles the cup in response to measured flow integral,
+lowers it with the growing surface and releases the pad.
+
+The [material model](../../../src/litchisim/engine/backend/custom/extrusion_batch.py)
+uses the area-equivalent cap outlet as the inlet to the exterior domain.
+Every 10 ms the added volume becomes nine equal-volume samples with axial
+velocity from the measured flux. Gravity advances them until they hit a
+surface or miss the cup. A 12 by 12 grid of 6 mm cells resolves the tapered
+inner shell, fill height and rim. Gravity and compression by the die drive
+conservative Bingham spreading above yield. Material crossing the open rim
+is lost. Each impact transfers vertical momentum. Load, cup and fill weight
+and commanded acceleration determine the required grip force. A Coulomb
+limit allows axial slip, which changes the next contact geometry. The
+hydraulic integral and inventories use float64. Tool motion and stresses
+use float32. This reduction omits star flutes, cap prefill, strand tension,
+overhangs, individual fingers and tumbling after loss of grip.
+
+`observe()` returns one 32-value float32 row per world. Columns 0–6 give
+pressure, remaining supply, angle, angular velocity, pad travel, normal
+force and flow. Columns 7–19 give dose, retained, airborne and lost volume,
+support load, peak height, clearance, centroid and four quadrant totals.
+Columns 20–31 give cup x, y, distance below the nozzle, velocity, slip,
+required load, grip capacity, two spread measures and die load. Quantities
+use task scales, with 210 mL as the dose scale.
+
+The return tuple contains float32 reward and boolean success and failure
+vectors. Reward measures changes in retained dose, quadrant coverage,
+alignment, clearance, closure, lost material and grip slip. Success requires
+over 189 mL and at most 231 mL captured with under 4.2 mL lost, over
+16.8 mL per quadrant, material above the rim, no ongoing draw, negligible
+airborne volume, a released lever near rest, more than 25 mm clearance
+and a supported cup. Spill over 10.5 mL, slip of at least 2 mm, excess
+volume or invalid physics fails. The caller handles the 150-step timeout
+and all resets. Release the batch with `close()`.
+
+Run the following checks from the project root with CUDA, Warp, Newton and
+Torch installed. The first checks selective recovery, independent controls,
+a scalar pressure comparison and failed deliveries. The second times
+complete episodes with variable inputs and checks the final inventory.
+
+```bash
+python -m benchmarks.check_extrusion_training dispense-soft-serve
+python -m benchmarks.check_extrusion_training dispense-soft-serve --num-envs 4096
+```

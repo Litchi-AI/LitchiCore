@@ -220,3 +220,65 @@ only reads the recorded trajectory.
 | `--viscosity 35` | Double the bore viscosity and resolved viscosity scale. |
 | `--young-pa 5000000000` | Quadruple the elastic modulus of the filaments. |
 | `--cohesion-n-m 0` | Disable the extra short-range interaction, retaining MPM stresses. |
+
+## CUDA training batch
+
+[TrainingBatch](training.py) starts at the dispensing part of the task with
+an upright brush and a downward-facing, held tube. The default CLI, pickup,
+withdrawal tests and original MPM grading above remain separate. This batch
+isolates the 6 g squeeze wall, its travel limits, spring and damping in
+Newton at 2,500 Hz. A compliant finger presses the panel. The measured
+stroke drives the same [reservoir](online.py) with yield, gravity head,
+pressure feedback on the wall and a finite 2.38 mL supply.
+
+Instantiate `TrainingBatch(num_envs, device, seed=0)` on CUDA. Call
+`reset(None)` before the first observation or pass a device boolean vector
+to restore selected worlds. Seeded initial nozzle offsets repeat on reset.
+Each `step(actions)` advances 40 ms, with four 10 ms material exchanges.
+Actions are CUDA float32 rows in [-1, 1]. The first commands pad travel
+from 1 mm of clearance to 5 mm of compression, with zero at contact.
+The other three command nozzle velocity along the brush, across it and
+upward, scaled to 24, 24 and 45 mm/s. The pad approaches at up to 5 mm/s
+and retracts at up to 12 mm/s. `nominal_actions()` uses measured discharge
+to sweep the nozzle, ease the squeeze and lift.
+
+The [material model](../../../src/litchisim/engine/backend/custom/extrusion_batch.py)
+uses the outlet as its control surface. Each positive dose increment
+feeds nine equal-volume samples across the bore. They inherit nozzle
+motion and axial flux velocity, fall under gravity, and transfer mass
+and normal momentum on impact. A 14 by 6 grid of 2 mm cells follows the
+brush. Gravity and pressure under the die drive conservative flow across
+cell faces when basal stress exceeds the paste yield stress. Volume beyond
+the open edges is lost. Weight, impact, die compression and direct contact
+load a damped patch of ten tufts with stiffness from [the beam model](tufts.py).
+Its deflection moves the receiving surface on the next exchange.
+Hydraulic volume and cell inventories use float64. Tool motion and stresses
+use float32. This reduction omits the primed bore, strand tension, individual
+filament motion, free grasps, tilt and counter dynamics.
+
+`observe()` returns one 32-value float32 row per world. Columns 0–6 report
+pressure, remaining supply, wall position and velocity, pad travel,
+normal force and flow. Columns 7–19 give dose, retained, airborne and lost
+volume, support load, peak height, clearance, centroid and four longitudinal
+dose bins. Columns 20–31 give nozzle position and velocity, tuft deflection,
+span, two spread measures, die load and gravity head. Quantities use task
+scales, with 0.40 mL as the dose scale.
+
+The return tuple contains float32 reward and boolean success and failure
+vectors. Reward measures the change in coverage, retained dose, clearance,
+alignment and losses. Success requires 0.24–0.70 mL retained, over 90%
+capture, more than 13 mm of span and 3 mm of axial standard deviation,
+support above 2 mN, negligible airborne material, stopped flow, a released
+pad and over 12 mm clearance. Large losses, excess dose, excessive die load
+and invalid physics fail. The caller handles the 96-step timeout and all
+resets. Release the batch with `close()`.
+
+Run these checks from the project root with the CUDA, Warp, Newton and Torch
+dependencies installed. The first exercises masked recovery, actuator
+variation, a scalar hydraulic comparison and negative controls. The second
+times complete episodes with variable inputs and reports final inventories.
+
+```bash
+python -m benchmarks.check_extrusion_training toothpaste
+python -m benchmarks.check_extrusion_training toothpaste --num-envs 4096
+```

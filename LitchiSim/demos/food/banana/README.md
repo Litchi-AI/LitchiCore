@@ -97,8 +97,122 @@ In upright mode `setup.runtime_backend` is the coupled scene. Its
 actuated mechanisms and free fruit in MJCF order. Use `scene.reset()`
 for a synchronized full-batch restart. This restores both solvers, the
 motor clock, preload, grip, filtered load, damage and observations.
-All worlds advance on the same clock. Partial resets are unsupported.
+The demo runner advances all rows together. Use the training batch below
+for per-world control clocks and partial resets.
 Read `scene.batch.results` and `scene.batch.failures` after verification.
+
+## CUDA training batch
+
+[TrainingBatch](training.py) combines the two actuated arms, a free fruit
+and a breakable shell. Each world has its own input cursor and motor clock.
+The six policy inputs set a reference speed, three torque offsets and two
+pad preloads. The measured fingers, shell contact and returned forces
+determine whether the hand misses, slips or peels.
+
+```python
+from demos.food.banana.training import TrainingBatch
+
+batch = TrainingBatch(8, "cuda:0", seed=0)
+try:
+    batch.reset(None)
+    obs = batch.observe()
+    action = batch.nominal_actions()
+    action[1, 2] = 1.0  # lift the pinch away from the stem in one world
+    for _ in range(batch.horizon):
+        reward, success, failure = batch.step(action)
+        obs = batch.observe()
+        # The caller owns episode ends, timeouts and selective reset.
+finally:
+    batch.close()
+```
+
+Inputs are float32 CUDA tensors of shape `(N, 6)` in `[-1, 1]`. The
+nominal row is `[1, 0, 0, 0, 1, 1]`. Starting poses are fixed for
+matched trials. The constructor accepts a seed for the shared interface.
+There is no randomization in the batch. The simulator returns float32
+rewards and two Boolean flags, each of shape `(N,)`. Reset any subset
+with a Boolean CUDA mask of shape `(N,)` or use `None` for all rows.
+Reset restores the initial motor state, bias, solver warm starts, skin
+geometry, fracture history, friction anchors, moments, load filter,
+observations and reward potential. The next solve rebuilds the
+contact lists. CUDA events order simulator work against the caller's
+current PyTorch stream.
+
+| Index | Command |
+| --- | --- |
+| 0 | IK reference rate `min(2, 1.5 * (1 + a))`. A value of −1 holds the current reference while the physical simulation continues. |
+| 1 | Right arm joint 1 torque, ±32 N m. |
+| 2 | Opposing right arm joint 2 and 4 torques, −80 and +80 N m times the action. |
+| 3 | Right arm joint 7 torque, ±6 N m. |
+| 4, 5 | Thumb and index force limits, independently mapped from 0 to 5 N. Zero force releases that pad. |
+
+The residual torques use a first-order filter with gain 0.06 per shell
+command before normal motor saturation. The capture interval follows
+the input cursor on the original eight-second IK reference. Stopping
+the reference does not freeze an existing crack or maintain a grip
+without contact. The reference reaches its final pose after four seconds
+at maximum rate. Continuing to pull after a successful state can cause
+additional damage.
+
+`observe()` returns a float32 CUDA tensor of shape `(N, 44)`. The two-pad
+channels use thumb then index. The tool coordinates are in the upright
+fruit frame. Distances in the table are divisors for normalization.
+
+| Zero-based columns | Measurement |
+| --- | --- |
+| 0–5 | Midpoint offset from the stem grasp center / 100 mm and index-minus-thumb span / 20 mm. |
+| 6–17 | Two pad velocities / 0.2 m/s, then two filtered reaction vectors in N. |
+| 18–23 | Active corners / 16, force limits / 5 N and maximum anchor slip / 6 mm per pad. |
+| 24–31 | Core translation in mm, vector part of its quaternion times 20, support force / 25 N and loaded digit count / 5. |
+| 32–39 | Broken edges / 32, longitudinal reach / 100 mm, detached bond area fraction, released area displaced over 8 mm, distal bond loss, downward draw / 100 mm, longitudinal crack length fraction and maximum triangle edge stretch. |
+| 40–43 | Requested rate / 2, fraction of the reference traversed and the nearest shell gap / 20 mm at each pad. |
+
+### Physical score and resolution
+
+Reward is the change in a potential computed from surface proximity,
+active grip, longitudinal fracture, displacement of released material,
+pull distance, slip, core drift, excessive stretch and unintended tearing.
+There is no clock term or terminal bonus. A successful row has both
+pads gripping, at least three supporting digits, 55–95 mm of longitudinal
+crack reach, at least 85% longitudinal crack length in the body, at least
+8% lifted bond area and at least 90 mm of draw. Failure includes an empty
+pinch more than 40 mm from the grasp center, arm collision, a speed
+violation, over 5 mm drift or 5 degrees tilt, excessive reach, distal
+loss above 1.5%, stretch above 2.5 or solver errors. A paused hand can
+time out without either flag. The policy horizon is 200 steps at 40 Hz.
+
+Each policy step covers six shell commands at 240 Hz with four motor
+steps per command. The training preset uses a 960 Hz motor solve with
+tolerance `1e-7`, the second native mesh reduction (1,680 corners),
+seven shell substeps and ten XPBD iterations. Material, grip and slip laws
+are shared with the upright demo. Coarser edges change the available
+crack paths and can release a substantially wider flap. Online lifted
+area is a bond-weighted displacement measurement. The original offline
+grade also measures flesh exposure, patch continuity, the moving band
+and shell connectivity. Use the full demo settings and grade when
+comparing against the original task.
+
+### Regression and timing
+
+Run the [training benchmark](../../../benchmarks/banana_training.py)
+from the project root with the demo assets, CUDA runtime and an existing
+output directory. The mixed test checks contact, miss, slip, independent
+pad release, force balance, return loads, paused input, CUDA transfer
+guards, selective reset and replay. Timing varies the first right arm
+joint residual from 0 to 0.1 N m and includes the complete scene,
+policy observations and scores. It integrates all 200 steps even
+after a terminal state. Reports distinguish first terminal outcomes
+from final states and compute the additional offline geometry grade
+on world zero. Setup, two warmup steps, resets and offline readbacks
+are outside the synchronized timing windows.
+
+```sh
+python -m benchmarks.banana_training --check --output "$OUT/controls.json"
+for n in 1 64 512 4096
+do
+  python -m benchmarks.banana_training --num-envs "$n" --output "$OUT/training-$n.json"
+done
+```
 
 ## Implementation
 
