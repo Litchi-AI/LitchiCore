@@ -214,11 +214,28 @@ done
 The reported rate counts one heat update per mechanical substep on frozen
 positions. It excludes MPM mechanics, rigid body motion and rendering.
 
+### Contact and loading controls
+
+Run `python -m benchmarks.check_material_feedback --worlds 4096` to test
+overlapping grain workspaces, unequal-mass cloth, blade speed under load
+and irreversible snow damage. These are small CUDA kernel fixtures.
+Run `python -m benchmarks.check_patch_grip --case tea` and
+`python -m benchmarks.check_patch_grip --case plastic_bag` for mixed grasp
+commands in two native environments, followed by release and reset.
+
+Run `python -m benchmarks.check_snow_drive` to build two full-resolution
+snow patches, advance them with opposed commands, reset one world, swap
+commands and check native history and full reset. The probe intercepts
+Python-visible Warp array reads during steps and the masked reset. The
+solver checks sparse capacity at the observation boundary. Run the
+headless `shovel-snow` demo separately for complete throw acceptance.
+
 ### Granular bag feed
 
 Run `python -m benchmarks.check_granular_feed --device cuda:0` to check the
 native two-way coupling with early grain arrivals. The check covers blocked
-outlets, simultaneous births, device-resident stepping and material masks.
+outlets, simultaneous births, device-resident stepping, material masks
+and a unilateral grip release.
 The [complete fill and lift](../demos/laboratory/granular_bag/README.md)
 uses the original schedule. Verify the full episode separately, including
 emitted mass, wall motion and contact feedback. A single coupled grid does

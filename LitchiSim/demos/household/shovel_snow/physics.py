@@ -18,12 +18,16 @@ plastic volume strain passes the fracture strain become cohesionless frictional 
 """
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import warp as wp
 from scipy.spatial.transform import Rotation
 
+from litchisim.engine.backend.custom.device import cuda_device
 from litchisim.engine.backend.newton_mpm import MPMMaterialSpec, NewtonMPMSolver, ParticleVolumeSpec
 
+from .drive import BladeLoads, PathDrive
 from .shovel import ShovelSpec, collider_mesh
 from .snowpack import cover_height, in_patch, in_pile
 
@@ -64,24 +68,37 @@ class SnowPatchSolver(NewtonMPMSolver):
         volume = ParticleVolumeSpec(center=tuple(self._origin), radius_xy=1.0,
                                     half_height=0.5 * snow_cfg["depth"], density=float(snow_cfg["density"]))
         material = MPMMaterialSpec(**{k: float(snow_cfg[k]) for k in _MATERIAL_KEYS})
+        # Rebuild around moving material. A padded box can silently leave
+        # airborne particles unbinned after a long throw.
+        kwargs["solver_options"] = dict(grid_type="sparse", grid_padding=0,
+                                         max_leaf_node_count=4096*kwargs.get("num_envs", 1))
         super().__init__(volume, material, None, ground_box_extents=(10.0, 10.0, 0.2), **kwargs)
         # Newton discovers the colliders as [static shapes (the paving), each body with shapes (the shovel)].
         # Re-register them with the snow/paving bond: a cohesive interface (adhesion, Pa) under Coulomb friction.
-        if self.model.body_count != 1:
-            raise ValueError("shovel_snow: expected exactly one kinematic body (the shovel)")
+        if self.model.body_count != self.num_envs:
+            raise ValueError("shovel_snow: expected one shovel body per world")
+        # Native collider order can differ from the world/body order.
+        ground = self.solver.collider_body_index.numpy() < 0
         self.solver.setup_collider(
-            collider_adhesion=[float(snow_cfg["ground_adhesion"]), float(snow_cfg["shovel_adhesion"])],
+            collider_adhesion=np.where(ground, snow_cfg["ground_adhesion"], snow_cfg["shovel_adhesion"]).tolist(),
             # One-millimetre projection clearance covers the linearized moving
             # boundary error, without changing the physical 5 mm blade geometry.
-            collider_projection_threshold=[0.0, -0.001],
+            collider_projection_threshold=np.where(ground, 0.0, -0.001).tolist(),
             body_mass=wp.zeros_like(self.model.body_mass), body_q=self.state_0.body_q)
         jp0 = float(snow_cfg["initial_jp"])
+        self.model.mpm.particle_Jp.fill_(jp0)
         self.state_0.mpm.particle_Jp.fill_(jp0)
         self.state_1.mpm.particle_Jp.fill_(jp0)
         self._vary_strength(float(snow_cfg["strength_cov"]), float(snow_cfg["strength_length"]))
 
+    # Fracture changes strength but leaves the elastic modulus and active set intact.
+    make_solver = staticmethod(NewtonMPMSolver.make_compliant_solver)
+
     def out_of_grid_count(self, positions: np.ndarray) -> int:
-        """Newton leaves particles outside the fixed grid unbinned on subsequent steps."""
+        """Reject any accumulated sparse rebuild failure or particle outside a fixed box."""
+        if self.solver.grid_type == "sparse":
+            self.solver.check_sparse_grid_rebuild_status()
+            return 0
         grid = self.solver._scratchpad.grid
         outside = (positions < np.asarray(grid.bounds_lo)) | (positions > np.asarray(grid.bounds_hi))
         return int(np.count_nonzero(np.any(outside, axis=1)))
@@ -112,6 +129,16 @@ class SnowPatchSolver(NewtonMPMSolver):
         pts = self._frame.apply(pts[keep]) + self._origin
         if len(pts) == 0:
             raise ValueError("shovel_snow: the snow patch contains no particles")
+        # Each of two native states stores at least q, qd, the velocity
+        # gradient, elastic strain, stress and Jp. The model also retains q,
+        # qd, mass and inverse mass. Check before the builder
+        # replicates particle lists on the host. Grids need additional space.
+        device = cuda_device(wp.get_device())
+        state_floats = 3 + 3 + 9 + 9 + 9 + 1
+        required = len(pts) * self.num_envs * (2 * state_floats + 8) * 4
+        if required > device.total_memory:
+            raise MemoryError(f"{self.num_envs} snow worlds require at least {required} bytes "
+                              f"for particle states alone, device capacity is {device.total_memory}")
         # Density scatters with the strength field (same positions and seed), mean unchanged.
         mass = h ** 3 * spec.density * np.ones(len(pts))
         mass *= _field(pts, float(cfg["density_cov"]), float(cfg["strength_length"]))
@@ -200,15 +227,52 @@ class SinterBondDamage:
         return float(self.broken.numpy().mean())
 
 
-class ShovelBoundary:
-    """Kinematic shovel solid driven by ``pose_fn(t) -> (position, rotation matrix)``."""
+@wp.kernel(enable_backward=False)
+def _restore(mask: wp.array(dtype=wp.bool), initial: wp.array(dtype=Any), state: wp.array(dtype=Any)):
+    i = wp.tid()
+    if mask[i // (state.shape[0] // mask.shape[0])]:
+        state[i] = initial[i]
 
-    def __init__(self, spec: ShovelSpec, pose_fn, *, friction: float, sub_dt: float):
+
+@wp.kernel(enable_backward=False)
+def _reset_motion(mask: wp.array(dtype=wp.bool), native_mask: wp.array(dtype=wp.bool),
+                  phase: wp.array(dtype=float), rate: wp.array(dtype=float), command: wp.array(dtype=float),
+                  peak: wp.array(dtype=float), linear: wp.array(dtype=wp.vec3), angular: wp.array(dtype=wp.vec3),
+                  discard: wp.array(dtype=wp.bool)):
+    e = wp.tid()
+    native_mask[e] = mask[e]
+    if e == 0 and native_mask.shape[0] > mask.shape[0]:
+        # A model without replication can have global (-1) particles.
+        native_mask[mask.shape[0]] = mask.shape[0] == 1 and mask[0]
+    if mask[e]:
+        phase[e] = 0.0
+        rate[e] = 0.0
+        command[e] = 1.0
+        peak[e] = 0.0
+        linear[e] = wp.vec3(0.0)
+        angular[e] = wp.vec3(0.0)
+        discard[e] = True
+
+
+@wp.kernel(enable_backward=False)
+def _invalidate_load(discard: wp.array(dtype=wp.bool),
+                     linear: wp.array(dtype=wp.vec3), angular: wp.array(dtype=wp.vec3)):
+    e = wp.tid()
+    if discard[e]:
+        linear[e] = wp.vec3(0.0)
+        angular[e] = wp.vec3(0.0)
+        discard[e] = False
+
+
+class ShovelBoundary:
+    """Contact impulses regulate progress along the two hands' common FK path."""
+
+    def __init__(self, spec: ShovelSpec, pose_fn, *, friction: float, sub_dt: float, duration, params):
         self.spec = spec
         self.pose_fn = pose_fn
         self.friction = float(friction)
         self.sub_dt = float(sub_dt)
-        self.time = 0.0
+        self.duration, self.params = duration, params
         self.frozen = True        # warm-up: the shovel rests at its start pose
         self.body = None
         self.mesh = collider_mesh(spec)
@@ -224,31 +288,64 @@ class ShovelBoundary:
 
     def bind(self, model, state_0, state_1) -> None:
         self.states = (state_0, state_1)
-        self.n_bodies = int(model.body_count)
+        self.drive = PathDrive(self.pose_fn, self.duration, self.params, model.device, model.body_count)
+        self.load = BladeLoads(model)
+        self.started = False
 
-    def _xform(self, p, R):
-        row = np.zeros((self.n_bodies, 7), np.float32)
-        row[:, 6] = 1.0
-        row[self.body, :3] = p
-        row[self.body, 3:] = Rotation.from_matrix(R).as_quat()
-        return row
+    def connect(self, solver, damage):
+        """Keep the authored pre-settling material and geometric state on device."""
+        self.solver = solver
+        self.native = solver.solver
+        self.damage = damage
+        model = solver.model
+        self._native_mask = wp.zeros(model.world_count + 1, dtype=wp.bool, device=model.device)
+        self._all = wp.ones(self.drive.n, dtype=wp.bool, device=model.device)
+        self._discard = wp.zeros_like(self._all)
+        fields = (damage.broken, model.mpm.yield_pressure, model.mpm.yield_stress,
+                  model.mpm.tensile_yield_ratio, model.mpm.hardening)
+        self._initial = [(wp.clone(x), x) for x in fields]
+        for name in ("particle_q", "particle_qd", "body_q", "body_qd"):
+            self._initial.extend((getattr(model, name), getattr(state, name)) for state in self.states)
+
+    def reset(self, mask=None):
+        """Reset selected physical worlds before settling. Recorder clocks belong to the demo."""
+        drive = self.drive
+        selected = self._native_mask if mask is not None else None
+        if mask is None:
+            mask = self._all
+        elif drive.n == 1:
+            # A single Newton sparse grid has no per-world partition offsets.
+            raise ValueError("use reset() for a single shovel world")
+        if (not isinstance(mask, wp.array) or mask.dtype != wp.bool
+                or mask.shape != (drive.n,) or mask.device != drive.device):
+            raise ValueError(f"expected {drive.n} boolean reset flags on {drive.device}")
+        wp.launch(_reset_motion, drive.n, device=drive.device, inputs=[
+            mask, self._native_mask, drive.phase, drive.rate, drive.command, drive.peak,
+            self.load.linear, self.load.angular, self._discard])
+        for source, target in self._initial:
+            wp.launch(_restore, len(target), device=drive.device, inputs=[mask, source, target])
+        # Newton owns elastic strains, Jp, contact warm starts and collider history.
+        for state in (self.solver.state_1, self.solver.state_0):
+            self.native.reset(state, world_mask=selected)
+
+    def advance(self, command):
+        """Training step independent of the synchronized gallery recorder and its horizon."""
+        self.drive.set_command(command)
+        self.frozen = False
+        self.solver.step()
+        self.measure(self.solver.state_0)
+
+    def measure(self, state):
+        self.load.measure(self.native, state)
+        wp.launch(_invalidate_load, self.drive.n, device=self.drive.device, inputs=[
+            self._discard, self.load.linear, self.load.angular])
 
     def before_substep(self, state, dt: float) -> None:
-        t0 = self.time
-        t1 = t0 if self.frozen else t0 + dt
-        p0, R0 = self.pose_fn(t0)
-        p1, R1 = self.pose_fn(t1)
+        if self.started and not self.frozen:
+            self.measure(state)
+        self.started = True
         other = self.states[1] if state is self.states[0] else self.states[0]
-        state.body_q.assign(self._xform(p0, R0))
-        # Newton project_outside extrapolates from this pose by velocity * dt.
-        # Giving it the end pose would advance the contact boundary twice.
-        other.body_q.assign(self._xform(p0, R0))
-        qd = np.zeros((self.n_bodies, 6), np.float32)
-        qd[self.body, :3] = (p1 - p0) / dt
-        qd[self.body, 3:] = Rotation.from_matrix(R1 @ R0.T).as_rotvec() / dt
-        state.body_qd.assign(qd)
-        other.body_qd.assign(qd)
-        self.time = t1
+        self.drive.advance(dt, self.frozen, self.load.linear, self.load.angular, self.body, state, other)
 
 
 __all__ = ["ShovelBoundary", "SinterBondDamage", "SnowPatchSolver"]

@@ -3,7 +3,7 @@
 The dual FR3 + Sharpa Wave robot shovels cold, wind-packed snow from a paved front walk with an 18-inch poly
 combo snow shovel: it slides the blade under one bite, lifts it so the bite breaks off, swings aside and
 tips the load off the lip toward a windrow beside the cleared lane. The snow is Newton implicit MPM; the
-shovel is a kinematic MPM boundary held by the robot's hands.
+hands move a closed shovel boundary along a path whose speed responds to snow loads.
 
 [![Shovel snow](../../../media/demos/shovel-snow.gif)](../../../media/demos/shovel-snow.mp4)
 
@@ -37,7 +37,7 @@ even when the throw misses its targets.
 The `[verify]` line reports snow mass on the blade before the fling
 (`carried_kg`), the fraction of it that left the blade after the fling, the median landing distance beyond
 the lane edge, the peak and 95th-percentile snow load on the shovel, the bond-broken fraction, the lowest
-particle height, the count outside the fixed grid (`out_of_grid_particles`) and the arm audit
+particle height, grid validity (`out_of_grid_particles`), drive load, path time and the arm audit
 (joint-limit margin as a fraction of each range, joint speed relative to the FR3 limits). Check times
 and lane width are in the config's `verify` section.
 
@@ -47,6 +47,7 @@ and lane width are in the config's `verify` section.
 | --- | --- |
 | [`scene.py`](scene.py) | Builds the task for the shared runner: motion plan, solver, frontends, checks. |
 | [`physics.py`](physics.py) | `SnowPatchSolver`, `SinterBondDamage` and `ShovelBoundary` on the shared MPM solver. |
+| [`drive.py`](drive.py) | CUDA path interpolation, motor dynamics and blade impulse reduction. |
 | [`snowpack.py`](snowpack.py) | Snow-cover height and windrow, shared by the particle sampler and the static set. |
 | [`shovel.py`](shovel.py) | Procedural shovel geometry, grip frames and the prebuilt collider loader. |
 | [`motion.py`](motion.py) | Shovel beats, two-hand grips, dual-arm IK with null-space joint centring. |
@@ -89,16 +90,42 @@ again on re-compaction. The bottom centimetre starts bond-free and is frozen to 
 | Shovel-snow friction | 0.15 | polyethylene on cold dry snow, kinetic 0.05-0.2 (Colbeck 1992) |
 
 Numerics: 10 mm grid with 8 particles per cell (5 mm spacing), public step 1/60 s with 20 substeps
-(1/1200 s), 0.5 s settling before the motion. The fixed grid extends 96 cells beyond the initial snow.
+(1/1200 s), 0.5 s settling before the motion. The sparse grid follows the material, including airborne particles.
 
 **Shovel.** [`shovel.py`](shovel.py) builds the blade (curved sheet, rims, ribs, wear strip), shaft and
 D-grip from the dimensions of 18-inch poly combo shovels (True Temper 1627200, Suncast SC135010).
 `ShovelBoundary` is an `MPMModelExtension`: a kinematic body carrying the closed 5 mm blade, rims, ribs,
 wear strip and lower shaft as one manifold mesh collider. Before every substep it sets the pose from the
-right hand's forward kinematics and the matching rigid velocity in both state buffers, because Newton's
+right hand's sampled forward kinematics and the matching rigid velocity in both state buffers, because Newton's
 particle projection extrapolates to the substep end. Three iterations of Newton's contact projection resolve
 blade and rib corners, and a 1 mm projection clearance covers the linearized moving-boundary error. The
-snow load on the shovel is measured from the solver's collider impulses (shared `BatchedImpulseReducer`).
+snow load on each blade comes from Newton's contact impulses. The drive reduces their linear
+and angular components, translates the moment to the blade origin and projects both onto the
+local path tangent by virtual work.
+
+**Training control.** The shared path table samples forward kinematics at 240 Hz. Each world
+has its own path time, motor speed and command. The 180 N stall load, 40 ms response and
+0.20 m rotation radius are model parameters. The force-speed curve is proportional to
+command minus speed. A zero command brakes with finite force. Resistance can stall the motion
+and assisting loads can overcome the brake. Forward speed is capped at the audited nominal rate.
+The blade moves at the realized speed. The initial idle interval is 0.2 s so that load-dependent delays
+can accumulate during the stroke. Carry and throw checks still use simulation time.
+
+Set `sim.num_envs` to create identical starting patches on separate Newton grids. For synchronized
+recording, pass a CUDA float32 array of shape `(num_envs,)` as `inputs["drive"]`, with values from
+zero to one. Omission retains the previous command, initially full speed. The recorder shows
+world zero. Verification reports that world's metrics and the failed indices across all worlds.
+A sparse-grid capacity failure invalidates the batch.
+
+For training outside the recorder, use `setup.runtime_backend.advance(command)` and inspect
+`drive.phase`, `drive.rate`, `load.linear`, `load.angular` and `damage.broken` on that backend.
+The load arrays contain impulses from the last MPM substep. At an observation boundary,
+call `native.check_sparse_grid_rebuild_status()` before accepting a rollout or resetting it.
+`reset()` resets the whole batch or a single scene. For multi-world training,
+`reset(mask)` accepts a CUDA boolean per world. It restores the authored pre-settling patch,
+basal damage, material strengths, both state buffers, motor and native warm starts. Hold
+the drive at zero to settle a restarted patch while its neighbors continue. The gallery
+recorder and its timed scoring windows belong to one synchronized episode.
 
 **Robot.** The dual-FR3 carrier with the official left and right Sharpa Wave hands
 ([`courier_bag` `DualWaveKinematics`](../courier_bag/tools/previz_robot.py)) stands on an 18 cm mobile base
@@ -109,7 +136,7 @@ shovel is then placed from the right hand's forward kinematics. The beats are a 
 the lip up, a swing toward the windrow and a 0.70 s fling. Yaw turns the shovel about world
 vertical. Pitch rotates it around the blade lip in that heading. Roll turns the shovel about the
 shaft through the lower grip. A negative roll lowers the right edge. The blade stays tipped until
-7.2 s so the load can slide off before the return stroke.
+6.4 s of path time so the load can slide off before the return stroke.
 
 ## Solver scope
 
@@ -127,13 +154,12 @@ supplies the bulk MPM step.
 - Paving on snow: non-penetration against the ground, Coulomb friction (0.5) and adhesion (1200 Pa).
 - Not simulated: air drag on the thrown snow, the shovel's own weight and inertia, robot dynamics and grip
   forces (the arms are kinematic and the grip is an ideal rigid hold), contact between the robot and the
-  snow. The measured snow load does not act back on the robot. The static set snow applies no forces.
+  snow. The measured load feeds back into path speed. The static set snow applies no forces.
 
 ## Reused modules and shared changes
 
 The task composes the shared `NewtonMPMSolver`, `MPMMaterialSpec`, `ParticleVolumeSpec` and
-`MPMModelExtension` protocol, `BatchedImpulseReducer`
-([`mpm/impulses.py`](../../../src/litchisim/engine/backend/mpm/impulses.py)), the workcell kinematics via
+`MPMModelExtension` protocol, the workcell kinematics via
 `DualWaveKinematics`, and the OVRTX `NativeCapture` and `render_usd` paths. The integrator and Newton's
 contact law own every physical state update.
 
@@ -197,8 +223,9 @@ What the picture shows and the simulation does not:
   and a 20 mm render overlap closes the visual seam outside the shovel workspace.
 - "On the blade" is a box in the shovel frame at two check times, and landing distance is measured from the
   lane edge (half the blade width).
-- Newton leaves particles outside the fixed grid unbinned. Verification checks the final positions
-  against the solver's grid bounds and fails if any particle is outside. Captures reject non-finite states.
+- Each world reserves sparse-grid storage at the same grid pitch. Newton accumulates rebuild faults.
+  Verification checks that status and rejects non-finite states. State storage alone can rule out
+  large batches before construction. Grid and solver workspaces can impose a lower limit.
 - The throw check requires at least 80% of the measured load to leave the shovel and a median landing
   distance of at least 0.30 m beyond the lane. The [gallery recording](../../../media/demos/shovel-snow.mp4)
   falls short on both measures.
@@ -209,5 +236,5 @@ What the picture shows and the simulation does not:
   false adhesion: an isolated tilt test on a static blade slides 0.5 cm at 12 degrees, against 7.5 cm for
   Coulomb friction (a bite that clears the rims slides as Coulomb predicts). A collider at least one cell
   thick, or a finer grid near the shovel, removes it.
-- The return stroke follows a prescribed trajectory, so the blade can press into snow left on the lane.
+- The return stroke follows the same load-sensitive path drive, so the blade can press into snow left on the lane.
 - Seen from the front, both elbows splay outward; a more human stance needs a new grip spacing and base pose.

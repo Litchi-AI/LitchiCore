@@ -6,10 +6,19 @@
 # forward kinematics. World: z up, paving at z = 0; carrier yaw is -45 degrees.
 
 sim:
+  num_envs: 1
   dt: 0.0166667          # public step (1/60 s); the render samples every second step
   substeps: 20           # 1/1200 s MPM substeps: stiff hard snow and the fast fling's rotating thin-wall contact
   duration: 10.4
   warmup_seconds: 0.5    # the snow settles under gravity with the shovel resting at the edge
+
+# Reduced speed servo along the nominal FK trajectory. These are model
+# parameters for the two-arm drive, independent of the snow strength.
+drive:
+  stall_force_n: 180.0
+  time_constant_s: 0.04
+  rotation_radius_m: 0.20
+  sample_hz: 240.0
 
 snow:
   # The driveway's snow cover starts at the cleared edge x = 0 (a vertical face left by earlier passes).
@@ -63,8 +72,8 @@ solver:
   gravity: [0.0, 0.0, -9.81]
   ground_friction: 0.5        # snow on concrete pavers
   shovel_friction: 0.15       # polyethylene on cold dry snow, kinetic 0.05-0.2 (Colbeck 1992)
-  grid_padding: 96           # leave room for flying snow past the windrow
-  max_active_cell_count: 262144
+  max_active_cell_count: 98304  # per-world reserve for the moving sparse grid
+  batch_cells_per_world: 65536  # per-world reserve at the same resolution for batches
 
 shovel:
   blade_width: 0.46
@@ -92,16 +101,18 @@ motion:
   blade_gap: 0.002
   yaw_deg: -50.0           # driveway push heading in world coordinates
   ik_rate: 30.0
+  # Start after 0.2 s of idle time. Leave 0.8 s of extra travel time
+  # under load while keeping every moving segment at its audited speed.
   beats:                   # offsets of the shovel from the start pose (m, deg); smootherstep between beats
     - {t: 0.0}
-    - {t: 1.0}
-    - {t: 3.0, dx: 0.20}                                                    # slide the lip under one bite (<= flat blade)
-    - {t: 4.0, dx: 0.21, dy: 0.02, dz: 0.22, yaw_deg: 4.5, pitch_deg: -6.7, roll_deg: -8.7}  # lift and break the bite free
-    - {t: 5.8, dx: 0.125, dy: -0.295, dz: 0.242, yaw_deg: -10.0, pitch_deg: -7, roll_deg: -6.0}  # swing toward the windrow
-    - {t: 6.5, dx: 0.025, dy: -0.68, dz: 0.12, yaw_deg: -32, pitch_deg: 7, roll_deg: -11}  # lower the lip and tip the blade
-    - {t: 7.2, dx: 0.025, dy: -0.68, dz: 0.12, yaw_deg: -32, pitch_deg: 7, roll_deg: -11}  # hold while the load slides off
-    - {t: 8.2, dx: 0.12, dy: -0.20, dz: 0.20, yaw_deg: -8.0}
-    - {t: 9.4, dx: 0.05, dz: 0.04}
+    - {t: 0.2}
+    - {t: 2.2, dx: 0.20}                                                    # slide the lip under one bite (<= flat blade)
+    - {t: 3.2, dx: 0.21, dy: 0.02, dz: 0.22, yaw_deg: 4.5, pitch_deg: -6.7, roll_deg: -8.7}  # lift and break the bite free
+    - {t: 5.0, dx: 0.125, dy: -0.295, dz: 0.242, yaw_deg: -10.0, pitch_deg: -7, roll_deg: -6.0}  # swing toward the windrow
+    - {t: 5.7, dx: 0.025, dy: -0.68, dz: 0.12, yaw_deg: -32, pitch_deg: 7, roll_deg: -11}  # lower the lip and tip the blade
+    - {t: 6.4, dx: 0.025, dy: -0.68, dz: 0.12, yaw_deg: -32, pitch_deg: 7, roll_deg: -11}  # hold while the load slides off
+    - {t: 7.4, dx: 0.12, dy: -0.20, dz: 0.20, yaw_deg: -8.0}
+    - {t: 8.6, dx: 0.05, dz: 0.04}
     - {t: 10.4, dx: 0.05, dz: 0.04}
 
 verify:                    # throw checks (scene.verify), times in s from the start of the motion
