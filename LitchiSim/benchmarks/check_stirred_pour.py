@@ -51,6 +51,34 @@ def _device_copy(dest, src, *args, **kwargs):
     return _copy(dest, src, *args, **kwargs)
 
 
+def check_single_reset(runtime):
+    """Catch lattice impulses and GIMP stress history surviving an episode."""
+    p = runtime.readout
+    state = p.solver._last_step_data
+    fields = [f.dof_values for f in (state.ws_impulse_field, state.ws_stress_field) if f is not None]
+    if getattr(state, "impulse_values", None) is not None:
+        fields.append(state.impulse_values)
+    if getattr(state, "gimp_stress", None) is not None:
+        fields.append(state.gimp_stress[1])
+    before = [value.numpy().copy() for value in fields]
+    assert any(np.any(x) for x in before)
+    mask = wp.zeros(1, dtype=bool, device=p.device)
+    runtime.reset(mask)
+    for value, old in zip(fields, before, strict=True):
+        np.testing.assert_array_equal(value.numpy(), old)
+    mask.fill_(True)
+    with (
+        patch.object(wp.array, "numpy", side_effect=AssertionError("host reset read")),
+        patch.object(wp.array, "assign", _device_assign),
+        patch.object(wp, "copy", _device_copy),
+    ):
+        runtime.reset(mask)
+    for value in fields:
+        np.testing.assert_array_equal(value.numpy(), 0.)
+    np.testing.assert_array_equal(p.reaction.numpy(), 0.)
+    np.testing.assert_array_equal(p.clock.numpy(), 0)
+
+
 def check_selected(setup, peers):
     r = setup.runtime_backend
     p = r.readout
@@ -125,7 +153,7 @@ def run(args):
         home = h.rigid.data.qpos.numpy().copy()
         initial = p.state().particle_q.numpy().copy()
         if args.control:
-            assert n >= 2 and steps < 8 * 60
+            assert steps < 8 * 60
             thermal_home = r.observe_device()["temperature_c"].numpy().copy()
             r.set_action(action, peers)
         samples = []
@@ -176,8 +204,11 @@ def run(args):
         setup.verify()
         report["grip"] = h.report
         if args.control:
-            assert np.linalg.norm(q[0] - q[-1]) > 1.e-7
-            check_selected(setup, peers)
+            if n == 1:
+                check_single_reset(r)
+            else:
+                assert np.linalg.norm(q[0] - q[-1]) > 1.e-7
+                check_selected(setup, peers)
             report["selected_reset"] = True
             with (
                 patch.object(wp.array, "numpy", side_effect=AssertionError("host reset read")),
@@ -215,7 +246,7 @@ def main():
     parser.add_argument("--num-envs", type=int, default=2)
     parser.add_argument("--steps", type=int, default=12, help="0 for a complete episode")
     parser.add_argument("--every", type=int, default=6)
-    parser.add_argument("--control", action="store_true", help="open-hand peers and reset check")
+    parser.add_argument("--control", action="store_true", help="check reset and use open-hand peers in batched runs")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wrench-only", action="store_true")
     args = parser.parse_args()
