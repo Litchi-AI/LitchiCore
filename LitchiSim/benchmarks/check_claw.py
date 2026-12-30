@@ -50,17 +50,27 @@ def episode(args, batch, evaluate):
     elapsed = time.perf_counter() - then
     result = batch.results()
     reports = [evaluate(data) for data in result]
+    failures = []
     for i, report in enumerate(reports):
-        if i % 2 and args.negative:
+        if args.task == "drive":
+            from demos.industrial.drive_nail.simulate import TURN
+            row = result[i]
+            a = row["trace"][:round(TURN*int(row["hz"]))]
+            drive = report["drive"]
+            drive["peak_overlap_mm"] = float(a[:, 24].max())
+            drive["peak_drift_mm"] = float(a[:, 23].max())
+            drive["grip_fraction"] = float((a[a[:, 0] > .2, 1:3] > .05).all(axis=1).mean())
+        expected = not (i % 2 and args.negative)
+        valid = report["success"] == expected
+        if not expected:
             if args.task == "drive":
-                drive = report["drive"]
-                assert not drive["impacts"] and abs(drive["net_advance_mm"]) < .10, report
+                valid &= not drive["impacts"] and abs(drive["net_advance_mm"]) < .10
             else:
-                assert report["both_claws_loaded_s"] == 0 and report["exit_s"] is None, report
-            assert not report["success"], report
-        else:
-            assert report["success"], report
-    return dict(scope="complete FR3 episode", seconds=elapsed, steps=batch.length, results=reports)
+                valid &= report["both_claws_loaded_s"] == 0 and report["exit_s"] is None
+        if not valid:
+            failures.append(i)
+    return dict(scope="complete FR3 episode", seconds=elapsed, steps=batch.length, results=reports,
+                negative_controls=args.negative, failed_worlds=failures, passed=len(reports)-len(failures))
 
 
 def reset_check(batch, ticks):
@@ -162,6 +172,8 @@ def main():
     print(result)
     if args.output:
         args.output.write_text(result + "\n")
+    if data.get("failed_worlds"):
+        raise AssertionError(f"failed worlds {data['failed_worlds']}")
 
 
 if __name__ == "__main__":

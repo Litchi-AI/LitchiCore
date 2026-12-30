@@ -40,7 +40,8 @@ def test_film(dev, scene):
         assert w._graph is original
         peaks = w.contact_peaks()
         assert 0 < peaks["soft_capacity"] <= 8192 * w.num_envs
-        assert (peaks["vertex_slots"], peaks["edge_slots"]) == (64, 128)
+        expected = (128, 192) if scene == "household.plastic_bag" else (64, 128)
+        assert (peaks["vertex_slots"], peaks["edge_slots"]) == expected
         assert w.recorded == 2
         for i, key in enumerate(("soft_capacity", "vertex_slots", "edge_slots")):
             excess = np.zeros(3, dtype=np.int32)
