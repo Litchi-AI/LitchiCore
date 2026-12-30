@@ -7,11 +7,7 @@ import yaml
 
 
 def configuration():
-    cfg = yaml.safe_load((Path(__file__).parents[3] / "configs/thermal_partial_pour_stirred.yaml").read_text())
-    # More time under power, same glass, initial fill, heat equation and acceptance.
-    cfg["sim"]["duration"] = 36.6
-    cfg["stirrer"]["stop_s"] = 35.2
-    return cfg
+    return yaml.safe_load((Path(__file__).parents[3] / "configs/thermal_partial_pour_stirred.yaml").read_text())
 
 
 class ThermalPolicy:

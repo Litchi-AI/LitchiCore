@@ -672,10 +672,14 @@ the geometry-bound material response and the default viewer image.
 Two residual commands scale the desired tilt by 0.875–1.125 and the
 paddle spin by 0–2. The motor integrates angular increments, so speed
 changes preserve phase. A stationary spindle still follows the vertical
-plunge. Both profiles allow 36.6 s with a spindle stop at 35.2 s.
-The shorter public demonstration has its own timing. The goal, temperature
-tolerances, continuous hold, fill, retention and spill limits come from the
+plunge. The demo and both training profiles share the
 [stirred configuration](../../../configs/thermal_partial_pour_stirred.yaml).
+The spindle stops at 35.2 s and the episode ends at 36.6 s. The longer
+stir gives hot pockets time to mix after the mean reaches the target.
+The maximum local error and the continuous hold still determine success
+alongside the mean, fill, retention and spill limits. To replay the earlier
+timing in a separate configuration, set `stirrer.stop_s` to 19.2 and
+`sim.duration` to 20.6.
 
 The eleven observations are time fraction, measured tilt, normalized source,
 received, in-flight and spilled masses, normalized mean, minimum and maximum

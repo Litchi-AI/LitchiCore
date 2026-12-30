@@ -449,6 +449,31 @@ and the short name for `python -m benchmarks.check_policy_batch`. Run from
 the source checkout on CUDA with the RL extra. Collect enough steps to
 include the relevant contact or material response.
 
+Choose the profile that matches the intended control problem. Each link
+describes the physics, measurements and task-specific limits. The action
+width is per world. Offset tasks already add their commands to a controller.
+Direct tasks also support the optional residual mode below.
+
+| Task | Actions | Policy rate | Control and physics |
+| --- | ---: | ---: | --- |
+| [PullNail](../demos/industrial/pull_nail/README.md) | 7 | 25 Hz | Arm offsets, claw contact, board resistance and final settling |
+| [DriveNail](../demos/industrial/drive_nail/README.md) | 7 | 25 Hz | Arm offsets for the driving interval, measured hammer impacts |
+| [PipetteTransferPair](../demos/laboratory/pipette_transfer/README.md) | 7 | 25 Hz | Wrist and finger offsets, two independent dropper chambers |
+| [ShovelSnow](../demos/household/shovel_snow/README.md) | 3 | 20 Hz | Blade controls, bonded snow clods and a fixed windrow |
+| [PlasticBag](../demos/household/plastic_bag/README.md) | 8 | 24 Hz | Two grips and translations, reduced film and fruit contact |
+| [GranularBag](../demos/laboratory/granular_bag/README.md) | 5 | 30 Hz | Grips, inlet and transport, granular parcels and flexible panels |
+| [Tea](../demos/food/tea/README.md) | 5 | 10 Hz | Grip, lift, feed and aim, strainer panels and leaf parcels |
+| [Toothpaste](../demos/household/toothpaste/README.md) | 4 | 25 Hz | Press and nozzle, held tool with flow and brush deposition |
+| [DispenseSoftServe](../demos/food/dispense_soft_serve/README.md) | 5 | 12.5 Hz | Lever, cup motion and grip, held cup with load and slip |
+| [Banana](../demos/food/banana/README.md) | 6 | 40 Hz | Reference speed, torques and force limits, dynamic hands and a coarser fracture mesh |
+| [ThermalPartialPourStirred](../demos/laboratory/thermal_partial_pour/README.md#two-resolution-pouring-policy) | 2 | 60 Hz | Tilt and spin offsets, secured cup and twelve thermal layers |
+| [ThermalPartialPourStirredNative](../demos/laboratory/thermal_partial_pour/README.md#two-resolution-pouring-policy) | 2 | 60 Hz | Same offsets, free glass, hand contact and full MPM for small-batch replay |
+
+For a reduced profile, also inspect the corresponding native task before
+using its policy outside the training model. Quantities such as particle
+temperature extrema and fracture state can be privileged observations.
+The robot needs an estimator or another observation model for these signals.
+
 ```bash
 python -m benchmarks.check_policy_batch GranularBag --num-envs 64 --steps 0
 python -m benchmarks.check_policy_batch GranularBag --num-envs 64 --steps 0 \

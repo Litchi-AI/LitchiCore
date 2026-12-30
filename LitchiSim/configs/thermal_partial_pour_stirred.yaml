@@ -1,6 +1,6 @@
 # A torque-driven Panda and Wuji2 manipulate the free source with MPM reaction.
 coupling: {intervals_per_frame: 2, active_cells_per_world: 24576, cuda_graph: true}
-sim: {dt: 0.016666666666666666, substeps: 10, duration: 20.6}
+sim: {dt: 0.016666666666666666, substeps: 10, duration: 36.6}
 mjcf: {enabled: false, path: null}
 robot: {enabled: false}
 motion:
@@ -74,4 +74,4 @@ scene:
     size: [1.0, 1.15, 0.1]
     mu: 0.8
     color: [0.18, 0.2, 0.23]
-stirrer: {start_s: 5.2, stop_s: 19.2, rpm: 320, amplitude_m: 0.015}
+stirrer: {start_s: 5.2, stop_s: 35.2, rpm: 320, amplitude_m: 0.015}
