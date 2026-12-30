@@ -33,10 +33,10 @@ Our goal is to simulate **more tasks** with **greater physical fidelity**. We co
 
 ## Solver Scaling
 
-Different tasks can share the same physics. The curve rises when a task introduces a new solver and stays flat when existing solvers are enough.
+The totals come from the [demo registry](LitchiSim/demos/README.md) and [solver library](LitchiSim/src/litchisim/engine/backend/custom/docs). The curve counts [demos in integration order](LitchiSim/gallery/solver_usage.csv) that first use a solver in their default configuration. A demo that introduces several solvers counts once.
 
 <p align="center">
-  <img src=".github/assets/solver-scaling.svg" width="100%" alt="The number of tasks introducing a new solver grows more slowly than the total number of tasks.">
+  <img src=".github/assets/solver-scaling.svg" width="100%" alt="Current demo and solver totals and the cumulative number of demos that introduce a solver.">
 </p>
 
 ## 📣 Call for Tasks

@@ -97,3 +97,25 @@ For physics changes, check a bounded headless run and the complete affected demo
 Keep recordings, logs and one-off experiments outside tracked source. Preserve third-party
 license notices, source revisions and attribution. The [contributor instructions](AGENTS.md)
 cover repository layout, local-only directories and review conventions.
+
+## Keep the solver scaling chart up to date
+
+From the LitchiCore root run `python LitchiSim/gallery/solver_scaling.py`.
+Use `--check` to check the committed SVG without modifying it. The main
+branch workflow runs the same generator after each push. Neither command
+needs GPU packages, recordings or LFS assets.
+
+The two totals come from CLI discovery. The curve uses
+[solver_usage.csv](gallery/solver_usage.csv) in integration order. Append a
+row for a new demo and list the space-separated solver IDs verified on
+its default path. Leave the second column empty for a reviewed demo that
+uses no registered solver. An unreviewed demo counts toward the total
+immediately. The chart reports pending reviews and stops the line at the
+last reviewed demo. Retired demos and solver IDs drop out automatically.
+Update the row when changing the default preset or its physical mechanisms.
+A solver available only through an alternate preset still counts in the
+inventory. It contributes to the curve once a default path uses it.
+
+Partial reuse counts when the demo runs a solver's physical operator.
+For example, `jianbing` uses air drag from `thin_film_dynamics` on the
+egg surface. It does not run the full film integrator.

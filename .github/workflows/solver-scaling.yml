@@ -1,0 +1,45 @@
+name: Refresh solver scaling
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: solver-scaling-main
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: false
+          sparse-checkout: |
+            .github/assets/solver-scaling.svg
+            LitchiSim/gallery/solver_scaling.py
+            LitchiSim/gallery/solver_usage.csv
+            LitchiSim/pyproject.toml
+            LitchiSim/src/
+            LitchiSim/configs/
+            LitchiSim/demos/
+          sparse-checkout-cone-mode: false
+      - name: Rebuild from the public CLI inventories
+        run: |
+          python3 -I -B LitchiSim/gallery/solver_scaling.py
+          python3 -I -B LitchiSim/gallery/solver_scaling.py --check
+          chart=.github/assets/solver-scaling.svg
+          git add -- "$chart"
+          if git diff --cached --quiet -- "$chart"; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh the solver scaling chart" -- "$chart"
+          git push origin HEAD:main

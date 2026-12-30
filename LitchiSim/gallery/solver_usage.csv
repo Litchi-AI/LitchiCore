@@ -1,0 +1,86 @@
+demo,default_solvers
+der-bin-pick,
+newton-mpm-pour,
+rod-zip-tie,supported_beam_static
+screw-nut,
+power-screwdriver,
+wax-apple-cut,voxel_blade_sweep_fracture
+hammer-nail,nail_depth_resistance
+cherry-tomato-pick,tomato_attachment_failure
+balloon-pump,pneumatic_chamber slack_membrane_compliance
+thermal-partial-pour,particle_thermal_diffusion
+banana,fracture_shell_warp_damage fracture_shell_xpbd
+granular-bag,grain_pair_normal_response
+lychee,
+tea,edge_strain_projection
+pipette-transfer,capillary_dropper_balance hagen_poiseuille_tube_resistance
+board-wipe,chalk_felt_transfer
+board-wipe-whiteboard,whiteboard_ink_felt_transfer
+trash-bag,thin_film_dynamics
+scissors-cutting,cuttable_elastic_sheet
+bottle-opening,
+mopping,porous_pad_surface_film surface_film_face_flux
+meat-cutting,
+noodle-shaving,
+noodle-pulling,elastoplastic_strand
+put-wall,
+digital-human,
+flip-a-pancake,supported_beam_static
+move-boxes-by-hand-truck,
+refill-a-soap-bottle,hagen_poiseuille_tube_resistance slender_jet
+repot-a-houseplant,fiber_network_forces fracture_shell_warp_damage
+punch-a-filing-sheet,fracture_shell_warp_damage
+tote-braking,eddy_current_brake
+launch-a-pullback-car,
+hang-a-hand-towel,
+play-a-chime-phrase,timoshenko_bending_modes
+make-pop-up-toast,
+courier-bag,thin_film_dynamics
+pick-up-a-sheet-of-paper,thin_film_dynamics
+scoop-ice-cream,
+glue-two-boards,glue_reynolds_squeeze_film hagen_poiseuille_tube_resistance
+shovel-snow,snow_sinter_bond_failure
+press-a-pot-of-coffee,hagen_poiseuille_tube_resistance
+roll-lint-off-a-sleeve,fracture_shell_warp_damage
+dispense-soft-serve,bingham_tube_flow
+plastic-bag,thin_film_dynamics
+scoop-ice-cream-hardware,
+garment-folding,
+lime-slicing,moving_stock_cutting
+tv-service,
+padlock,
+carton-knot,
+meat-transfer,moving_stock_cutting wet_patch
+stamp-transfer,
+dough-shaping,voxel_blade_sweep_fracture
+bulb-installation,
+ice-scooping,ice_enthalpy surface_film_face_flux
+yarn-unpacking,
+ingredient-rinsing,shallow_water slender_jet
+cake-piping,bingham_tube_flow
+sand-raking,granular_bed
+lime-peeling,moving_stock_cutting
+lemon-tea,moving_stock_cutting wet_patch
+shoelace-knot,supported_beam_static
+run-and-shut-a-faucet,hagen_poiseuille_tube_resistance valve_orifice_discharge
+juice-box-straw,fracture_shell_warp_damage hagen_poiseuille_tube_resistance slender_jet
+yolk-separation,pneumatic_chamber
+apple-peeling,elastoplastic_strand fracture_shell_warp_damage
+insole-trimming,
+marker-unbundling,fiber_network_forces
+bead-sweeping,supported_beam_static
+toothpaste,bingham_tube_flow supported_beam_static
+watercolor,porous_pad_surface_film supported_beam_static surface_film_face_flux
+wring-sponge,shallow_water slender_jet
+measure-board,supported_beam_static
+drive-nail,nail_depth_resistance
+pull-nail,nail_depth_resistance
+piggy-bank,fracture_shell_warp_damage
+remote-battery,supported_beam_static
+flower-arranging,supported_beam_static
+jianbing,fiber_network_forces particle_thermal_diffusion shallow_water slender_jet thin_film_dynamics
+piano,
+pool-shot,
+newtons-cradle,
+tabletop-basketball,fiber_network_forces supported_beam_static
+bottle-flip,
