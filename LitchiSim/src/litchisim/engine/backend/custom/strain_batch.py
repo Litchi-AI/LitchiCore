@@ -36,6 +36,44 @@ def _jacobi(
     result[k] = p + correction/wp.float64(wp.max(1, count))
 
 
+@wp.kernel(enable_backward=False)
+def _active_edges(stride: int, offsets: wp.array(dtype=int), neighbors: wp.array(dtype=int),
+                  limits: wp.array(dtype=wp.float64), q: wp.array(dtype=wp.vec3d),
+                  inverse: wp.array(dtype=float), degree: wp.array(dtype=int)):
+    k = wp.tid()
+    i = k % stride
+    degree[k] = 0
+    if inverse[k] > 0.0:
+        n = int(0)
+        for a in range(offsets[i], offsets[i+1]):
+            if wp.length_sq(q[k-i+neighbors[a]]-q[k]) > limits[a] * limits[a]:
+                n += 1
+        degree[k] = n
+
+
+@wp.kernel(enable_backward=False)
+def _mass_projection(stride: int, offsets: wp.array(dtype=int), neighbors: wp.array(dtype=int),
+                     limits: wp.array(dtype=wp.float64), q: wp.array(dtype=wp.vec3d),
+                     inverse: wp.array(dtype=float), degree: wp.array(dtype=int),
+                     result: wp.array(dtype=wp.vec3d)):
+    k = wp.tid()
+    i = k % stride
+    p = q[k]
+    correction = wp.vec3d()
+    if degree[k] > 0:
+        wi = wp.float64(inverse[k])
+        for a in range(offsets[i], offsets[i+1]):
+            j = k-i+neighbors[a]
+            delta = q[j]-p
+            length = wp.length(delta)
+            if length > limits[a]:
+                # A shared relaxation per edge gives equal and opposite
+                # impulses even when the endpoint valences differ.
+                denom = (wi + wp.float64(inverse[j])) * wp.float64(wp.max(degree[k], degree[j]))
+                correction += delta * ((wi / denom) * ((length - limits[a]) / length))
+    result[k] = p + correction
+
+
 @wp.kernel
 def _apply(
     q: wp.array(dtype=wp.vec3), v: wp.array(dtype=wp.vec3),
@@ -50,7 +88,7 @@ def _apply(
 class DeviceEdgeProjection:
     """Share rest data across worlds and allow independent release of the pin sets."""
 
-    def __init__(self, limiter, num_envs, *, device):
+    def __init__(self, limiter, num_envs, *, device, inverse_mass=None, released=None):
         if type(num_envs) is not int or num_envs <= 0:
             raise ValueError("positive integer world count required")
         self.device = cuda_device(device)
@@ -65,7 +103,14 @@ class DeviceEdgeProjection:
         offsets = np.r_[0, np.cumsum(np.bincount(owners, minlength=self.stride))]
         lengths = limiter.max_ratio * limiter.rest_lengths_m
         with wp.ScopedDevice(self.device):
-            self.released = wp.zeros(num_envs, dtype=int)
+            self.released = wp.zeros(num_envs, dtype=int) if released is None else released
+            if self.released.shape != (num_envs,) or self.released.dtype != wp.int32 or self.released.device != self.device:
+                raise ValueError("expected one CUDA release flag per world")
+            self.inverse = inverse_mass
+            if inverse_mass is not None:
+                if inverse_mass.shape != (self.count,) or inverse_mass.device != self.device or inverse_mass.dtype != wp.float32:
+                    raise ValueError("expected one CUDA inverse mass per node")
+                self.degree = wp.empty(self.count, dtype=int)
             self.args = [self.stride, wp.array(offsets, dtype=int),
                          wp.array(np.r_[j, i][order], dtype=int),
                          wp.array(np.tile(lengths, 2)[order], dtype=wp.float64),
@@ -82,6 +127,11 @@ class DeviceEdgeProjection:
         x, y = self.x, self.y
         wp.launch(_load, self.count, inputs=[q, x], device=self.device)
         for _ in range(self.iterations):
-            wp.launch(_jacobi, self.count, inputs=[*self.args, x, y], device=self.device)
+            if self.inverse is None:
+                wp.launch(_jacobi, self.count, inputs=[*self.args, x, y], device=self.device)
+            else:
+                args = [*self.args[:4], x, self.inverse, self.degree]
+                wp.launch(_active_edges, self.count, inputs=args, device=self.device)
+                wp.launch(_mass_projection, self.count, inputs=[*args, y], device=self.device)
             x, y = y, x
         wp.launch(_apply, self.count, inputs=[q, v, x, dt], device=self.device)

@@ -23,8 +23,10 @@ cloth:
   bending_damping: 0.00001
   radius_m: 0.00035
   maximum_edge_stretch: 1.05
-  release_source_time_s: 9.2
 grip:
+  open_source_time_s: 9.2
+  normal_n: 36.0
+  friction: 0.65
   object: Dungeon_Hestia.041
   vertex_count: 4
   maximum_capture_gap_m: 0.015

@@ -5,6 +5,7 @@ from scipy.spatial.transform import Rotation
 import warp as wp
 
 from litchisim.engine.backend.custom.strain_batch import DeviceEdgeProjection
+from litchisim.engine.backend.custom.patch_grip import PatchGrip
 
 F = wp.float64
 V = wp.vec3
@@ -53,14 +54,13 @@ def _boundary(k: int, p: Program, poses: wp.array(dtype=wp.transform), velocity:
 def _grasp(k: int, p: Program, q: wp.array(dtype=V), v: wp.array(dtype=V)):
     e, j = wp.tid()
     i = e*p.count+p.pins[j]
-    if k < p.release:
+    if p.released[e] == 0:
         v[i] = V((p.targets[k, j]-wp.vec3d(q[i]))/p.dt)
         q[i] = V(p.targets[k, j])
-    elif k == p.release:
+    elif p.mass[i] == 0.0:
         p.mass[i] = p.pin_mass[j]
         p.inverse[i] = 1.0/p.pin_mass[j]
-        if j == 0:
-            p.released[e] = 1
+
 
 
 @wp.kernel
@@ -166,7 +166,7 @@ def _record(k: int, p: Program, q: wp.array(dtype=V), v: wp.array(dtype=V)):
             wp.atomic_max(p.errors, e, 2)
         if i < n:
             wp.atomic_max(p.stats, e, wp.where(i < p.cloth, 0, 1), speed)
-    if k < p.release and i < p.pins.shape[0]:
+    if p.released[e] == 0 and i < p.pins.shape[0]:
         error = wp.length(wp.vec3d(q[base+p.pins[i]])-p.targets[k, i])
         wp.atomic_max(p.stats, e, 3, float(error))
     if (k+1)%10 == 0 and i < p.edges.shape[0]:
@@ -200,7 +200,6 @@ class DeviceTea:
     def __init__(self, task):
         self.device = task.model.device
         self.n = n = task.num_envs
-        self.projector = DeviceEdgeProjection(task.strain_limiter, n, device=self.device)
         self.p = p = Program()
         p.count = len(task.all_rest)
         p.cloth = len(task.rest)
@@ -210,11 +209,20 @@ class DeviceTea:
         times = np.cumsum(np.full(steps, task.dt))
         source = np.array([task.source_time(t) for t in times])
         poses, velocities = _trajectory(task, source)
-        p.release = int(np.searchsorted(source, task.cfg["cloth"]["release_source_time_s"]))
-        targets = []
-        for t in source[:max(p.release, 1)]:
-            pos, rot = task.scene.pose(task.grasp_object, t)
-            targets.append(Rotation.from_quat(rot).apply(task.pin_local)+pos)
+        # The demonstration opens the jaw at this point. A policy can
+        # continue to squeeze past the nominal opening or release earlier.
+        grip = task.cfg["grip"]
+        opening = grip.get("open_source_time_s", task.cfg["cloth"].get("release_source_time_s"))
+        p.release = len(source) if opening is None else int(np.searchsorted(source, opening))
+        if task.grasp_object in task.boundaries:
+            track = poses[:, task.boundaries[task.grasp_object]]
+            targets = Rotation.from_quat(track[:, 3:]).as_matrix() @ task.pin_local.T
+            targets = targets.transpose(0, 2, 1) + track[:, None, :3]
+        else:
+            targets = []
+            for t in source:
+                pos, rot = task.scene.pose(task.grasp_object, t)
+                targets.append(Rotation.from_quat(rot).apply(task.pin_local)+pos)
         p.poses = wp.array(poses, dtype=wp.transform)
         p.speeds = wp.array(velocities, dtype=wp.spatial_vector)
         p.targets = wp.array(np.asarray(targets), dtype=wp.vec3d)
@@ -222,7 +230,12 @@ class DeviceTea:
         p.mass, p.inverse = task.model.particle_mass, task.model.particle_inv_mass
         p.pins = wp.array(task.pin_ids, dtype=int)
         p.pin_mass = wp.array(task.pin_mass, dtype=float)
-        p.released = self.projector.released
+        task.grip = grip_state = PatchGrip(
+            task.model, [task.pin_ids], worlds=n, mass=[task.pin_mass],
+            normal_n=grip.get("normal_n", 36.), friction=grip.get("friction", .65))
+        p.released = grip_state.released
+        self.projector = DeviceEdgeProjection(task.strain_limiter, n, device=self.device,
+                                               inverse_mass=p.inverse, released=p.released)
         p.births = wp.array(task.birth_times, dtype=F)
         p.sites = wp.array(task.leaf_quad[None]+task.scene.arrays["tea_birth_positions_m"][:, None], dtype=V)
         p.velocity = wp.array(task.scene.arrays["tea_birth_velocities_m_s"], dtype=V)
@@ -249,6 +262,7 @@ class DeviceTea:
     def reset(self, task):
         self.k = 0
         task.time = 0.
+        task.grip.reset()
         p = self.p
         wp.copy(p.mass, self.initial[0])
         wp.copy(p.inverse, self.initial[1])
@@ -257,15 +271,25 @@ class DeviceTea:
         p.separation.fill_(1.e20)
         for state in (task.state_0, task.state_1):
             task.solver.reset(state)
-        self.observe(task)
+        task.released = False
+        task.emitted = task.max_contacts = 0
+        task.max_emission_delay = task.max_cloth_speed = task.max_leaf_speed = task.max_pin_error = 0.
+        task.max_stretch = task.max_leaf_stretch = 1.
+        task.minimum_spawn_separation = np.inf
 
-    def step(self, task):
+    def step(self, task, inputs=None):
         k, p = self.k, self.p
         if k >= len(p.times):
             raise RuntimeError("tea motion exhausted")
         s, other = task.state_0, task.state_1
         q, v = s.particle_q, s.particle_qd
         with wp.ScopedDevice(self.device):
+            command = (inputs or {}).get("grip_normal_n")
+            if command is None:
+                task.grip.command.fill_(task.grip.default if k < p.release else 0.0)
+            else:
+                task.grip.set_force(command)
+            task.grip.check(q, task.dt)
             wp.launch(_boundary, (self.n, p.poses.shape[1]), inputs=[k, p, s.body_q, s.body_qd])
             wp.launch(_grasp, (self.n, len(p.pins)), inputs=[k, p, q, v])
             wp.launch(_emit, self.n, inputs=[k, p, q, v, other.particle_q, other.particle_qd])
@@ -301,13 +325,13 @@ class DeviceTea:
 
     def diagnostic_rows(self):
         p = self.p
-        return tuple(buf.numpy() for buf in (p.emitted, p.delay, p.separation, p.stats, p.errors))
+        return tuple(buf.numpy() for buf in (p.emitted, p.delay, p.separation, p.stats, p.errors, p.released))
 
     def observe(self, task, e=0, *, rows=None):
         if rows is None:
             rows = self.diagnostic_rows()
-        emitted, delay, separation, stats, errors = rows
-        task.released = self.k > self.p.release
+        emitted, delay, separation, stats, errors, released = rows
+        task.released = bool(released[e])
         task.emitted = int(emitted[e])
         task.max_emission_delay = float(delay[e])
         task.minimum_spawn_separation = float(separation[e]) if task.emitted > 1 else np.inf

@@ -175,7 +175,7 @@ class TeaTask:
             self.gpu.reset(self)
 
     def step(self,t,inputs):
-        self.gpu.step(self)
+        self.gpu.step(self, inputs)
 
     def register(self,frontend):
         self.scene.register(frontend, exclude=('模拟',))

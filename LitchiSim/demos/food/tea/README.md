@@ -7,15 +7,15 @@ Two robot arms finish seating a cotton strainer, release its edge, pour tea leav
 Newton VBD solves the cloth and emitted tea-leaf membranes in one particle
 model. Each leaf uses a flexible four-node patch with bounded edge stretch;
 the source leaf silhouette follows that patch with the configured thickness.
-Four nearby cuff vertices follow the actual index-finger pose until release;
-the rest of the mouth remains free. Free cloth motion,
+Four nearby cuff vertices initially follow the index finger. A finite
+friction limit can release them early. The rest of the mouth remains free. Free cloth motion,
 leaf contact and pot/lid contact are solved during the episode.
 
 The workcell is quarter scale. The [strainer](liner.py) starts threaded
 through the pot mouth. Its turned cuff rests on the rim and hangs lower
 between the handles. The sewn profile supplies the rest angles. Rim contact
-and friction support the released bag. The hand holds four material points
-until release. Placement from an empty pot and force closure of this pinch
+and friction support the released bag. The pinch starts acquired.
+Placement from an empty pot and force closure of this pinch
 are outside the task. The fitted bent panels approximate real stitched cloth.
 
 The original CAD pivots can lie far from the fittings. Recentering each
@@ -39,7 +39,9 @@ The task uses [`scene.py`](scene.py) and [`configs/tea.yaml`](../../../configs/t
 The [GPU step](gpu.py) calls
 [`DeviceEdgeProjection.project`](../../../src/litchisim/engine/backend/custom/strain_batch.py)
 to limit edge stretch on the cloth and leaves. The two materials share one strain
-projection. Newton VBD provides the underlying integration and contact.
+projection. Free ends move in proportion to their live inverse masses.
+Using the same relaxation at both ends of an edge preserves the linear
+momentum of free pairs. Newton VBD provides integration and contact.
 
 ## Reproduce
 
@@ -96,3 +98,18 @@ Run `python -m benchmarks.check_gpu_demos --case tea` for the multi-world
 surface accounting, pin release and reset checks. Run
 `python benchmarks/gpu_demos.py tea --num-envs 64 --output outputs/tea/batch.json`
 to measure a complete episode and inspect the capacity and retention report.
+
+### Grasp control
+
+The input `grip_normal_n` is a flat CUDA float32 array with one combined
+pad compression in newtons per world. Supply the value on every step to
+override the command to open at `grip.open_source_time_s`. The patch loses
+its hold if the elastic traction exceeds the available friction. Its
+material masses and inverse masses are restored before integration. Each
+world keeps its own release flag until reset.
+
+The [grip model](../../../src/litchisim/engine/backend/custom/patch_grip.py)
+charges the entire membrane resultant against the friction budget because
+the pad normal is unknown. It omits bending moments, viscous grip loads,
+rolling and recapture. Use `python -m benchmarks.check_patch_grip --case tea`
+to compare a strong grasp and a weak grasp at the same time.
