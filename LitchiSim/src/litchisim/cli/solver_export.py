@@ -21,6 +21,7 @@ def _collect(custom: Path, notes: list[dict]) -> dict[Path, bytes]:
             "LICENSE",
             custom.relative_to(root).as_posix(),
             "demos",
+            "benchmarks/*.py",
         ],
         cwd=root,
         check=False,
@@ -37,8 +38,8 @@ def _collect(custom: Path, notes: list[dict]) -> dict[Path, bytes]:
             return Path("custom") / path.relative_to(custom)
         return path.relative_to(root)
 
-    # Include shared helpers and native code, but only the demo files linked
-    # from notes and notices. The custom guide assumes a full checkout.
+    # Include shared helpers and native code, but only the demo and benchmark
+    # files linked from notes and notices. The custom guide assumes a full checkout.
     pending = {p for p in tracked if p.is_relative_to(custom)}
     pending.discard(custom / "README.md")
     pending.add(root / "LICENSE")
