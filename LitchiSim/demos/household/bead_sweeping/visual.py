@@ -7,6 +7,7 @@ from scipy.interpolate import PchipInterpolator
 
 from demos.industrial.insole_trimming.replay import Replay, paired
 
+from .bench import WOOD, daylight, finish, room
 from .scene import MM, make
 from .tools import beads, fibres, head, pan
 
@@ -49,7 +50,43 @@ def camera(sc, t):
     sc.camera([1.17, -1.45, 1.31], [0.145, -0.115, 0.28], 32, name="Wide")
 
 
+def _feature(sc, t):
+    """Follow the first pass, watch the flexing tips, then follow the lift."""
+    from litchisim.render.ovrtx.film import film_camera
+
+    # Time, aim and eye offset in millimetres. Cut only with the tools apart.
+    moves = (
+        [[0, -16, 12, 16, 115, -411, 629],
+         [0.95, -16, 12, 16, 115, -411, 629],
+         [1.75, 16, 11, 21, 4, -404, 473],
+         [2.7, -24, -7, 14, -70, -286, 385],
+         [3.48, -24, -7, 14, -70, -286, 385]],
+        [[3.48, 39, -9, 23, -93, -404, 182],
+         [4.15, 66, -21, 16, -100, -410, 164],
+         [4.62, 29, -23, 15, -112, -330, 134],
+         [5.19, -25, -31, 16, -103, -284, 139],
+         [5.68, -40, -21, 19, -93, -279, 199],
+         [5.98, -36, -19, 25, -90, -289, 202]],
+        [[5.98, -2, -9, 28, 79, -433, 524],
+         [7.23, -6, -19, 36, 81, -446, 532],
+         [8.04, -79, -16, 98, 110, -301, 395],
+         [8.60, -79, -16, 98, 110, -301, 395]],
+    )
+    poses = np.empty((len(t), 6))
+    for move in moves:
+        points = np.asarray(move)
+        mask = (t >= points[0, 0]) & (t < points[-1, 0])
+        poses[mask] = PchipInterpolator(points[:, 0], points[:, 1:] * MM, axis=0)(t[mask])
+    aim = poses[:, :3]
+    eye = aim + poses[:, 3:]
+    film_camera(sc.s, "/World/Craft", eye, aim, aim, 42, 8)
+
+
 def stage(folder, indices=None):
+    return _stage(folder, indices, 50)
+
+
+def _stage(folder, indices, fps):
     folder = Path(folder)
     with np.load(folder / "record.npz", allow_pickle=False) as a:
         young = float(a["young_pa"])
@@ -58,14 +95,18 @@ def stage(folder, indices=None):
             indices = np.arange(0, len(a["qpos"]), 2)
         poses = a["qpos"][indices]
     path = folder / "sweep.usdc"
-    sc = Replay(path, model, poses, 50, worktop=(0.432, 0.247, 0.098))
+    sc = Replay(path, model, poses, fps, worktop=WOOD)
     sc.robots()
     pan(sc)
     beads(sc)
     head(sc)
     fibres(sc, young)
     camera(sc, np.asarray(indices) * 0.01)
+    _feature(sc, np.asarray(indices) * 0.01)
+    room(sc)
+    finish(sc)
     sc.save()
+    daylight(folder / "bounce.usda")
     return path, len(poses)
 
 
@@ -80,42 +121,63 @@ def render(
     resolution=(1216, 760),
     samples=12,
 ):
-    """Soft bounce light grazing the tips in the shadow of the wrist."""
+    """Render the existing cameras and the full-frame craft table view."""
+    return _frames(path, out, 0, count - 1, fps, view, python, resolution, samples)
+
+
+def _frames(path, out, start, end, fps, view, python, resolution, samples, png=False):
+    import os
+
     import imageio_ffmpeg
-    from pxr import Usd, UsdGeom, UsdLux
+    from pxr import Sdf
 
     from litchisim.render.ovrtx.stage import render_usd
 
     lighting = path.with_name("bounce.usda")
     if not lighting.exists():
-        layer = Usd.Stage.CreateNew(str(lighting))
-        bounce = UsdLux.RectLight.Define(layer, "/Bounce")
-        bounce.CreateWidthAttr(0.48)
-        bounce.CreateHeightAttr(0.23)
-        bounce.CreateIntensityAttr(565.0)
-        pose = UsdGeom.Xformable(bounce)
-        pose.AddTranslateOp().Set((-0.06, -0.37, 0.213))
-        pose.AddRotateXYZOp().Set((62.0, -8.0, 0.0))
-        layer.GetRootLayer().Save()
-    return render_usd(
+        daylight(lighting)
+    result = render_usd(
         path.resolve(),
         out.resolve(),
-        start=0,
-        end=count - 1,
+        start=start,
+        end=end,
         fps=fps,
         resolution=resolution,
         samples=samples,
         denoise=True,
         camera_name=view,
         python=python,
-        write_png=False,
+        write_png=png,
         ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
-        light_scale=0.84,
+        studio_lights=False,
+        texture_streaming=False,
+        path_tracing_caches=False,
         environment=lighting.resolve(),
     )
+    # Keep the worker's composition portable with its two neighbouring layers.
+    layer = Sdf.Layer.FindOrOpen(str(out.resolve() / "render.usda"))
+    layer.subLayerPaths = [
+        Path(os.path.relpath(source, out.resolve())).as_posix()
+        for source in layer.subLayerPaths
+    ]
+    layer.Save()
+    return result
+
+
+def _presentation(folder):
+    with np.load(Path(folder) / "record.npz", allow_pickle=False) as data:
+        count = round(len(data["qpos"]) * 30 / 100)
+    indices = np.rint(np.arange(count) * 100 / 30).astype(int)
+    return _stage(folder, indices, 30)
 
 
 def movie(folder, view, python):
+    if view == "contact":
+        path, count = _presentation(folder)
+        return render(
+            path, folder / "film", count, 30, python=python,
+            view="Craft", resolution=(1920, 1080), samples=32,
+        )
     path, count = stage(folder)
     if view == "paired":
         contact = render(path, folder / "contact", count, 50, python=python)
@@ -123,5 +185,5 @@ def movie(folder, view, python):
             path, folder / "wide", count, 50, view="Wide", python=python, samples=7
         )
         return paired(wide, contact, folder / "film")
-    name = {"contact": "ReleaseCamera", "edge": "Edge", "wide": "Wide"}[view]
+    name = {"edge": "Edge", "wide": "Wide"}[view]
     return render(path, folder / "film", count, 50, view=name, python=python)

@@ -14,24 +14,44 @@ from demos._bimanual.visual import (
     lettering,
     mat,
     mesh,
-    mix,
     quads,
     ring,
     sm,
     tube,
 )
 
+from . import breakfast, carton
+
 
 def setup(d):
     global paper, navy, juice, red, foil, straw, mint, nectar
+    global lid, panel, side, crimp, film
     setup_robot(d, True)
+    breakfast.dress()
+    lid = carton.lid()
+    panel = carton.panel()
+    side = carton.side()
+    crimp = mat("seal edge", "efdca0", 0.47, 0.04)
+    carton.press(crimp, 98, 0.072)
     paper = mat("coated card", "fff2ce", 0.42, 0.05, 0.12)
-    navy = mat("forest", "064b44", 0.42)
+    carton.finish(paper, 4.2, (0.26, 0.57), 0.027)
+    navy = mat("forest", "095547", 0.4)
     nectar = mat("citrus nectar", "ff9508", 0.14, 0.005, 0.53)
     juice = mat("orange", "ffb02f", 0.38)
     red = mat("stripe", "ed4b20", 0.33)
-    foil = mat("foil", "e0e6ef", 0.31, 0.82)
+    carton.finish(juice, 1.6, (0.23, 0.56), 0.056)
+    foil = mat("sealed edge", "ced0ce", 0.34, 0.89)
+    carton.press(foil, 101, 0.044)
+    film = mat("torn aluminium", "dedbd3", 0.33, 0.91)
+    carton.finish(film, 21, (0.26, 0.62), 0.38, uv=True)
     straw = mat("PP", "fff9f1", 0.26, 0.02, 0.2)
+    carton.finish(straw, 4, (0.15, 0.43), 0.012)
+    plastic = straw.node_tree.nodes["Principled BSDF"]
+    plastic.inputs["Transmission Weight"].default_value = 0.14
+    liquid = nectar.node_tree.nodes["Principled BSDF"]
+    liquid.inputs["Transmission Weight"].default_value = 0.21
+    liquid.inputs["IOR"].default_value = 1.35
+    liquid.inputs["Coat Roughness"].default_value = 0.07
     mint = mat("fresh", "89cb89", 0.4)
 
 
@@ -40,7 +60,14 @@ def draw(d, i, t):
     with frame(d, i, "carton"):
         for ix, sign in enumerate([-1, 1]):
             k = d["q"][i, 65 + ix] * 1000
-            box((sign * 33, 0, 56.75), (2, 37.9, 113.5), paper, 0.71)
+            wall = box((sign * 33, 0, 56.75), (2, 37.9, 113.5), side, 0.71)
+            carton.mapped(
+                wall,
+                [
+                    (0.5 + sign * v.co.y / 37.9, 0.5 + v.co.z / 113.5)
+                    for v in wall.data.vertices
+                ],
+            )
             profile = [
                 (0, 19),
                 (7, 19),
@@ -56,7 +83,8 @@ def draw(d, i, t):
                 for z, y in profile
                 for x, f in [(-33, 0), (-30, 1), (30, 1), (33, 0)]
             ]
-            mesh(v, quads(len(profile), 4, False), paper)
+            face = mesh(v, quads(len(profile), 4, False), panel)
+            carton.mapped(face, [(0.5 - sign * x / 66, z / 114) for x, _, z in v])
 
             def txt(s, z, h, m, k=k, sign=sign):
                 lettering(
@@ -96,10 +124,15 @@ def draw(d, i, t):
                 cs * rim[:, None] + [0, 0, 113.2],
             )
         )
-        mesh(v, quads(4, 96), navy, False, 0.15)
+        top = mesh(v, quads(4, 96), lid, False, 0.15)
+        carton.mapped(top, 0.5 - v[:, :2] / (68, 38))
         box((0, -15, 119), (66, 6, 2), navy, 0.6)
-        box((0, -15, 121), (66, 0.9, 3), paper, 0.4)
-        ring((0, 0, 118.1), 7.6, 1.4, foil)
+        fin = box((0, -15, 121), (66, 0.9, 3), crimp, 0.4)
+        carton.mapped(
+            fin, [(0.5 + x.co.x / 66, 0.5 + x.co.z / 3) for x in fin.data.vertices]
+        )
+        edge = ring((0, 0, 118.1), 7.6, 1.4, foil)
+        carton.radial(edge, 64)
         dmg = d["damage"][i]
         dent = max(0, d["depth"][i] * 1000)
         z = min(dent, 3)
@@ -115,7 +148,9 @@ def draw(d, i, t):
                     f * 7 + [0, 0, 118.2],
                 )
             )
-            mesh(v, quads(3, 8, False), foil)
+            petal = mesh(v, quads(3, 8, False), film)
+            rest = np.vstack([f[:, :2] * radius for radius in (0.01, 3.8, 7)])
+            carton.mapped(petal, 0.5 + rest / 14)
         V = d["drip"][i] * 1000
         if V > 0.01:
             radius = min(18.0, (6.0 + np.sqrt(V / 1.85 / pi)))
@@ -201,9 +236,6 @@ def draw(d, i, t):
     tube(h, 2.96, straw)
     for j in range(1, 47, 3):
         ring(h[j], 3.08, 0.35, straw, h[j + 1] - h[j - 1], 32)
-    tight = sm(2.48, 3.45, t) - sm(4.4, 5.38, t)
-    end = sm(4.55, 5.88, t)
-    center = mix(np.array([-10, 0, 263]), np.array([0.0, 0.0, 128]), sm(1.98, 3.45, t))
     flow = d["flight"][i]
     flow = flow[flow[:, 3] > 0]
     if len(flow) > 0:
@@ -236,20 +268,31 @@ def draw(d, i, t):
         focus = sm(6.4, 7.73, t)
         view((0, 2, 96 + 20 * focus), (-87, 465, 190 + 218 * focus), 149 - 64 * focus)
     else:
-        expand = sm(5.6, 7.61, t)
-        shot = sm(7.45, 8.2, t) - sm(9.06, 10.6, t)
-        center = mix(center, np.array([-37.0 - 76 * shot, 0.0, 148]), expand)
-        view(
-            center,
-            (
-                153 - 60 * tight + 121 * expand,
-                550 + 350 * expand,
-                174 + 169 * tight + 141 * expand,
-            ),
-            286
-            - 220 * tight
-            + 87 * end
-            + 105 * (1 - sm(0, 0.7, t))
-            + 84 * expand
-            + 131 * shot,
-        )
+        _counter_view(t)
+
+
+def _counter_view(t):
+    """Show the fold, puncture, squeeze and full jet in four native-time shots."""
+    if t < 2.64:
+        push = sm(0.15, 2.5, t)
+        target, offset, span = (-12, 0, 201 + 44 * push), (125, 680, 141), 562 - 83 * push
+        stop = 4.5
+    elif t < 5.24:
+        push = sm(2.64, 3.84, t)
+        # Aim above the foil, keeping the overlapping folded edges out of the macro.
+        target = (0, 0, 126 - 1.5 * push)
+        offset, span = (34, 180, 210), 114 - 55 * push
+        stop = 17
+    elif t < 7.8:
+        target, offset, span = (-18, 0, 75), (-147, 524, 192), 312
+        stop = 5.6
+    else:
+        target, offset, span = (-117, 0, 126), (-105, 890, 420), 618
+        stop = 4.5
+    view(target, offset, span)
+    if not vv.wide_view:
+        cam = vv.sc.camera
+        cam.data.dof.use_dof = True
+        # Blender's lens is in mm but this scene uses one coordinate unit per mm.
+        cam.data.dof.aperture_fstop = stop / 1000
+        cam.data.dof.focus_distance = np.linalg.norm(offset)

@@ -29,6 +29,24 @@ to export without rendering, and a new `--out` directory for each run.
 When both views are requested, `--device cuda:0 --second-device cuda:1` renders
 them concurrently. The scripted preview requires `rl.enabled: false`.
 
+Both passes play in a daylight fruit-prep kitchen that
+[counter.py](counter.py) writes as a separate layer, `wax_set.usdc`, above the
+capture: room, props, window, sun and light cards. The layer also holds the
+three shots of `CutCamera` (cradle, approach, cut; the last one rises when the
+left hand opens). `CutCloseup` keeps its original lens and framing, but it
+shows the same room, materials and lights, so its picture differs from
+earlier versions too. [finishes.py](finishes.py) bakes the
+materials into `maps/` beside that layer. Peel and flesh share one atlas held
+to the uncut fruit, so the pattern stays put through every remesh. The layer
+overrides materials, texture coordinates, triangle orientation and shading
+normals only; captured points, triangles, poses and timing are unchanged. The
+props are render-only and stand clear of both arms.
+
+Rendering either view needs the Poly Haven set in
+`data/runtime/sets/home_rooms` (four texture folders and one HDRI, CC0, see
+its `SOURCES.md`) next to the fruit model in
+`data/runtime/wax_apple_cut`. `--capture-only` does not read it.
+
 The demo-owned tactile visualization tool renders geometry-only proximity maps.
 Its output is explicitly diagnostic and must not be interpreted as contact
 force, pressure, or an optical tactile model:

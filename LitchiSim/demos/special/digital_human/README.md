@@ -40,6 +40,20 @@ bundle replay does not preserve the character's changing vertices; use this
 demo render entry point. A custom YAML passed through `--config` can select
 the box-free variant for rendering.
 
+The textured episodes use a warehouse cross aisle by default. The render
+command writes a separate USD layer and procedural maps to the requested
+bundle. The original camera and geometry remain in `bundle/episode.usdc`.
+Light and radiance reuse stay off, since they make whole frames flash here.
+An explicit `render.ovrtx.environment` takes precedence. The native capture
+and interactive views keep the source framing.
+
+For 1080p playback use `--width 1920 --height 1080 --samples 32`. The default
+episode includes the carton. To render the other shot of the showcase, pass
+a copy of the YAML with `task.box.enabled: false` through `--config`. At 30 fps
+the showcase uses frames 0-330 of that walk and wave, then frames 0-225 of
+the default episode. The body can tip the carton by walking into it. The
+collision proxies allow visible overlap at some contacts.
+
 ## Model and control
 
 The runtime character is a rigged NVIDIA People asset with shoes, jeans,

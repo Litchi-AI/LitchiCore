@@ -13,7 +13,9 @@ from litchisim.render.ovrtx.stage import render_usd
 from .arms import BASE, FPS, OFFSETS, PAD, START, SWITCH, build
 from .bar import AQUA, BLACK, LIGHT, STEEL, Counter
 from .citrus import Citrus, coordinates, normals, points
+from .finishes import FreshLimes, JuiceCounter, whorl
 from .geometry import CENTERS, wedge
+from .photography import lighting, photograph
 from .surfaces import material_mesh, surfaces
 
 
@@ -173,9 +175,14 @@ def export(
     s.SetStartTimeCode(0)
     s.SetEndTimeCode(len(indices) - 1)
     UsdGeom.Xform.Define(s, "/World")
-    optics(s, view, aspect, indices)
-    look = Citrus(s, file)
-    bar = counter(look)
+    # Lime peeling supplies its own optics, materials and counter.
+    slicing = optics is camera and counter is Counter
+    if slicing and view == "hands":
+        photograph(s, aspect, indices)
+    else:
+        optics(s, view, aspect, indices)
+    look = FreshLimes(s, file) if slicing else Citrus(s, file)
+    bar = JuiceCounter(look) if slicing else counter(look)
     bar.build()
     m, model, _ = hardware(float(r["dt"]), dex=r["q"].shape[1] > 14)
     links, tools = assembly(s, m, model, bar)
@@ -205,6 +212,8 @@ def export(
             )
             st = UsdGeom.PrimvarsAPI(mesh.GetPrim()).GetPrimvar("st")
             uv = coordinates(rest, faces, section)
+            if slicing and section:
+                uv = whorl(uv, rest[:, 0])
             st.Set(
                 Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(uv.reshape(-1, 2), "f")), i
             )
@@ -229,6 +238,15 @@ def shoot(
     idx = list(range(len(r["q"]))) if frames is None else frames
     source = output / (view + ".usdc")
     exporter(source, r, idx, view, width / height)
+    # Other demos supply an exporter and keep the shared renderer defaults.
+    options = {}
+    if exporter is export:
+        options = dict(
+            environment=lighting(source),
+            studio_lights=False,
+            path_tracing_caches=False,
+            texture_streaming=False,
+        )
     return render_usd(
         source,
         output / view,
@@ -242,4 +260,5 @@ def shoot(
         python=Path(python) if python else None,
         device=device,
         write_png=frames is not None,
+        **options,
     )

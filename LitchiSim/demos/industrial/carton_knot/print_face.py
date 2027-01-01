@@ -4,12 +4,14 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from pxr import Gf, Sdf, UsdShade
+from pxr import Sdf, UsdShade
 
 from litchisim.render.ovrtx.film import write_mesh
 
-SCALE = 4
-PAPER = (179, 146, 104)
+from .surfaces import texture
+
+SCALE = 6
+PAPER = (182, 145, 106)
 INK = (57, 46, 34)
 FADED = (94, 76, 52)
 RED = (136, 43, 60)
@@ -176,6 +178,7 @@ def maps(folder, rng):
             Image.fromarray(field).resize((w, h), Image.Resampling.BICUBIC)
         )
 
+    ink = albedo[:, :, 0] < 159
     # Broken ink, stray fibres and the shallow ribbing of the face liner.
     fine = rng.standard_normal((h, w), dtype="f")
     fibre = grain(420, 1300)
@@ -184,9 +187,9 @@ def maps(folder, rng):
     damage = np.clip((pulp * 0.54 + wear * 0.4 + fibre * 0.12 - 1.04), 0, 1)
     faded = np.clip(0.09 + fine * 0.15 + wear * 0.07 + damage * 0.75, 0, 0.92)
     albedo += (np.array(PAPER, dtype="f") - albedo) * faded[:, :, None]
-    ribs = np.cos(x * 0.94 + wear * 0.12)
+    ribs = np.cos(y * (2 * np.pi * 56 / 448) + wear * 0.12)
     albedo += (
-        fine * 5.6 + fibre * 4.5 + pulp * 2.7 + wear * 4.3 + ribs * 1.5 - 34 * damage
+        fine * 7.7 + fibre * 5.3 + pulp * 2.6 + wear * 3.5 + ribs * 2.8 - 32 * damage
     )[:, :, None]
     relief = fine * 0.04 + fibre * 0.06 + pulp * 0.08 + wear * 0.42 + ribs * 0.14
 
@@ -204,7 +207,10 @@ def maps(folder, rng):
     dy, dx = np.gradient(relief)
     normal = np.stack([-dx, dy, np.ones_like(dx)], -1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
-    for filename, values in [("paper", albedo), ("relief", 127.5 * (normal + 1))]:
+    rough = 199 + fibre * 8 + wear * 7 - 31 * ink
+    for filename, values in [
+        ("paper", albedo), ("relief", 127.5 * (normal + 1)), ("tooth", rough)
+    ]:
         Image.fromarray(np.clip(values, 0, 255).astype("uint8")).save(
             folder / (filename + ".png"), compress_level=2
         )
@@ -220,28 +226,11 @@ def print_lid(s, rng):
     shader = UsdShade.Shader.Define(s.s, path + "/Print")
     shader.CreateIdAttr("UsdPreviewSurface")
     shader.CreateInput("roughness", ty.Float).Set(0.76)
-    uv = UsdShade.Shader.Define(s.s, path + "/UV")
-    uv.CreateIdAttr("UsdPrimvarReader_float2")
-    uv.CreateInput("varname", ty.Token).Set("st")
-    uv.CreateOutput("result", ty.Float2)
-    for filename, param, kind in [
-        ("paper", "diffuseColor", ty.Color3f),
-        ("relief", "normal", ty.Normal3f),
-    ]:
-        tex = UsdShade.Shader.Define(s.s, path + "/" + filename)
-        tex.CreateIdAttr("UsdUVTexture")
-        tex.CreateInput("file", ty.Asset).Set(
-            Sdf.AssetPath(f"./{folder.name}/{filename}.png")
-        )
-        tex.CreateInput("st", ty.Float2).ConnectToSource(uv.ConnectableAPI(), "result")
-        tex.CreateInput("sourceColorSpace", ty.Token).Set(
-            "raw" if param == "normal" else "sRGB"
-        )
-        if param == "normal":
-            tex.CreateInput("scale", ty.Float4).Set(Gf.Vec4f(2, 2, 2, 1))
-            tex.CreateInput("bias", ty.Float4).Set(Gf.Vec4f(-1, -1, -1, 0))
-        tex.CreateOutput("rgb", ty.Float3)
-        shader.CreateInput(param, kind).ConnectToSource(tex.ConnectableAPI(), "rgb")
+    texture(
+        shader,
+        folder,
+        {"diffuseColor": "paper", "normal": "relief", "roughness": "tooth"},
+    )
     mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
     uv = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype="f")
     vertices = np.c_[(uv - 0.5) * [0.604, 0.452], np.full(4, 0.00005)]

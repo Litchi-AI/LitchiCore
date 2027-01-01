@@ -33,3 +33,26 @@ python -m litchisim.cli.main run newtons-cradle --renderer-python "$OVRTX_PYTHON
 [Evaluation](evaluation.py) checks the touched ball, complete release before impact, the first excursion on the left and the first return on the right. The balls are ordered left to right. The missed sweep must leave the row still with no collision impulse. Later cycles can spread motion into the inner balls as the spheres rotate and contacts move off centre.
 
 Each record includes simulation.json and record.npz with time, poses, centre velocities, thread lengths, index loads and integrated ball-pair impulses. The first four impulse columns follow adjacent pairs from left to right. [The film](look.py) uses OpenUSD, trimesh, pycollada, imageio-ffmpeg and OVRTX at 25 fps. [The sound](sound.py) synthesizes short resonances at measured impact times. It has no effect on the dynamics.
+
+### Film and reference view
+
+The default film follows the sweep with a long lens on `/World/DeskCamera`. The original `/World/ReleaseCamera` is retained in the same USD for comparison. The office set and lights are render-only. Keep the film directory together when moving the USD layers and their local textures.
+
+For 30 fps presentation from an existing 3 kHz record, pass the exact saved times to the same film function. Use a fresh output folder. The native simulation, recording rate and 25 fps CLI default are unchanged.
+
+```python
+from pathlib import Path
+import sys
+
+import numpy as np
+
+from demos.household.newtons_cradle.look import shoot
+from demos.household.newtons_cradle.sound import mix
+
+take = Path("one")  # Directory containing the saved record.npz
+with np.load(take / "record.npz") as recording:
+    data = dict(recording)
+times = data["time"][:-1:100]
+movie = shoot(data, take / "film30", Path(sys.executable), spp=32, times=times)
+print(mix(movie, data))
+```

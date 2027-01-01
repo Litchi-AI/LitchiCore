@@ -50,9 +50,11 @@ def surface_shading(vertices, faces, colors, flesh, steps=45):
 
 
 def platter(layer, source, flesh):
-    """Rest four whole specimens from the uncut scan on the side dish."""
-    from pxr import Sdf, Usd, UsdGeom, UsdShade, Vt
+    """Rest four whole specimens from the uncut scan on the side dish of the set that ``counter`` wrote to ``layer``."""
+    from pxr import Usd, UsdGeom, UsdShade, Vt
     from scipy.spatial.transform import Rotation
+
+    from .finishes import Finishes, atlas_uv
 
     base = Usd.Stage.Open(str(source))
     mesh = UsdGeom.Mesh.Get(base, "/World/wax_apple_dynamic/Geometry")
@@ -61,29 +63,20 @@ def platter(layer, source, flesh):
     faces = np.asarray(mesh.GetFaceVertexIndicesAttr().Get(0)).reshape((-1, 3))
     colors = np.asarray(UsdGeom.PrimvarsAPI(mesh).GetPrimvar("displayColor").Get(0))
     normals = surface_shading(xyz, faces, colors, flesh)
+    uv = atlas_uv(xyz.astype(float), faces, np.zeros(len(faces), bool), np.eye(3))
     layer = Usd.Stage.Open(str(layer))
-    mat = UsdShade.Material.Define(layer, "/World/Tray/Peel")
-    shader = UsdShade.Shader.Define(layer, "/World/Tray/Peel/Surface")
-    shader.CreateIdAttr("UsdPreviewSurface")
-    reader = UsdShade.Shader.Define(layer, "/World/Tray/Peel/Color")
-    reader.CreateIdAttr("UsdPrimvarReader_float3")
-    reader.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("displayColor")
-    reader.CreateOutput("result", Sdf.ValueTypeNames.Float3)
-    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(
-        reader.ConnectableAPI(), "result"
-    )
-    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.29)
-    shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
-    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    peel = UsdShade.Material.Get(layer, "/World/Finish/Fruit")
+    if not peel:
+        raise ValueError(f"{layer.GetRootLayer().identifier} has no /World/Finish/Fruit; write the set with counter() first")
 
     # The broad calyx is down in the recorded frame. Rest each fruit against
     # the revolved inner profile of the ceramic dish in the presentation set.
-    for i, (x, y, rot, scale, tint) in enumerate(
+    for i, (x, y, rot, scale) in enumerate(
         [
-            (0.043, 0.022, (1, 97, 65), 1.0, (1.07, 0.95, 0.87)),
-            (-0.023, 0.043, (6, -7, 156), 0.98, (0.95, 0.76, 0.86)),
-            (-0.043, -0.025, (-3, 6, 240), 1.055, (1.16, 1.08, 0.9)),
-            (0.025, -0.044, (3, 93, 22), 0.96, (1.0, 0.9, 1.0)),
+            (0.043, 0.022, (1, 97, 65), 1.0),
+            (-0.023, 0.043, (6, -7, 156), 0.98),
+            (-0.043, -0.025, (-3, 6, 240), 1.055),
+            (0.025, -0.044, (3, 93, 22), 0.96),
         ]
     ):
         rotation = Rotation.from_euler("xyz", rot, degrees=True)
@@ -93,7 +86,7 @@ def platter(layer, source, flesh):
             r, [0, 0.45, 0.72, 0.88, 0.94, 1], [0.17, 0.17, 0.32, 0.61, 1.0, 1.0]
         )
         v[:, 2] += np.max(height - v[:, 2])
-        v += [0.29, 0.422, 0.001]
+        v += [0.29, 0.422, 0.0]
         copy = UsdGeom.Mesh.Define(layer, "/World/Tray/Fruit" + str(i))
         copy.CreateSubdivisionSchemeAttr("none")
         copy.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(v.astype("f")))
@@ -101,8 +94,6 @@ def platter(layer, source, flesh):
         copy.CreateFaceVertexIndicesAttr(Vt.IntArray.FromNumpy(faces.ravel().copy()))
         copy.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
         copy.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(rotation.apply(normals).astype("f")))
-        copy.CreateDisplayColorPrimvar(UsdGeom.Tokens.vertex).Set(
-            Vt.Vec3fArray.FromNumpy(np.clip(colors * tint, 0.0, 1.0).astype("f"))
-        )
-        UsdShade.MaterialBindingAPI.Apply(copy.GetPrim()).Bind(mat)
+        Finishes.st(copy, uv)
+        Finishes.bind(copy.GetPrim(), peel)
     layer.GetRootLayer().Save()

@@ -3,20 +3,22 @@
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter
+from pxr import Vt
+from scipy.ndimage import gaussian_filter as gaussian_filter
 from scipy.spatial.transform import Rotation
 
 from demos.household.bead_sweeping.tools import panels, rounded
 from demos.household.toothpaste.objects import finish, profile
 from demos.household.watercolor.appearance import encode, linear, texture
 
+from .surfaces import noise, relief, steel, wiped_iron
 from .scene import EDGE, LENGTH, RAD, THICK, TILT, M, g
 
 BRUSHED = linear("9fa4a8")
-BEECH = linear("d9a16b")
+BEECH = linear("c78a50")
 GRIP = linear("292725")
-COUNTER = linear("b1b2b3")
-IRON = linear("373436")
+COUNTER = linear("888886")
+IRON = linear("302e2d")
 
 
 def ring(sc, base, rows, c, material="", n=88, closed=False):
@@ -37,17 +39,15 @@ def tile(sc, file, data):
 
 
 def kitchen(sc, hot):
-    rng = np.random.default_rng(59)
-    # Refinish the bench, using its existing UV set.
-    grain = rng.normal(size=(768, 768))
-    tile(
-        sc,
-        "wood_diffuseColor.png",
-        np.array(COUNTER)
-        * (1.0 + 0.027 * grain + 0.11 * gaussian_filter(grain, (0.3, 8)))[:, :, None],
-    )
-    steel = finish(sc, COUNTER, "rubber", 0.49)
-    steel.GetInput("metallic").Set(0.46)
+    # Replay supplies one planar, face-varying worktop. Span it once so there
+    # is no repeat boundary in a moving reflection.
+    bench = next(p for p in sc.s.Traverse() if p.HasAttribute("primvars:st"))
+    uv = bench.GetAttribute("primvars:st")
+    coords = np.asarray(uv.Get())
+    coords = (coords - coords.min(0)) / np.ptp(coords, axis=0)
+    uv.Set(Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(0.99 * coords + 0.005, "f")))
+    tile(sc, "wood_diffuseColor.png", steel(sc, COUNTER))
+    finish(sc, COUNTER, "rubber", 0.38).GetInput("metallic").Set(0.79)
     sc.parent = sc.anchor(sc.m.body("griddle").id)
     for i in range(4):
         sc.disk(sc.m.geom(f"foot{i}").pos, 0.012, 0.010, GRIP, "rubber")
@@ -109,32 +109,22 @@ def kitchen(sc, hot):
         "metal",
         240,
     )
-    y, x = np.mgrid[-1:1:1024j, -1:1:1024j]
-    r = np.hypot(x, y)
-    noise = rng.normal(size=r.shape)
-    iron = (
-        1.0
-        + 0.105 * noise
-        + 0.23 * gaussian_filter(noise, 1.7)
-        + 1.7 * gaussian_filter(noise, 19)
-        + 0.027 * np.sin(850 * r)
-        + 0.22 * r**6
-    )
+    finish(sc, IRON, "plate", 0.41).GetInput("metallic").Set(0.56)
+    finish(sc, IRON, "metal", 0.31)
     # Planar top UVs with seasoning and fine machining marks.
     a = np.linspace(0, 2 * np.pi, 240, endpoint=False)
     xy = np.vstack([np.zeros(2), np.c_[np.cos(a), np.sin(a)]])
     v = np.c_[xy * 0.1651, np.zeros(len(xy))]
     i = np.arange(1, len(xy))
     idx = np.c_[0 * i, i, 1 + i % len(a)]
-    part = sc.geo(v, idx, IRON, "metal", sc.parent)
-    texture(sc, part, 0.5 + 0.5 * xy, "metal", IRON, 0.52).Set(
-        tile(sc, "cast_iron_diffuseColor.png", iron[:, :, None] * IRON)
-    )
+    part = sc.geo(v, idx, IRON, "plate", sc.parent)
+    iron = texture(sc, part, 0.5 + 0.5 * xy, "plate", IRON, 0.41)
+    iron.Set(tile(sc, "cast_iron_diffuseColor.png", wiped_iron(sc, IRON)))
 
 
 def spreader(sc):
     sc.parent = sc.anchor(sc.m.body("spreader").id)
-    y, x = np.mgrid[0:1:512j, 0:1:1024j]
+    y, x = np.mgrid[0:1:768j, 0:1:2048j]
     rng = np.random.default_rng(380)
     fibre = y + 0.010 * np.sin(8 * x + 6 * y) + 0.004 * np.sin(41 * y - 4 * x)
     grain = (
@@ -143,6 +133,10 @@ def spreader(sc):
         + 0.024 * np.sin(1584 * fibre)
         + 0.045 * rng.normal(size=x.shape)
     )
+    fibres = noise(rng, y.shape, (632, 35))
+    fleck = noise(rng, y.shape, (118, 21))
+    grain += 0.1 * fibres + 0.058 * fleck
+    grain *= 1 - 0.19 * np.exp(-((y - 0.38) / 0.038) ** 2)
     fname = tile(sc, "beech_diffuseColor.png", grain[:, :, None] * BEECH)
 
     class Beech:
@@ -177,6 +171,8 @@ def spreader(sc):
     )
     grip[3:5] = profile([(-46, 6.25, 5.9), (52, 6.25, 5.9)], 48, 0.37)
     Beech(False).mesh(grip.reshape(-1, 3) * M, panels(*grip.shape[:2], caps=True))
+    relief(sc, BEECH, "rubber", "beech", (0.445 + 0.045 * fibres + 0.023 * fleck),
+           0.075 * fibres + 0.025 * fleck)
     # A flush wooden dowel through the mortise.
     r = g.rot("y", TILT)
     v = profile([(-2.82, 1.7, 1.7), (2.82, 1.7, 1.7)], 24)
@@ -191,17 +187,9 @@ def spreader(sc):
 def counter(sc):
     sc.parent = "/World"
     rng = np.random.default_rng(910)
-    sc.box([0, 0.686, 0.45], [4.0, 0.03, 2.55], linear("918479"), "rubber")
-    for i in range(-13, 14):
-        for j in range(11):
-            rounded(
-                sc,
-                [i * 146, 666, j * 146 + 73],
-                [143, 8, 143],
-                2,
-                linear(rng.choice(["e5dfd1", "e5dfd1", "ebe2d6", "e4ded4"])),
-            )
+    from .stall import backbar
 
+    backbar(sc, ring)
     # Ingredient cups are background set dressing, clear of both hands.
     def cup(base, r, h, c=BRUSHED):
         ring(

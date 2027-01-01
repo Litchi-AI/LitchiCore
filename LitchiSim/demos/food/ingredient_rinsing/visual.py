@@ -11,6 +11,7 @@ from PIL import Image
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
 from demos.food.dough_shaping.visual import arm_art, hand_art, matrix
@@ -21,7 +22,7 @@ from litchisim.render.ovrtx.ego_camera import ego_camera
 from litchisim.render.ovrtx.stage import render_usd
 from litchisim.render.ovrtx.usd import set_mdl_surface
 
-from .appearance import WashCounter, sink_beads
+from .appearance import WashCounter, roughness_map, save_normal, sink_beads
 from .model import (
     BASE,
     DIVIDER,
@@ -46,6 +47,7 @@ from .water import COLS, DX, RADIUS, ROWS
 
 WATER = (0.456, 0.814, 0.865)
 SHEET = (0.521, 0.815, 0.836)
+AIR = (0.565, 0.622, 0.65)
 CREAM = (0.78, 0.73, 0.627)
 WHEAT = (0.695, 0.384, 0.169)
 BRONZE = (0.417, 0.209, 0.069)
@@ -69,38 +71,90 @@ def basin(bar, root, layers, col, finish):
     return bar.mesh(np.vstack(v), strips(len(v), len(curve)), col, finish, root, True)
 
 
+def _backsplash(bar):
+    """Keep the service ledge behind the sink and clear of the rear arm."""
+    root = "/World/Scullery"
+    # The original steel wings end at y=0.65. Close the gap behind the tap.
+    block(bar, root, [0, 0.585, -0.07], [0.436, 0.13, 0.14], 0.003, STEEL, "steel")
+    bar.box([0, 0.699, 0.41], [3.8, 0.070, 2.4], (0.30, 0.32, 0.28), "satin", root)
+    # The tiled wall returns along the end of the cabinet, beside a tall window.
+    bar.box([-0.712, 0, 0.31], [0.044, 1.30, 0.90], (0.49, 0.47, 0.412), "satin", root)
+    for z in (0.074, 0.532):
+        block(bar, root, [-0.676, 0.237, z], [0.028, 0.795, 0.029], 0.002,
+              (0.66, 0.62, 0.54), "satin")
+    for y in (-0.146, 0.237, 0.62):
+        bar.box([-0.68, y, 0.303], [0.02, 0.029, 0.429], (0.66, 0.62, 0.54), "satin", root)
+    pane = (0.47, 0.51, 0.55)
+    mat = bar.coat(pane, "porcelain")
+    shader = UsdShade.Shader.Get(bar.s, mat.GetPath().AppendChild("surface"))
+    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
+        Gf.Vec3f(0.70, 0.747, 0.79)
+    )
+    for y in (0.0455, 0.4285):
+        bar.box([-0.687, y, 0.303], [0.006, 0.354, 0.429], pane, "porcelain", root)
+    rng = np.random.default_rng(96)
+    for row in range(9):
+        for k in range(-8, 9):
+            tint = tuple(np.array([0.315, 0.428, 0.369]) * rng.uniform(0.85, 1.08))
+            block(
+                bar, root,
+                [0.187 * (k + (row % 2) * 0.5), 0.657, row * 0.095 + 0.0475],
+                [0.184, 0.014, 0.092], 0.0024, tint,
+            )
+    # A raised seam and a shelf with an underside work light.
+    bar.box([0, 0.647, 0.004], [1.38, 0.006, 0.008], (0.17, 0.17, 0.145), "satin", root)
+    block(bar, root, [-0.406, 0.565, 0.305], [0.50, 0.17, 0.027], 0.003,
+          (0.26, 0.119, 0.048), "satin")
+    block(bar, root, [-0.406, 0.511, 0.2875], [0.42, 0.02, 0.008], 0.002, SILVER, "steel")
+    for x, colour in [(-0.56, (0.68, 0.59, 0.42)), (-0.35, TEAL)]:
+        bar.lathe(
+            [x, 0.56, 0.3185],
+            [(0, 0), (0.034, 0), (0.035, 0.005), (0.052, 0.013),
+             (0.068, 0.038), (0.071, 0.059), (0.07, 0.061), (0.067, 0.061),
+             (0.064, 0.039), (0.049, 0.017), (0.032, 0.01), (0, 0.01)],
+            colour, "porcelain", root,
+        )
+
+    # A ceramic caddy for a pump bottle and a two-layer scrub sponge.
+    block(bar, root, [-0.349, 0.465, 0.007], [0.24, 0.116, 0.014], 0.006,
+          (0.55, 0.51, 0.425))
+    bar.lathe(
+        [-0.405, 0.468, 0.014],
+        [(0, 0), (0.033, 0), (0.037, 0.004), (0.037, 0.10), (0.035, 0.11),
+         (0.029, 0.116), (0.014, 0.121), (0.014, 0.129), (0.0, 0.129)],
+        (0.157, 0.048, 0.012), "porcelain", root,
+    )
+    for radius, h, z, colour in (
+        (0.016, 0.015, 0.1505, TEAL), (0.006, 0.015, 0.1655, SILVER)
+    ):
+        bar.cylinder([-0.405, 0.468, z], radius, h, colour, "polish", root)
+    block(bar, root, [-0.39, 0.468, 0.1775], [0.056, 0.017, 0.009], 0.003, TEAL, "satin")
+    block(bar, root, [-0.302, 0.459, 0.026], [0.107, 0.067, 0.024], 0.008,
+          (0.66, 0.36, 0.078), "vinyl")
+    block(bar, root, [-0.302, 0.459, 0.041], [0.107, 0.067, 0.006], 0.0028,
+          (0.037, 0.112, 0.078), "rubber")
+
+
 def station(bar):
     root = "/World/Bar"
+    _backsplash(bar)
     for y in (0.03, 0.35):
         for x in (-0.365, 0.35):
             bar.box(
                 [x, y, 1.32], [0.49, 0.099, 0.022], (0.88, 0.916, 0.935), "porcelain"
             )
     # Narrow overhead strips provide reflections on the moving free surface.
-    for y in (0.309, 0.378):
+    for x in (-0.643, -0.573):
         bar.box(
-            [0.063, y, 0.82], [0.44, 0.039, 0.014], (0.88, 0.916, 0.935), "porcelain"
+            [x, 0.237, 0.808], [0.034, 0.52, 0.014], (0.88, 0.916, 0.935), "porcelain"
         )
     mat = bar.coat((0.88, 0.916, 0.935), "porcelain")
     shader = UsdShade.Shader.Get(bar.s, mat.GetPath().AppendChild("surface"))
     shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
-        Gf.Vec3f(5.0, 5.2, 5.45)
+        Gf.Vec3f(2.9, 3.05, 3.23)
     )
     bar.box([0, 0, -0.899], [4.0, 4.0, 0.04], (0.148, 0.153, 0.141), "satin")
     bar.box([0, 0, -0.517], [1.62, 0.994, 0.734], (0.12, 0.178, 0.17), "satin")
-    bar.box([0, 0.556, 0.41], [3.8, 0.065, 2.4], (0.225, 0.251, 0.227), "satin")
-    rng = np.random.default_rng(96)
-    for row in range(9):
-        for k in range(-8, 9):
-            tint = tuple(np.array([0.648, 0.725, 0.661]) * rng.uniform(0.93, 1.045))
-            block(
-                bar,
-                root,
-                [0.187 * (k + (row % 2) * 0.5), 0.521, row * 0.095 + 0.045],
-                [0.184, 0.012, 0.092],
-                0.002,
-                tint,
-            )
     for s in (-1, 1):
         block(
             bar, root, [0.454 * s, 0, -0.07], [0.472, 1.3, 0.14], 0.004, STEEL, "steel"
@@ -301,64 +355,80 @@ def dish(bar, root):
 
 
 def cut_surface(folder, name, j):
-    """Paint the seed locules, moist flesh and the mottled transition into the rind."""
+    """Paint the wet cells, seed gel, seeds and rind, and return both gloss maps."""
     rng = np.random.default_rng(6441 + j)
-    t = np.linspace(-1.025, 1.025, 640, dtype="f")
+    n = 1024
+    t = np.linspace(-1.025, 1.025, n, dtype="f")
     x, y = np.meshgrid(t, t[::-1])
 
     def noise(sigma):
-        a = gaussian_filter(rng.normal(size=x.shape).astype("f"), sigma)
+        a = gaussian_filter(rng.normal(size=x.shape).astype("f"), sigma, mode="wrap")
         return a / np.std(a)
 
-    fine = noise(0.75)
-    soft = noise(5.0)
+    fine = noise(1.2)
+    soft = noise(8.0)
     angle = np.arctan2(y, x)
-    r = np.hypot(x, y) + 0.003 * soft + 0.003 * fine
-    green = np.clip((r - 0.66) / 0.30, 0, 1) ** 1.7
-    rim = np.clip((r - 0.936) / 0.054, 0.0, 1.0)
-    variation = 3.0 * fine + 4.0 * soft + 3.0 * np.sin(54 * angle + soft * 0.2) * green
-    color = (
-        np.array((214.0, 224.0, 126.0))
-        + green[..., None] * [-64.0, -35.0, -71.0]
-        + variation[..., None]
+    r = np.hypot(x, y) + 0.003 * soft + 0.002 * fine
+    # Parenchyma cells of about 0.8 mm. Their pale walls catch the wet highlight.
+    near, _ = cKDTree(rng.random((4600, 2)), boxsize=1.0).query(
+        np.stack(np.meshgrid(*[np.arange(n) / n] * 2), -1), k=2, workers=4
     )
-    height = 0.065 * fine + 0.09 * soft
+    wall = np.exp(-(((near[..., 1] - near[..., 0]) * n / 2.6) ** 2)).astype("f")
+    # Fine strands radiate through the outer flesh and fade into the seed core.
+    polar = gaussian_filter(rng.normal(size=(60, 900)), (5, 1.3), mode="wrap")
+    strand = map_coordinates(
+        polar / polar.std(),
+        [r * 40, (angle / (2 * np.pi) + 0.5) * 900],
+        order=1,
+        mode="wrap",
+    )
+    outer = np.clip((r - 0.57) / 0.13, 0, 1)
+    green = np.clip((r - 0.70) / 0.26, 0, 1) ** 1.8
+    rim = np.clip((r - 0.940) / 0.040, 0.0, 1.0)
+    color = np.array((176.0, 194.0, 128.0)) + outer[..., None] * [21.0, 15.0, 25.0]
+    color += green[..., None] * [-54.0, -30.0, -62.0]
+    color += (4 * fine + 5 * soft + 13 * (wall - 0.3) + 9 * strand * outer)[..., None]
+    height = 0.10 * fine + 0.45 * soft + 0.75 * wall + 0.5 * strand * outer
+    gloss = 0.25 + 0.03 * soft - 0.05 * wall + 0.02 * fine
 
     def patch(v, colour):
         nonlocal color
         color += (np.array(colour) - color) * v[..., None]
 
+    # A thin vascular line separates the outer flesh from the seed core.
+    patch(0.42 * np.exp(-(((r - 0.585 - 0.012 * soft) / 0.014) ** 2)), (132, 160, 84))
     for k in range(3):
         a = k * np.pi * 2 / 3.0 + j * 0.33
         u = np.cos(a) * x + np.sin(a) * y
         v = np.cos(a) * y - np.sin(a) * x
         cavity = ((u - 0.345) / 0.308) ** 2 + ((v + 0.033 * np.sin(9 * u)) / 0.235) ** 2
         g = np.exp(-(cavity**2))
-        patch(0.81 * g, (169, 187, 93))
-        height -= 1.6 * g
+        patch(0.86 * g, (117, 145, 74))
+        height -= 2.6 * g
+        gloss -= 0.12 * g
+        # The pale suture runs between neighbouring seed chambers.
+        seam = np.exp(-(((v + 0.012 * soft) / 0.016) ** 2))
+        seam *= np.clip(-u / 0.06, 0, 1) * (r < 0.56)
+        patch(0.5 * seam, (214, 222, 176))
         for m in range(5):
             for side in (-1, 1):
                 ang = side * rng.uniform(0.31, 0.91)
                 du = u - rng.uniform(0.162, 0.197) - 0.088 * m
                 dv = v - side * rng.uniform(0.055, 0.138)
                 seed = ((du * np.cos(ang) + dv * np.sin(ang)) / 0.081) ** 2 + (
-                    (dv * np.cos(ang) - du * np.sin(ang)) / 0.029
+                    (dv * np.cos(ang) - du * np.sin(ang)) / 0.031
                 ) ** 2
                 shade = np.exp(-seed * 0.93)
-                patch(0.64 * shade, (134.0, 156.0, 80.0))
-                patch(0.9 * np.exp(-(seed**2) * 2.1), (249.0, 241.0, 184.0))
-                height += 2.3 * shade
-    patch(rim, (83.0, 117.0, 39.0))
-    color += (1.9 * fine + 1.2 * soft)[..., None]
-    gy, gx = np.gradient(height)
-    normals = np.stack((-gx, gy, np.ones_like(gy)), -1)
-    normals /= np.linalg.norm(normals, axis=-1, keepdims=True)
-    for key, data in [(name, color), (name + "_n", 127.5 * (1.0 + normals))]:
-        Image.fromarray(np.clip(data, 0, 255).astype("uint8")).save(
-            folder / (key + ".png")
-        )
+                patch(0.72 * shade, (101.0, 128.0, 60.0))
+                patch(0.92 * np.exp(-(seed**2) * 1.9), (232.0, 222.0, 172.0))
+                patch(0.4 * np.exp(-(seed**2) * 14), (205.0, 192.0, 134.0))
+                height += 3.6 * shade
+    patch(rim, (46.0, 82.0, 28.0))
+    color += (2.0 * fine)[..., None]
+    Image.fromarray(np.clip(color, 0, 255).astype("uint8")).save(folder / (name + ".png"))
+    save_normal(folder / (name + "_n.png"), height)
     # Seamless peel bands with fine lenticels, veins and darker lengthwise ridges.
-    a = np.linspace(0, 2 * np.pi, 640)[None, :]
+    a = np.linspace(0, 2 * np.pi, n)[None, :]
     stripe = (
         7 * np.sin(16 * a + soft * 0.12)
         + 5 * np.sin(7 * a)
@@ -366,18 +436,30 @@ def cut_surface(folder, name, j):
         + 3 * soft
         + 3 * fine
     )
-    dots = np.clip((soft + 0.45 * fine - 1.6) * 1.45, 0.0, 1.0)
-    peel = np.array([74, 121, 35]) + stripe[..., None] + dots[..., None] * [66, 62, 37]
+    dots = np.clip((noise(1.9) - 1.75) * 1.45, 0.0, 1.0)
+    peel = np.array([52, 86, 25]) + stripe[..., None] + dots[..., None] * [77, 68, 42]
+    peel -= np.clip((fine - 2.3) * 3.5, 0, 1)[..., None] * [34, 46, 18]
     Image.fromarray(np.clip(peel, 0, 255).astype("uint8")).save(
         folder / (name + "Skin.png")
     )
+    save_normal(folder / (name + "Skin_n.png"), 0.05 * stripe + 0.9 * dots + 0.2 * soft)
+    return gloss, 0.27 + 0.03 * soft + 0.10 * dots
+
+
+def pass_light(mesh):
+    """Let direct light reach whatever lies below this surface."""
+    UsdGeom.PrimvarsAPI(mesh).CreatePrimvar(
+        "doNotCastShadows", Sdf.ValueTypeNames.Bool
+    ).Set(True)
 
 
 def vegetable(bar, folder, root, j):
     name = f"Squash{j}"
-    cut_surface(folder, name, j)
-    mat = material(bar.s, folder, name, 0.255)
-    rind = material(bar.s, folder, name + "Skin", 0.34, False)
+    flesh, peel = cut_surface(folder, name, j)
+    mat = material(bar.s, folder, name, 0.22)
+    rind = material(bar.s, folder, name + "Skin", 0.265)
+    roughness_map(bar.s, folder, mat, name, flesh)
+    roughness_map(bar.s, folder, rind, name + "Skin", peel)
     a = np.linspace(0, np.pi * 2, 97)
     xy = np.c_[np.cos(a), np.sin(a)]
     r = RAD * (
@@ -398,7 +480,9 @@ def vegetable(bar, folder, root, j):
         (-0.00072, HALF),
     ]:
         v.append(np.c_[(r + delta)[:, None] * xy, z + slope])
-    uv = np.stack(np.meshgrid(a / (2 * np.pi), np.linspace(0, 1, len(v))), -1)
+    # Equal texture density around and along the peel keeps the lenticels round.
+    along = [(ring[:, 2].mean() + HALF) / (2 * np.pi * RAD) for ring in v]
+    uv = np.stack(np.meshgrid(a / (2 * np.pi), along), -1)
     surface(
         bar.s,
         root + "/Peel",
@@ -420,47 +504,46 @@ def vegetable(bar, folder, root, j):
                 ]
             )
         verts = np.vstack(rings)
-        surface(
-            bar.s,
-            root + ("/Cut" if side > 0 else "/Back"),
-            verts,
-            strips(len(rings), len(a), False)[:, ::-side],
-            mat,
-            0.5 + verts[:, :2] / (RAD * 2.05),
-        )
+        layers = [("/Cut" if side > 0 else "/Back", 0.0)]
+        if side > 0:
+            # Rays refracted by a vanishing water film start just below the cut
+            # and would show the dark interior as cracks. A lit copy backs it.
+            layers.append(("/Backing", 0.00015))
+        for path, inset in layers:
+            mesh = surface(
+                bar.s,
+                root + path,
+                verts - [0.0, 0.0, inset],
+                strips(len(rings), len(a), False)[:, ::-side],
+                mat,
+                0.5 + verts[:, :2] / (RAD * 2.05),
+            )
+            if path == "/Cut":
+                pass_light(mesh)
 
 
 def liquid_material(bar):
-    mat = bar.coat(WATER, "polish")
-    set_mdl_surface(
-        mat,
-        str(mat.GetPath()) + "/stream",
-        "OmniGlass.mdl",
-        "OmniGlass",
-        {
-            "glass_color": [0.97, 0.99, 1.0],
-            "reflection_color": [1.0, 1.0, 1.0],
-            "glass_ior": 1.333,
-            "thin_walled": False,
-            "depth": 0.0,
-            "frosting_roughness": 0.115,
-        },
-    )
-    mat = bar.coat(SHEET, "polish")
-    set_mdl_surface(
-        mat,
-        str(mat.GetPath()) + "/water",
-        "OmniGlass.mdl",
-        "OmniGlass",
-        {
-            "glass_color": [0.944, 0.976, 0.993],
-            "reflection_color": [0.95, 0.99, 1.0],
-            "glass_ior": 1.333,
-            "thin_walled": True,
-            "depth": 0.0,
-            "frosting_roughness": 0.03,
-        },
-    )
+    """Clear refracting water. Fine bubbles are thin shells instead of white solids."""
+    for colour, finish, name, tint, thin in (
+        (WATER, "polish", "stream", [1.0, 1.0, 1.0], False),
+        (SHEET, "polish", "water", [0.82, 0.872, 0.90], False),
+        (AIR, "porcelain", "bubble", [1.0, 1.0, 1.0], True),
+    ):
+        mat = bar.coat(colour, finish)
+        set_mdl_surface(
+            mat,
+            f"{mat.GetPath()}/{name}",
+            "OmniGlass.mdl",
+            "OmniGlass",
+            {
+                "glass_color": tint,
+                "reflection_color": [1.0, 1.0, 1.0],
+                "glass_ior": 1.333,
+                "thin_walled": thin,
+                "depth": 0.0,
+                "frosting_roughness": 0.0,
+            },
+        )
 
 
 def animate(bar, root, faces, states, col=WATER, finish="polish", smooth=True):
@@ -469,6 +552,8 @@ def animate(bar, root, faces, states, col=WATER, finish="polish", smooth=True):
         if mesh is None:
             mesh = bar.mesh(v, faces, col, finish, root, smooth)
             mesh.CreateDoubleSidedAttr(False)
+            # Refractive surfaces otherwise block direct light like opaque solids.
+            pass_light(mesh)
         mesh.GetPointsAttr().Set(points(v), k)
         if smooth:
             mesh.GetNormalsAttr().Set(points(normals(v, faces)), k)
@@ -613,23 +698,11 @@ def stream(bar, data, idx, params):
                 cloud = np.array([TAP])
             p = cloud[rng.integers(0, len(cloud), bubbles)].copy()
             p[:, :2] += rng.uniform(-0.0019, 0.0019, (bubbles, 2))
-            yield p, rng.uniform(0.00049, 0.00108, (bubbles, 1)) * [[1.0, 1.0, 2.4]]
+            yield p, rng.uniform(0.00016, 0.00042, (bubbles, 1)) * [[1.0, 1.0, 1.6]]
 
-    aerated = (0.81, 0.905, 0.939)
-    spheres(bubbles, air(), aerated, "porcelain")
-    mat = bar.coat(aerated, "porcelain")
-    shader = UsdShade.Shader.Get(bar.s, mat.GetPath().AppendChild("surface"))
-    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
-        Gf.Vec3f(0.19, 0.195, 0.20)
-    )
+    spheres(bubbles, air(), AIR, "porcelain")
     # The aerator introduces sub-grid bubbles. Their visible patch is attached
     # to the actual end of the falling stream and stops when it leaves the pan.
-    foam = (0.775, 0.86, 0.936)
-    mat = bar.coat(foam, "porcelain")
-    shader = UsdShade.Shader.Get(bar.s, mat.GetPath().AppendChild("surface"))
-    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
-        Gf.Vec3f(0.12, 0.14, 0.15)
-    )
 
     def spray_foam():
         for k, z in zip(idx, last, strict=True):
@@ -651,7 +724,7 @@ def stream(bar, data, idx, params):
                     np.full((len(a), 3), 0.000001),
                 )
 
-    spheres(118, spray_foam(), foam, "porcelain")
+    spheres(118, spray_foam(), AIR, "porcelain")
 
 
 def glisten(bar, root, dose, idx):
@@ -683,8 +756,10 @@ def camera(stage, view, ratio, idx, q):
         return ego_camera(stage, __file__, ratio, idx)
     cam = UsdGeom.Camera.Define(stage, "/World/ReleaseCamera")
     cam.CreateClippingRangeAttr(Gf.Vec2f(0.001, 10.0))
-    cam.CreateVerticalApertureAttr(24.0)
-    cam.CreateHorizontalApertureAttr(24.0 * ratio)
+    # With metre stages USD specifies real lens dimensions in decimetres.
+    aperture = 0.24 if view == "detail" else 24.0
+    cam.CreateVerticalApertureAttr(aperture)
+    cam.CreateHorizontalApertureAttr(aperture * ratio)
     if view == "water":
         # Keep the rim stable in frame so the free motion of the two slices
         # can be read relative to the waterline and to the dish.
@@ -709,19 +784,17 @@ def camera(stage, view, ratio, idx, q):
     if view == "detail":
         keys = np.array(
             [
-                [0.0, 0.35, -1.22, 1.11, -0.072, -0.003, 0.155],
-                [0.30, 0.31, -1.07, 0.992, -0.065, -0.023, 0.14],
-                [1.48, 0.245, -0.217, 0.606, -0.095, -0.103, 0.069],
-                [2.20, 0.252, -0.214, 0.657, -0.092, -0.071, 0.125],
-                [3.12, 0.233, -0.143, 0.578, -0.049, 0.080, 0.163],
-                [3.96, 0.230, -0.112, 0.520, -0.015, 0.093, 0.142],
-                [5.24, 0.245, -0.070, 0.468, -0.053, 0.089, 0.136],
-                [6.37, 0.264, -0.018, 0.440, -0.052, 0.081, 0.122],
-                [8.19, 0.274, 0.010, 0.464, -0.065, 0.074, 0.131],
-                [9.98, 0.305, -0.046, 0.545, -0.071, 0.078, 0.148],
-                [10.87, 0.255, -0.165, 0.636, -0.091, -0.081, 0.105],
-                [11.51, 0.241, -0.205, 0.614, -0.095, -0.104, 0.060],
-                [12.8, 0.298, -0.265, 0.728, -0.095, -0.095, 0.080],
+                [0.0, 0.321, -0.908, 0.879, -0.079, -0.025, 0.167],
+                [1.4, 0.256, -0.338, 0.616, -0.082, -0.077, 0.079],
+                [2.1, 0.229, -0.281, 0.608, -0.075, -0.055, 0.127],
+                [3.1, 0.289, -0.067, 0.568, -0.027, 0.079, 0.145],
+                [4.6, 0.272, -0.027, 0.489, -0.031, 0.096, 0.128],
+                [6.2, 0.247, -0.013, 0.469, -0.041, 0.087, 0.113],
+                [8.2, 0.246, 0.018, 0.468, -0.045, 0.084, 0.114],
+                [9.9, 0.28, -0.025, 0.526, -0.054, 0.072, 0.117],
+                [10.9, 0.233, -0.23, 0.615, -0.081, -0.073, 0.107],
+                [11.6, 0.245, -0.298, 0.619, -0.082, -0.085, 0.067],
+                [12.8, 0.268, -0.383, 0.663, -0.078, -0.073, 0.081],
             ]
         )
         poses = PchipInterpolator(keys[:, 0], keys[:, 1:])((np.asarray(idx) + 1) / FPS)
@@ -729,7 +802,14 @@ def camera(stage, view, ratio, idx, q):
     else:
         eye, at, fov = fixed[view]
         poses = [np.r_[eye, at]]
-    cam.CreateFocalLengthAttr(12.0 / np.tan(np.deg2rad(fov * 0.5)))
+    if view == "detail":
+        cam.CreateFStopAttr(5.6)
+        focus = cam.CreateFocusDistanceAttr()
+        for i, (k, pose) in enumerate(zip(idx, poses, strict=True)):
+            target = q[k, N : N + 3] + [0, 0, 0.034]
+            axis = pose[3:] - pose[:3]
+            focus.Set(float((target - pose[:3]) @ axis / np.linalg.norm(axis)), i)
+    cam.CreateFocalLengthAttr(0.5 * aperture / np.tan(np.deg2rad(fov * 0.5)))
     op = cam.AddTransformOp()
     for k, p in enumerate(poses):
         op.Set(
@@ -814,33 +894,37 @@ def shoot(
     export(source, data, params, idx, view, width / height)
     lights = output / (view + "_lights.usda")
     rig = Usd.Stage.CreateNew(str(lights))
-    for name, power, tilt in [
-        ("Window", 1200.0, (-47.0, -26.0, 12.0)),
-        ("Fill", 460.0, (22.0, 29.0, -12.0)),
+    for name, power, tilt, colour in [
+        ("Window", 2360.0, (-48.0, -22.0, 10.0), (1.0, 0.87, 0.715)),
+        ("Fill", 835.0, (24.0, 31.0, -14.0), (0.84, 0.90, 1.0)),
     ]:
         key = rig.DefinePrim("/Lighting/" + name, "DistantLight")
         key.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(power)
         key.CreateAttribute("inputs:angle", Sdf.ValueTypeNames.Float).Set(16.0)
         key.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(
-            Gf.Vec3f(1.0)
+            Gf.Vec3f(*colour)
         )
         UsdGeom.Xformable(key).AddRotateXYZOp().Set(Gf.Vec3f(*tilt))
     fill = rig.DefinePrim("/Lighting/Dome", "DomeLight")
-    fill.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(180.0)
+    fill.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(270.0)
     # A narrow overhead diffuser makes changes of the water normal visible.
-    for name, pos, light_width, light_height in (
-        ("Strip", (-0.46, 0.08, 0.94), 0.055, 0.72),
-        ("Ceiling", (0.21, 0.29, 0.94), 0.49, 0.036),
+    for name, pos, light_width, light_height, power, colour in (
+        ("Skylight", (0.14, -0.405, 0.96), 0.55, 0.26, 1680, (1.0, 0.88, 0.74)),
+        ("Strip", (0.21, 0.29, 0.94), 0.49, 0.046, 1850, (0.88, 0.94, 1.0)),
+        ("Shelf", (-0.406, 0.511, 0.283), 0.41, 0.017, 4400, (1.0, 0.75, 0.47)),
     ):
         source_light = rig.DefinePrim("/Lighting/" + name, "RectLight")
         for attribute, value in (
-            ("intensity", 650.0),
+            ("intensity", power),
             ("width", light_width),
             ("height", light_height),
         ):
             source_light.CreateAttribute(
                 "inputs:" + attribute, Sdf.ValueTypeNames.Float
             ).Set(value)
+        source_light.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(
+            Gf.Vec3f(*colour)
+        )
         UsdGeom.Xformable(source_light).AddTranslateOp().Set(Gf.Vec3d(*pos))
     rig.GetRootLayer().Save()
     return render_usd(
@@ -855,6 +939,8 @@ def shoot(
         max_bounces=7,
         environment=lights,
         studio_lights=False,
+        texture_streaming=False,
+        path_tracing_caches=False,
         python=Path(python) if python else None,
         device=device,
         write_png=False,

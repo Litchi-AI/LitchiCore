@@ -4,16 +4,17 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
-from pxr import Gf, Usd, UsdGeom, UsdLux
+from pxr import Gf, Usd, UsdGeom, UsdLux, Vt
 
 from demos.food.lime_slicing import surfaces as field
 from demos.food.lime_slicing import visual
 from demos.food.lime_slicing.arms import FPS
 from litchisim.render.ovrtx.ego_camera import ego_camera
-from litchisim.render.ovrtx.film import area_light
+from litchisim.render.ovrtx.film import area_light, film_camera
 from litchisim.render.ovrtx.stage import render_usd
 
 from . import motion
+from .counter import PrepCounter
 
 
 def camera(stage, view, aspect, indices):
@@ -21,6 +22,27 @@ def camera(stage, view, aspect, indices):
         return ego_camera(stage, __file__, aspect, indices)
     if view == "wide":
         return visual.camera(stage, view, aspect, indices)
+    if view == "hands":
+        poses = []
+        for k in indices:
+            if k < 68:
+                eye, aim, mm = (-0.297, -0.474, 0.234), (-0.059, 0.005, 0.048), 40
+            elif k < 139:
+                eye, aim, mm = (-0.164, -0.248, 0.187), (-0.034, 0.009, 0.027), 51
+            elif k < 276:
+                eye, aim, mm = (-0.031, -0.265, 0.183), (-0.015, 0.005, 0.026), 48
+            elif k < 410:
+                eye, aim, mm = (-0.121, -0.248, 0.124), (-0.006, 0.005, 0.024), 49
+            else:
+                eye, aim, mm = (-0.095, -0.231, 0.281), (-0.026, 0.008, 0.023), 44
+            focus = (-0.028, 0.018, 0.028) if k < 68 else aim
+            poses.append((eye, aim, focus, mm))
+        eyes, targets, focus, lenses = zip(*poses)
+        cam = film_camera(
+            stage, "/World/ReleaseCamera", eyes, targets, focus, lenses, 11
+        )
+        cam.GetHorizontalApertureAttr().Set(20.25 * aspect)
+        return
     lens = UsdGeom.Camera.Define(stage, "/World/ReleaseCamera")
     lens.CreateClippingRangeAttr(Gf.Vec2f(0.002, 50.0))
     lens.CreateHorizontalApertureAttr(24.0 * aspect)
@@ -56,48 +78,45 @@ def coordinates(v, section):
     return rest
 
 
+def section_uv(v, f):
+    """Use planar coordinates on the poles and unwrap the cut wall by azimuth.
+
+    Pick the tissue layer per triangle in the undeformed stock. Face-varying
+    UVs keep atlas and azimuth seams from cutting across individual faces.
+    """
+    rest = v / motion.R
+    depth = (1 - np.linalg.norm(rest, axis=1))[f] * motion.R[0]
+    edge = depth.min(axis=1) < 0.00175
+    layer = np.clip(np.floor(depth.mean(axis=1) / 0.00075), 1, 11)[:, None]
+    layer[edge] = 0
+    u = (np.arctan2(v[:, 1], v[:, 0]) / (2 * np.pi) + 0.5)[f]
+    u += (np.ptp(u, axis=1, keepdims=True) > 0.5) & (u < 0.5)
+    z = v[f, 2]
+    a = (layer % 2 + 0.016 + 0.968 * u) * 0.5
+    b = 0.75 - (layer // 2 + 0.5 - 0.48 * z / motion.HALF) * 0.125
+    b[edge] = 0.75 - (8 + 496 * np.clip(depth[edge] / 0.0036, 0, 1)) / 4096
+    uv = np.stack([a, b], axis=-1)
+    pole = np.min(np.abs(z), axis=1) > motion.HALF - 0.00045
+    xy = rest[f[pole], :2] / np.sqrt(1 - rest[f[pole], 2:3] ** 2)
+    uv[pole] = xy * (0.979 / 2.08 / 4) + [0.125, 0.875]
+    return Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(uv.reshape(-1, 2), "f"))
+
+
 def build(dt, *, dex):
     if not dex:
         raise ValueError("Peeling requires the dexterous hands")
     return motion.build(dt)
 
 
-class PrepCounter(visual.Counter):
-    """Dark food-prep shells and nonreflective tool grips in the overhead view."""
-
-    board_base = (204.0, 209.0, 184.0)
-
-    def build(self):
-        self.box([0, 0, -0.043], [1.68, 1.58, 0.050], (0.81, 0.84, 0.87), "vinyl")
-        self.board()
-        self.box(
-            [-0.029, 0.268, -0.016],
-            [0.347, 0.174, 0.004],
-            (0.009, 0.012, 0.019),
-            "rubber",
-        )
-        self.box(
-            [-0.213, 0.268, -0.016],
-            [0.006, 0.174, 0.004],
-            (0.036, 0.037, 0.044),
-            "satin",
-        )
-
-    def mesh(
-        self, v, f, col=visual.STEEL, finish="steel", parent="/World/Bar", smooth=False
-    ):
-        if parent.startswith(("/World/l_", "/World/r_")):
-            tip = parent.endswith(("distal", "sensor_frame"))
-            col = (0.012, 0.016, 0.020) if tip else (0.023, 0.031, 0.043)
-            finish = "rubber" if tip else "satin"
-        elif parent == "/World/SlicingKnife" and finish == "blade":
-            col = (0.62, 0.65, 0.67) if col[0] > 0.6 else (0.26, 0.27, 0.29)
-        elif parent in ("/World/palm0", "/World/tool_body0") and finish != "steel":
-            col = (0.031, 0.039, 0.044)
-        return super().mesh(v, f, col, finish, parent, smooth)
-
-
 def export(file, r, indices, view, aspect):
+    charts = []
+
+    def mapped_pieces(pieces, section):
+        x, faces, v = field.material_mesh(pieces, section, project=lambda p, _: p)
+        if section:
+            charts.append(section_uv(v, faces))
+        return x, faces, coordinates(v, False)
+
     visual.export(
         file,
         r,
@@ -105,11 +124,66 @@ def export(file, r, indices, view, aspect):
         view,
         aspect,
         optics=camera,
-        counter=PrepCounter if view == "ego" else visual.Counter,
+        counter=PrepCounter,
         hardware=build,
         fields=partial(field.surfaces, radii=motion.R, bottom=None),
-        mesh_for=partial(field.material_mesh, project=coordinates),
+        mesh_for=mapped_pieces,
     )
+    stage = Usd.Stage.Open(str(file))
+    st = UsdGeom.PrimvarsAPI(stage.GetPrimAtPath("/World/Pulp")).GetPrimvar("st")
+    st.SetInterpolation(UsdGeom.Tokens.faceVarying)
+    st.Set(charts[0])
+    for i, uv in enumerate(charts):
+        st.Set(uv, i)
+    stage.GetRootLayer().Save()
+
+
+def illuminate(layer):
+    # Use the same 25 Hz time base in both layers.
+    rig = Usd.Stage.CreateNew(str(layer))
+    rig.SetTimeCodesPerSecond(FPS)
+    rig.SetFramesPerSecond(FPS)
+    area_light(
+        rig,
+        "/Light/Window",
+        (0.295, 0.386),
+        (-0.395, 0.098, 0.358),
+        (-0.043, 0.014, 0),
+        7600,
+        (0.935, 0.973, 1),
+    )
+    area_light(
+        rig,
+        "/Light/Fill",
+        (0.40, 0.29),
+        (0.26, -0.32, 0.29),
+        (0, 0, 0),
+        1320,
+        (1, 0.97, 0.93),
+    )
+    area_light(
+        rig,
+        "/Light/Splash",
+        (0.48, 0.11),
+        (0.10, 0.23, 0.27),
+        (-0.08, 0.04, 0),
+        3250,
+        (1, 0.985, 0.92),
+    )
+    area_light(
+        rig, "/Light/Front", (0.125, 0.21), (-0.125, -0.42, 0.103),
+        (0, 0, 0.035), 2440, (0.95, 0.98, 1),
+    )
+    area_light(
+        rig, "/Light/Strip", (0.062, 0.268), (-0.28, -0.21, 0.137),
+        (0, 0, 0.024), 6800, (1, 0.95, 0.85),
+    )
+    area_light(
+        rig, "/Light/Shelf", (1.34, 0.035), (0.04, 0.94, 0.488),
+        (0, 1.05, 0.087), 940, (1, 0.87, 0.71),
+    )
+    UsdLux.DomeLight.Define(rig, "/Light/Dome").CreateIntensityAttr(95)
+    rig.GetRootLayer().Save()
 
 
 def shoot(
@@ -123,64 +197,28 @@ def shoot(
     width=1152,
     height=768,
     device="cuda:0",
+    segment=None,
 ):
-    if view != "ego":
-        return visual.shoot(
-            r,
-            output,
-            python=python,
-            view=view,
-            exporter=export,
-            frames=frames,
-            spp=spp,
-            width=width,
-            height=height,
-            device=device,
-        )
+    """Render the selected samples or an inclusive range of one cached take.
 
+    For segmented output, keep the recording, frame list, aspect and view
+    fixed in a fresh output directory. The first range prepares both layers.
+    """
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     indices = list(range(len(r["q"]))) if frames is None else frames
-    file = output / "ego.usdc"
-    export(file, r, indices, view, width / height)
-
-    # Broad prep lights leave the cut face legible under the knife.
-    layer = output / "ego_lights.usda"
-    rig = Usd.Stage.CreateNew(str(layer))
-    area_light(
-        rig,
-        "/Light/Softbox",
-        (0.52, 0.35),
-        (-0.36, 0.12, 0.49),
-        (-0.043, 0.014, 0),
-        3700,
-        (0.935, 0.973, 1),
-    )
-    area_light(
-        rig,
-        "/Light/Fill",
-        (0.6, 0.38),
-        (0.36, -0.10, 0.44),
-        (0, 0, 0),
-        2200,
-        (1, 0.96, 0.89),
-    )
-    area_light(
-        rig,
-        "/Light/Splash",
-        (0.48, 0.11),
-        (0.10, 0.23, 0.27),
-        (-0.08, 0.04, 0),
-        1800,
-        (1, 0.985, 0.92),
-    )
-    UsdLux.DomeLight.Define(rig, "/Light/Dome").CreateIntensityAttr(160)
-    rig.GetRootLayer().Save()
+    file = output / f"{view}.usdc"
+    layer = output / f"{view}_lights.usda"
+    if segment is None or not layer.exists():
+        export(file, r, indices, view, width / height)
+        illuminate(layer)
+    start, end = segment if segment is not None else (0, len(indices) - 1)
+    take = view if segment is None else f"{view}_{start}_{end}"
     return render_usd(
         file,
-        output / view,
-        start=0,
-        end=len(indices) - 1,
+        output / take,
+        start=start,
+        end=end,
         fps=FPS,
         resolution=(width, height),
         samples=spp,
@@ -188,7 +226,9 @@ def shoot(
         max_bounces=5,
         python=Path(python) if python else None,
         device=device,
-        write_png=False,
+        write_png=frames is not None,
+        path_tracing_caches=False,
+        texture_streaming=False,
         environment=layer,
         studio_lights=False,
     )

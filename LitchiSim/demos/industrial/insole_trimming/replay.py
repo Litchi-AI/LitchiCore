@@ -5,13 +5,16 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 import trimesh
-from pxr import Gf, Sdf, UsdGeom, UsdShade, Vt
+from pxr import Gf, UsdGeom
 from scipy.spatial.transform import Rotation
 
 from litchisim.render.ovrtx.hand_pair import shape
 from litchisim.render.ovrtx.workshop import Workshop, matrix
 
-CERAMIC = (0.74, 0.77, 0.78)
+from .bench import lamps, room
+from .materials import coat_mesh, local_uv
+
+CERAMIC = (0.55, 0.574, 0.578)
 CARBON = (0.031, 0.044, 0.052)
 RUBBER = (0.054, 0.077, 0.102)
 STEEL = (0.50, 0.56, 0.59)
@@ -20,51 +23,7 @@ DATA = Path(__file__).resolve().parents[3] / "data/runtime"
 
 def wood(scene, mesh, color, uv):
     """Local face-corner UVs stay constant while the material moves."""
-    from PIL import Image
-
-    st = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar(
-        "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.faceVarying
-    )
-    st.Set(Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(uv.reshape(-1, 2), "f")))
-    mat = scene.coat(color, "rubber")
-    root = mat.GetPath()
-    surface = UsdShade.Shader.Get(scene.s, root.AppendChild("surface"))
-    reader = UsdShade.Shader.Define(scene.s, root.AppendChild("UV"))
-    reader.CreateIdAttr("UsdPrimvarReader_float2")
-    reader.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
-    # Synthesize a small, seamless material tile without copying private RGB.
-    rng = np.random.default_rng(129)
-    y, x = np.mgrid[:512, :512] / 512.0
-    fibres = y + 0.006 * np.sin(x * 2 * np.pi) + 0.003 * np.sin(4 * np.pi * (x + y))
-    height = (
-        0.56 * np.sin(118 * np.pi * fibres)
-        + 0.3 * np.sin(254 * np.pi * fibres)
-        + 0.14 * np.sin(388 * np.pi * fibres)
-    )
-    light = (
-        0.82
-        + 0.076 * height
-        + 0.041 * np.cos(28 * np.pi * fibres)
-        + 0.03 * rng.standard_normal(x.shape)
-    )
-    linear = light[..., None] * color
-    rgb = np.where(
-        linear <= 0.0031308,
-        12.92 * linear,
-        1.055 * np.maximum(linear, 0) ** (1 / 2.4) - 0.055,
-    )
-    file = Path(scene.s.GetRootLayer().realPath).with_name("wood_diffuseColor.png")
-    Image.fromarray((255 * rgb.clip(0, 1)).astype("uint8")).save(file)
-    source = UsdShade.Shader.Define(scene.s, root.AppendChild("diffuseColor"))
-    source.CreateIdAttr("UsdUVTexture")
-    source.CreateInput("file", Sdf.ValueTypeNames.Asset).Set("./" + file.name)
-    source.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("sRGB")
-    for axis in "ST":
-        source.CreateInput("wrap" + axis, Sdf.ValueTypeNames.Token).Set("repeat")
-    source.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(
-        reader.ConnectableAPI(), "result"
-    )
-    surface.GetInput("diffuseColor").ConnectToSource(source.ConnectableAPI(), "rgb")
+    coat_mesh(scene, mesh, color, "oak", uv)
 
 
 def surface(m, i):
@@ -100,6 +59,7 @@ class Replay(Workshop):
         super().__init__(path, len(poses))
         self.m = model
         self.poses = poses
+        self.uv_origins = {}
         self.fps = float(fps)
         self.s.SetDefaultPrim(self.s.GetPrimAtPath("/World"))
         self.s.SetFramesPerSecond(self.fps)
@@ -121,8 +81,8 @@ class Replay(Workshop):
         mesh = self.geo(
             bench.vertices + center, bench.faces, worktop, "rubber", "/World"
         )
-        uv = bench.vertices[bench.faces][..., :2]
-        wood(self, mesh, worktop, uv / [0.69, 0.33])
+        uv = local_uv(bench.vertices, bench.faces)
+        wood(self, mesh, worktop, uv / [1.74, 1.48] + 0.5)
         for h in (0.002, 0.007):
             self.box(
                 center + [0, 0, size[2] / 2 - h - 0.002],
@@ -130,6 +90,26 @@ class Replay(Workshop):
                 (0.39, 0.25, 0.136),
                 "rubber",
             )
+
+        room(self)
+        lamps(path)
+
+    def geo(self, v, f, color, finish, parent, smooth=False):
+        if color == CERAMIC and finish == "":
+            finish = "shell"
+        mesh = super().geo(v, f, color, finish, parent, smooth)
+        if finish in ("knit", "foam", "steel", "mat", "shell"):
+            uv = local_uv(v + self.uv_origins.get(parent, 0), f)
+            if finish == "mat":
+                uv = (uv + [0.265, 0.146]) / [0.48, 0.346]
+            else:
+                if finish == "steel":
+                    # Align the polished land to the long edge of each original blade.
+                    x, y = v[f, 0], v[f, 1]
+                    uv[..., 0] = 0.00075 - np.sign(v[:, 2].mean()) * x - 0.148 * y
+                uv /= {"knit": 0.056, "foam": 0.032, "steel": 0.098, "shell": 0.083}[finish]
+            coat_mesh(self, mesh, color, finish, uv)
+        return mesh
 
     def anchor(self, body):
         name = f"/World/Link{body}"
@@ -174,16 +154,23 @@ class Replay(Workshop):
         self, eye, focus, angle, *, aspect=1.6, name="ReleaseCamera", up=(0, 0, 1)
     ):
         cam = UsdGeom.Camera.Define(self.s, f"/World/{name}")
-        cam.CreateVerticalApertureAttr(24.0)
-        cam.CreateHorizontalApertureAttr(24.0 * aspect)
-        cam.CreateFocalLengthAttr(12.0 / np.tan(np.deg2rad(angle / 2)))
+        # USD lens measurements are in tenths of the scene unit.
+        aperture = 0.24 if name == "ReleaseCamera" else 24.0
+        cam.CreateVerticalApertureAttr(aperture)
+        cam.CreateHorizontalApertureAttr(aperture * aspect)
+        cam.CreateFocalLengthAttr(0.5 * aperture / np.tan(np.deg2rad(angle / 2)))
         cam.CreateClippingRangeAttr((0.002, 20.0))
+        if name == "ReleaseCamera":
+            cam.CreateFStopAttr(12)
+            distance = cam.CreateFocusDistanceAttr()
         op = cam.AddTransformOp()
         for i, (p, q) in enumerate(
             zip(np.atleast_2d(eye), np.atleast_2d(focus), strict=True)
         ):
             mat = Gf.Matrix4d().SetLookAt(Gf.Vec3d(*p), Gf.Vec3d(*q), Gf.Vec3d(*up))
             op.Set(mat.GetInverse(), i)
+            if name == "ReleaseCamera":
+                distance.Set(float(np.linalg.norm(p - q)), i)
 
     def save(self):
         self.flush()
@@ -207,24 +194,38 @@ def render(
     resolution=(1152, 720),
     samples=12,
 ):
+    return _render_range(
+        path, out, 0, count - 1, fps, view, python, resolution, samples
+    )
+
+
+def _render_range(
+    path, out, start, end, fps, view, python, resolution, samples, *, write_png=False
+):
     import imageio_ffmpeg
 
     from litchisim.render.ovrtx.stage import render_usd
 
+    lights = Path(path).with_name("lights.usda")
+
     return render_usd(
         Path(path).resolve(),
         Path(out).resolve(),
-        start=0,
-        end=count - 1,
+        start=start,
+        end=end,
         fps=fps,
         resolution=resolution,
         samples=samples,
         denoise=True,
         camera_name=view,
         python=python,
-        write_png=False,
+        write_png=write_png,
         ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
+        environment=lights if lights.is_file() else None,
+        studio_lights=not lights.is_file(),
         light_scale=0.89,
+        texture_streaming=False,
+        path_tracing_caches=False,
     )
 
 

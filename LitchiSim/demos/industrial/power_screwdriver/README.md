@@ -53,9 +53,27 @@ uv run python -m demos.industrial.power_screwdriver.render_ovrtx \
   --out "$LITCHI_OUTPUT/slot_capture" --every 20 --capture-only
 ```
 
-Use a fresh Harness output directory. Omit `--capture-only`, specify the
-OVRTX worker using `--python` and select `--view closeup`, `--view grip` or
-`--view overview` for replay. The recording stores 25 fps transforms and
+For a full 1920x1080 presentation, use a fresh output directory. The
+default film switches between the grip, tool, and slot on the original
+timeline. It uses spatial denoising and a render-only workshop layer.
+Replay a complete recording without advancing MuJoCo again:
+
+```bash
+litchisim demo render power-screwdriver --replay "$LITCHI_OUTPUT/slot_capture" \
+  --out "$LITCHI_OUTPUT/slot_film"
+```
+
+The film is written to `film/demo.mp4`. Omit `--replay` to capture and
+verify before rendering. A failed verifier still raises during capture.
+An explicit replay of its saved bundle warns about the failed result
+and does not change it. Use `--python` for a separate OVRTX interpreter.
+The original `--view closeup`, `--view grip`, `--view overview` and
+`--view both` modes retain their recorded cameras. For a preview,
+`--frames 0 36:42` renders inclusive source ranges with PNGs under
+`film/<first>/rgb/`. Skip up to three preceding warm-up frames when
+assembling ranges. The default capture stride of 10 stores 50 fps
+transforms. Use `--every 20` as above for a 25 fps recording. Replay
+uses the recorded rate. Both capture strides retain the same
 500 Hz task observations. `insertion_m` measures the shallowest point
 of the leading edge below the opening, positive inside the slot.
 `slot_axial_m` measures displacement along the slot. `slot_wall_Nm` and

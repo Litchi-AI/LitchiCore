@@ -90,6 +90,20 @@ uv run --locked python -m demos.food.meat_cutting.render_ovrtx \
 The run archives sampled positions and velocities, tetrahedra, knife poses,
 Panda joint angles, world-frame drive forces and bond failure times in
 `states.npz`. Drive forces include gravity compensation. `seam_pairs` lists
-all material pairs in section order. OVRTX replays the solved exterior and cut
-surfaces of world zero from `bundle/episode.usdc` and writes
-`render/meat-cutting.mp4`. Use `--capture-only` to omit rendering.
+all material pairs in section order. The default film shows the solved motion of world zero
+at a butcher's prep station in 1920 × 1080 at the recorded frame rate.
+[The presentation code](look) builds the set and replays the recorded
+nodes, bond failures, knife and arm poses. Use `--capture-only` to skip rendering.
+
+The station film is written to `station/<key>/meat-cutting.mp4`. The key
+depends on the recording, frame size, sample count and drawing code.
+Rerunning with `--render-only` fills missing frames. Each renderer run
+keeps its scene and maps in a separate `take-*` directory. To replay
+the plain `bundle/episode.usdc` at the capture resolution, select
+`--look studio`. That preset writes `render/meat-cutting.mp4`.
+
+```bash
+python -m demos.food.meat_cutting.render_ovrtx --out "$OUT/meat_capture" --render-only
+python -m demos.food.meat_cutting.render_ovrtx --out "$OUT/meat_capture" --render-only --still 8 62
+python -m demos.food.meat_cutting.render_ovrtx --out "$OUT/meat_capture" --render-only --look studio
+```

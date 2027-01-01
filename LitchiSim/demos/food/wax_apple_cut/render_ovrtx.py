@@ -263,20 +263,20 @@ def main(argv=None):
         print(output/'wax_apple.usdc')
         return 0
     from litchisim.render.ovrtx.stage import render_usd
-    from litchisim.render.ovrtx.task_sets import build_set
-    surroundings = build_set(output, 'wax', report['frames'],
-                             aspect=args.width/args.height, fps=args.fps)
+    from .counter import counter
 
     flesh = np.asarray(cfg['render'].get('flesh_color', [1., .94, .68]))
-    platter(surroundings, output/'wax_apple.usdc',
-            WaxAppleStage._linear_skin_colors('wax_apple/', flesh))
+    flesh = WaxAppleStage._linear_skin_colors('wax_apple/', flesh)
+    surroundings = counter(output, output/'wax_apple.usdc', report['frames'], args.fps, flesh)
+    platter(surroundings, output/'wax_apple.usdc', flesh)
 
     views = ['overview', 'closeup'] if args.view == 'both' else [args.view]
 
     def render(view):
         return render_usd(output/'wax_apple.usdc', output/view, start=0, end=report['frames']-1,
                           fps=args.fps, resolution=(args.width, args.height), samples=args.samples,
-                          environment=surroundings,
+                          environment=surroundings, studio_lights=False,
+                          denoise=args.oidn_library is None, path_tracing_caches=False, texture_streaming=False,
                           camera_name='CutCamera' if view=='overview' else 'CutCloseup',
                           device=args.second_device if view=='closeup' and args.second_device else args.device,
                           python=args.python, ffmpeg=args.ffmpeg, oidn_library=args.oidn_library)

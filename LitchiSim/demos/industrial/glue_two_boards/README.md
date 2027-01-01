@@ -116,6 +116,11 @@ uv run --locked --group ovrtx --python 3.12 litchisim demo render glue-two-board
     --out outputs/glue_two_boards/look --record outputs/glue_two_boards/latest
 ```
 
+The default film frames the nozzle, pressed joint and lift in the workshop. To replay the original camera
+positions, add `--config outputs/glue_two_boards/latest/config.yaml` to the render command. Each render
+builds its pine, cap and paint maps in the new output directory and shares them across chunks.
+The boards use longitudinal grain along local Y and crosscut grain only on the two short ends.
+
 Without `--record`, `demo render` first runs the same simulation into `<out>/sim`. Render options: `--still FRAME`
 (one frame to `still.png`), `--frames A:B`, `--step N` (previews), `--samples`, `--width`, `--no-render` (USD stage
 only). `--duration SECONDS` on `litchisim run` gives a bounded smoke run; `--duration 2` (about 4 minutes) covers

@@ -29,7 +29,7 @@ def run_task(p, args, cfg, resume=None):
         d["handoff"] = bool(cfg["mode"] == "drive" and result["success"])
         np.savez_compressed(args.record / "record.npz", **d)
         if args.renderer_python and not args.headless:
-            from demos.industrial.pull_nail.look import shoot
+            from .look import shoot
 
             from .film import camera
 
@@ -41,7 +41,7 @@ def run_task(p, args, cfg, resume=None):
                     args.renderer_python,
                     rig=rig(cfg["hz"], cfg["depth"]),
                     view=lambda f: camera(f + start),
-                    spp=18,
+                    spp=64,
                 )
             )
     return 0

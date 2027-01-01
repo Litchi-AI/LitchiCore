@@ -115,6 +115,7 @@ def main(argv=None):
         return
 
     from litchisim.render.ovrtx.stage import render_usd
+    from .station import environment
 
     begin, end = (1, manifest["frames"]) if args.frames is None else map(int, args.frames.split(":"))
     render_dir = args.render_out or out / args.view.lower()
@@ -123,7 +124,7 @@ def main(argv=None):
         start=begin, end=end, fps=manifest["fps"], resolution=(args.width, 2 * round(args.width * 9 / 32)),
         samples=args.samples, denoise=True, path_tracing_caches=False, max_bounces=5,
         camera_name=args.view, device=args.device, python=args.python, write_png=args.png,
-        light_scale=.72,
+        environment=environment(out, manifest), studio_lights=False, texture_streaming=False,
     )
     video = path.with_name("put-wall.mp4")
     shutil.copy2(path, video)

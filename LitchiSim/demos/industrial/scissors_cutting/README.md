@@ -226,10 +226,10 @@ material coordinates, velocities, masses, component labels and triangles for eac
 `native_states.npz` retains the robot/tool generalized coordinates.
 
 ```bash
-uv run --locked python -m demos.industrial.scissors_cutting.render_ovrtx \
+uv run --locked --extra vision python -m demos.industrial.scissors_cutting.render_ovrtx \
   --capture-only --out outputs/scissors_cutting/capture
 
-uv run --locked python -m demos.industrial.scissors_cutting.render_ovrtx \
+uv run --locked --extra vision python -m demos.industrial.scissors_cutting.render_ovrtx \
   --out outputs/scissors_cutting/rendered \
   --python /absolute/ovrtx-environment/bin/python --device cuda:0 \
   --samples 128 --oidn-library /absolute/path/libOpenImageDenoise.so
@@ -239,6 +239,32 @@ Use a new output directory. Capture writes the resolved config and measured
 observations; failed task verification produces a failure report and prevents
 rendering. For optional OIDN denoising, see the render command's `--help`. Install the
 renderer using the [OVRTX setup instructions](../../../README.md#render-a-demo).
+
+[look.py](look.py) dresses the recorded scene as a paper-cutting bench and
+[textures.py](textures.py) draws the maps it needs. The look only adds
+render-only props, materials and lights. It is written with its maps to
+`look-<key>/` in the output directory, where the key covers the capture, the
+rendering code and the source maps, so a later run reuses it only when all of
+them are unchanged. `--view overview` and `--view closeup` keep the comparison
+cameras.
+
+`--view film` renders three 16:9 shots at `--film-height` (1080 by default) and
+encodes `film-<key>/film.mp4` once every frame exists; this key also covers the
+sample count, height and renderer interpreter, and the directory is printed at
+the end. Later runs with the same key render only the missing frames, so
+`--film-frames` can preview a few moments first. Nothing is deleted or
+overwritten: the double-size source frames stay in `film-<key>/part_*`, and
+unused directories are yours to remove.
+`--record` renders an existing capture without solving again:
+
+```bash
+uv run --locked --extra vision python -m demos.industrial.scissors_cutting.render_ovrtx \
+  --record outputs/scissors_cutting/capture --out outputs/scissors_cutting/film \
+  --view film --samples 64 --film-frames 0 42 110
+```
+
+A capture that failed task verification is refused unless `--allow-failed` is
+given. `render.json` then states the failure next to the images.
 
 ## Controls and diagnostics
 

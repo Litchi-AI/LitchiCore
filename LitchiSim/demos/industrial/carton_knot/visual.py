@@ -5,24 +5,28 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 import trimesh as tm
-from pxr import Gf, UsdGeom
+from pxr import Gf, UsdGeom, UsdShade
 from scipy.interpolate import CubicSpline
 
 from litchisim.render.ovrtx.ego_camera import ego_camera
+from litchisim.render.ovrtx.hand_pair import GRAPHITE, IVORY, TITANIUM
 from litchisim.render.ovrtx.stage import render_usd
 from litchisim.render.ovrtx.workshop import (
     DARK,
     ROOT,
     STEEL,
+    WHITE,
     Workshop,
     matrix,
     tube,
     verts,
 )
 
+from .dispatch import dispatch_rack, lighting
 from .model import BASE, PLINTH, build
 from .packing import bench, cardboard_stack
 from .print_face import print_lid
+from .surfaces import TILES, project, stock_maps, texture, weave, yarn_maps
 
 
 def parcel(s):
@@ -70,11 +74,29 @@ def supports(s):
                 s.disk([x, yy * j, 0.0248], 0.004, 0.001, DARK, n=8)
 
 
+RINGS = np.linspace(0, 127, 127 * 6 + 1)
+
+
+def yarn_directions(rope):
+    # Twist is not recorded. Parallel transport through time gives a no-spin
+    # material reference at each centreline sample, independent of shot cuts.
+    centres = CubicSpline(np.arange(128), rope, axis=1)(RINGS)
+    tangent = np.gradient(centres, axis=1)
+    tangent /= np.linalg.norm(tangent, axis=2, keepdims=True)
+    axis = np.empty_like(tangent)
+    axis[0] = tube(centres[0], 1.0, 4)[0][::4] - centres[0]
+    for k in range(1, len(tangent)):
+        bisector = tangent[k - 1] + tangent[k]
+        bisector /= np.linalg.norm(bisector, axis=1, keepdims=True)
+        along = (bisector * axis[k - 1]).sum(1, keepdims=True)
+        axis[k] = axis[k - 1] - 2 * along * bisector
+    return axis
+
+
 def braid(q):
-    # Parallel-transport the braid around the measured axis. Two tracer
-    # yarns and short dyed ends make relative sliding easy to see.
-    t = np.linspace(0, 127, 127 * 6 + 1)
-    a = CubicSpline(np.arange(128), q)(t)
+    # Keep the original tube, end caps and three face groups. The dye
+    # pattern is now sampled using the transported material direction.
+    a = CubicSpline(np.arange(128), q)(RINGS)
     n = 16
     v, f = tube(a, 0.004, n)
     rings = v.reshape(-1, n, 3) - a[:, None]
@@ -101,26 +123,81 @@ def braid(q):
     ]
 
 
+def _ease(frame, start, end):
+    t = np.clip((frame - start) / (end - start), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
 class Workcell(Workshop):
+    def geo(self, v, f, color, finish, parent, smooth=False):
+        # Preserve the shared hand/arm meshes and link-local coordinates.
+        if parent.endswith(("panda_link5", "panda_link6")) and color != STEEL:
+            # Unmarked enamel on the two wrist covers.
+            color = WHITE
+        if color in (WHITE, IVORY):
+            color, finish = (0.64, 0.637, 0.61), "shell"
+        elif color == GRAPHITE:
+            color, finish = (0.054, 0.062, 0.075), "grip"
+        elif color in (STEEL, TITANIUM) or color == (0.42, 0.48, 0.48):
+            finish = "steel"
+        mesh = super().geo(v, f, color, finish, parent, smooth)
+        if finish == "roll":
+            # Tape strips run round the core before stepping outwards.
+            mesh.CreateOrientationAttr(UsdGeom.Tokens.leftHanded)
+        if finish in TILES or finish == "label":
+            project(mesh, v, f, finish)
+        return mesh
+
+    def coat(self, color, finish):
+        if (color, finish) in self.palette:
+            return self.palette[color, finish]
+        mat = super().coat(color, finish)
+        shader = UsdShade.Shader.Get(self.s, mat.GetPath().AppendChild("surface"))
+        if finish in TILES:
+            maps = {"normal": finish + "N", "roughness": finish + "R"}
+            if finish in ("deck", "liner"):
+                maps["diffuseColor"] = finish
+            if finish == "steel":
+                shader.GetInput("metallic").Set(0.86)
+            texture(shader, self.folder, maps)
+        elif finish == "label":
+            texture(shader, self.folder, {"diffuseColor": "label"})
+        elif finish == "yarn":
+            shader.GetInput("roughness").Set(0.61)
+            texture(shader, self.yarn_folder, {"diffuseColor": "yarn", "normal": "twist"})
+        elif finish == "roll":
+            shader.GetInput("roughness").Set(0.23)
+        return mat
+
     def bevel(self, p, size, r, c, finish="metal"):
         unit = tm.creation.icosphere(subdivisions=2, radius=r).vertices
         offset = tm.creation.box(extents=np.array(size) - 2 * r).vertices
         part = tm.convex.convex_hull((unit[:, None] + offset).reshape(-1, 3))
-        self.mesh(part.vertices + p, part.faces, c, finish, smooth=True)
+        # Averaging the bevel normals across the broad worktop offsets
+        # secondary rays by more than the height of a tape roll.
+        self.mesh(part.vertices + p, part.faces, c, finish, smooth=finish != "deck")
 
     def export(self, r, idx, view, ratio):
         m, (model, art), _ = build()
         d = mj.MjData(m)
         self.pair(m, model, art, BASE)
         bench(self)
+        dispatch_rack(self)
         supports(self)
         op = parcel(self)
+        self.folder = Path(self.s.GetRootLayer().realPath).parent / "carton_textures"
+        stock_maps(self.folder)
         self.camera(idx, view, ratio)
         self.flush()
-        dye = [(0.965, 0.886, 0.674), (0.017, 0.104, 0.151), (0.769, 0.098, 0.017)]
+        dye = [(0.011, 0.214, 0.313), (0.093, 0.419, 0.463), (0.79, 0.074, 0.018)]
         if view == "ego":
             # Unbleached braid with a single woven tracer and dipped tail.
             dye = [(0.96, 0.94, 0.90), (0.62, 0.64, 0.60), (0.60, 0.19, 0.10)]
+        # Different cameras can be exported side by side with different dyes.
+        self.yarn_folder = self.folder.with_name(f"carton_yarn_{view}")
+        self.yarn_folder.mkdir(exist_ok=True)
+        yarn_maps(self.yarn_folder, dye)
+        reference = yarn_directions(r["rope"])
         for frame, k in enumerate(idx):
             d.qpos[:] = r["q"][k]
             mj.mj_kinematics(m, d)
@@ -138,13 +215,23 @@ class Workcell(Workshop):
             )
             v, faces = braid(r["rope"][k])
             if frame == 0:
-                meshes = [
-                    self.geo(None, f, c, "rubber", ROOT).GetPointsAttr()
-                    for f, c in zip(faces, dye, strict=True)
-                ]
+                meshes = []
+                for f, color in zip(faces, dye, strict=True):
+                    mesh = self.geo(None, f, color, "yarn", ROOT)
+                    meshes.append((mesh, weave(mesh, f)))
             pts = verts(v)
-            for mesh in meshes:
-                mesh.Set(pts, frame)
+            rings = v.reshape(-1, 16, 3)
+            radial = (rings - rings.mean(1, keepdims=True)) / 0.004
+            normals = verts(radial.reshape(-1, 3))
+            angle = np.arctan2(
+                (radial[:, 4] * reference[k]).sum(1),
+                (radial[:, 0] * reference[k]).sum(1),
+            )
+            phase = np.unwrap(angle) / (2 * np.pi)
+            for mesh, set_phase in meshes:
+                mesh.GetPointsAttr().Set(pts, frame)
+                mesh.GetNormalsAttr().Set(normals, frame)
+                set_phase(phase, frame)
         self.s.GetRootLayer().Save()
 
     def camera(self, idx, view, ratio):
@@ -163,16 +250,52 @@ class Workcell(Workshop):
             if view == "top":
                 eye, at = (0.032, -0.367, 1.635), (0.0, 0.0, 0.24)
             if view == "service":
-                # Align the long edge with the E144 overhead view. Cut at
-                # the pause after tightening so both loaded ends stay visible.
-                if t < 19.84:
-                    eye, at = (-0.36, -0.41, 1.72), (-0.008, 0.006, 0.165)
-                    up = (-1.0, -0.22, 0.0)
-                    focal = 63.0
+                # Release, first crossing, return, tightening and proof of lift.
+                if i < 90:
+                    eye, at = (-0.295, -1.28, 0.951), (0, 0, 0.24)
+                    focal = 41.5
+                elif i < 220:
+                    # Follow the fingertips above the loop on both pulls.
+                    height = 0.216 + 0.095 * _ease(i, 178, 204)
+                    eye, at = (-0.24, 0.78, 0.881), (-0.021, 0.023, height)
+                    focal = 60.0
+                elif i < 336:
+                    eye, at = (0.34, 0.812, 0.893), (-0.01, 0.016, 0.219)
+                    focal = 57.0
+                elif i < 393:
+                    # See the pinching pads and the dipped end from the side.
+                    eye, at = (0.433, -0.055, 0.433), (0.012, 0.07, 0.239)
+                    focal = 33.5
+                elif i < 439:
+                    height = 0.242 + 0.082 * _ease(i, 399, 421)
+                    eye, at = (0.135, 0.67, 0.715), (0.007, 0.005, height)
+                    focal = 60.0
+                elif i < 515:
+                    height = 0.19 + 0.047 * (1 - _ease(i, 439, 470))
+                    eye, at = (0.08, -0.81, 0.862), (-0.013, -0.01, height)
+                    focal = 62.0
+                elif i < 595:
+                    height = 0.231 + 0.222 * _ease(i, 552, 595)
+                    eye, at = (-0.24, -1.46, 0.72), (0.0, 0.0, height)
+                    focal = 40.0
                 else:
-                    eye, at = (-0.48, -1.50, 0.874), (0.0, 0.0, 0.375)
-                    focal = 37.0
+                    eye, at = (-0.074, -1.38, 0.644), (0.012, 0.0, 0.478)
+                    focal = 51.0
                 cam.GetFocalLengthAttr().Set(focal * min(1.0, 0.75 * ratio), j)
+                direction = np.subtract(eye, at)
+                focus, stop = (0.01, 0.015, 0.17), 8.2
+                if i < 90 or 515 <= i < 595:
+                    focus, stop = at, 3.1
+                elif 336 <= i < 393:
+                    focus, stop = (0.047, 0.035, 0.17), 11.0
+                elif i >= 595:
+                    focus, stop = (0.02, -0.145, 0.443), 6.2
+                # USD lens units are tenths of a metre.
+                distance = np.dot(np.subtract(eye, focus), direction)
+                cam.CreateFStopAttr().Set(100 * stop, j)
+                cam.CreateFocusDistanceAttr().Set(
+                    float(distance / np.linalg.norm(direction)), j
+                )
             if view == "knot":
                 eye, at = (-0.038, -0.644, 0.608), (0.013, 0.0, 0.246)
                 if t > 17.77:
@@ -210,17 +333,30 @@ def shoot(
     idx = list(range(count)) if frames is None else frames
     path = output / (view + ".usdc")
     Workcell(path, len(idx)).export(r, idx, view, width / height)
+    return _render(
+        path, output / view, 0, len(idx) - 1, width, height, spp, python, device,
+        write_png=frames is not None,
+    )
+
+
+def _render(path, output, start, end, width, height, spp, python, device, *, write_png):
+    """Render an inclusive range of a single evaluated replay stage."""
     return render_usd(
         path,
-        output / view,
-        start=0,
-        end=len(idx) - 1,
+        output,
+        start=start,
+        end=end,
         fps=25,
         resolution=(width, height),
         samples=spp,
         denoise=True,
+        temporal_denoise=False,
+        path_tracing_caches=False,
+        texture_streaming=False,
+        environment=lighting(path.parent / "dispatch.usda"),
+        studio_lights=False,
         max_bounces=5,
         python=Path(python) if python else None,
         device=device,
-        write_png=frames is not None,
+        write_png=write_png,
     )

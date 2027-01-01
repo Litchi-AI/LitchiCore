@@ -7,7 +7,7 @@ from scipy.ndimage import gaussian_filter
 from litchisim.render.ovrtx.workshop import verts
 
 from .blade import centerline, response
-from .finishes import coords, printed, setup
+from .finishes import MAPS, _replace_map, coords, printed, setup
 from .scene import L, M, T, W
 from .simulate import FPS
 
@@ -35,8 +35,38 @@ def end_grain():
     density = (0.5 + 0.5 * np.sin(ring)) ** 6
     pores = (g > 1.1) * (1.0 + 1.8 * density)
     f = 12 * g - 20 * density - 26 * pores + 24 * saw + 3 * np.sin(3.2 * y + 0.18 * z)
-    rgb = [185.0, 144.0, 101.0] + f[..., None] * [0.88, 0.94, 0.86]
+    # Short radial medullary rays cut through adjacent growth rings.
+    theta = np.arctan2(y - 62, z + 42)
+    rays = (np.cos(theta * 277 + 0.8 * np.sin(arc)) * 0.5 + 0.5) ** 10
+    f += 12 * rays + 5 * np.sin(arc * 3.58) - 7 * density
+    rgb = [186.0, 143.0, 98.0] + f[..., None] * [0.88, 0.94, 0.86]
     return Image.fromarray(rgb.clip(0, 255).astype("uint8"))
+
+
+def _oak(sc):
+    # One texel spans 89 microns along the board. Break up earlywood
+    # vessels with short axial pores, retaining the scanned growth pattern.
+    mat = sc.coat(TIMBER, "")
+    setup(sc, mat, maps="oak")
+    size = (4096, 1920)
+    rng = np.random.default_rng(603)
+    oak = Image.open(MAPS / "oak_albedo.jpg").resize(size, Image.Resampling.LANCZOS)
+    rgb = np.asarray(oak, "f")
+    fibre = rng.standard_normal(size[::-1], dtype="f")
+    early = np.clip((176 - rgb[..., 1]) / 55, 0, 1)
+    fleck = gaussian_filter(fibre, (0.52, 4.6))
+    pore = np.maximum(fleck - 0.17, 0) * (37 + 127 * early)
+    value = fibre * 3.0 + 8 * fleck - pore
+    rgb += value[..., None] + [-7, -3, 3]
+    _replace_map(sc, mat, "diffuseColor",
+                 Image.fromarray(rgb.clip(0, 255).astype("uint8")), "oak.png")
+    normal = Image.open(MAPS / "oak_normal.jpg").resize(size)
+    n = np.asarray(normal, "f")
+    dy, dx = np.gradient(0.38 * value)
+    n[..., 0] = 127.5 + (n[..., 0] - 126.3) * 1.6 - dx
+    n[..., 1] = 127.5 + (n[..., 1] - 126.1) * 1.6 + dy
+    _replace_map(sc, mat, "normal",
+                 Image.fromarray(n.clip(0, 255).astype("uint8")), "oak_n.png")
 
 
 def stage(sc):
@@ -45,7 +75,7 @@ def stage(sc):
     # Round only the outer 0.55 mm. The six face planes stay at the collision bounds.
     r = 0.55
     lines = [np.r_[-s, -s + r * 0.55, -s + r, s - r, s - r * 0.55, s] for s in size]
-    setup(sc, sc.coat(TIMBER, ""), maps="oak")
+    _oak(sc)
     for normal in range(3):
         for sign in [-1, 1]:
             i, j = (normal + 1) % 3, (normal + 2) % 3
@@ -78,19 +108,19 @@ def stage(sc):
 def print_face():
     # Metric graduation distances are fixed to the steel end tab.
     w, h = 4200, 210
-    im = Image.new("RGB", (w, h), (255, 211, 38))
+    im = Image.new("RGB", (w, h), (255, 208, 30))
     draw = ImageDraw.Draw(im)
     try:
         font = ImageFont.truetype("arialbd.ttf", 70)
     except OSError:
         font = ImageFont.load_default(size=72)
-    black = (32, 29, 21)
-    red = (197, 33, 12)
+    black = (17, 18, 16)
+    red = (184, 19, 12)
     for mm in range(420):
         x = w - 10 * mm
         power = mm % 10 == 0
-        height = 60 if power else 41 if mm % 5 == 0 else 24
-        width = 4 if power else 3 if mm % 5 == 0 else 2
+        height = 59 if power else 44 if mm % 5 == 0 else 27
+        width = 5 if power else 4 if mm % 5 == 0 else 3
         for y, b in [(0, 1), (h, -1)]:
             draw.line((x, y, x, y + b * height), fill=black, width=width)
         if power and mm >= 20:
@@ -103,12 +133,18 @@ def print_face():
                 font=font,
                 fill="white" if j % 10 == 0 else black,
                 anchor="mm",
-                stroke_width=1,
+                stroke_width=2,
             )
     rng = np.random.default_rng(84)
     grain = rng.normal(0, 2.3, (h, w)) + rng.normal(0, 1.35, (h, 1))
-    grain[:3, :] -= 23
-    grain[-3:, :] -= 23
+    for edge in (grain, grain[::-1]):
+        edge[:3] += rng.normal(-48, 15, size=(3, w))
+        edge[3:5] += 17
+        edge[5:8] -= 11
+    # Fine longitudinal scoring from retracting through the outlet.
+    for _ in range(135):
+        x, y = rng.integers([0, 0], [w, h])
+        grain[y, x : x + rng.integers(9, 100)] += rng.uniform(-21, 22)
     return Image.fromarray(
         np.clip(np.asarray(im) + grain[..., None], 0, 255).astype("uint8")
     )
@@ -128,7 +164,7 @@ def ribbon(sc, d, frames):
     uv = np.c_[1 - x.ravel() / 0.420, 0.5 + 0.5 * y.ravel()]
     f = strips(len(along), len(across))
     mesh = sc.geo(None, f, YELLOW, "", "/World")
-    printed(sc, mesh, YELLOW, uv, print_face(), "steel.png", 0.325, coat=0.24)
+    printed(sc, mesh, YELLOW, uv, print_face(), "steel.png", 0.43, coat=0.08)
     for j, i in enumerate(frames):
         p = d["ribbon"][i]
         length = max(0.0001, np.linalg.norm(p[1] - p[0]))

@@ -17,6 +17,23 @@ from .counter import cleaver, scene
 from .materials import maps, plating
 from .model import BASE, build
 from .motion import FPS
+from .prep_room import lighting, room
+
+
+def _hands_shot(t):
+    # Hold through all three strokes. The return stroke and turnover show
+    # both arms; a short track then follows the loaded blade across the gap.
+    if t < 3.76:
+        return (-0.073, -0.194, 0.167), (0.016, 0.012, 0.043)
+    if t < 6.26:
+        return (-0.874, -1.464, 0.882), (-0.004, 0.121, 0.263)
+    if t < 8.76:
+        return (-0.148, -0.322, 0.222), (-0.008, 0.010, 0.034)
+    if t < 11.26:
+        u = np.clip((t - 8.76) / 1.30, 0, 1)
+        cx = -0.070 - 0.208 * u**2 * (3 - 2 * u)
+        return (cx - 0.139, -0.243, 0.382), (cx, 0.018, 0.047)
+    return (-0.251, -0.239, 0.573), (-0.135, 0.002, 0.028)
 
 
 def camera(s, view, aspect, indices):
@@ -33,13 +50,16 @@ def camera(s, view, aspect, indices):
     for i, k in enumerate(indices):
         t = k / FPS
         eye, target = board
-        if view == "wide" or (view == "hands" and t < 0.76):
+        if view == "hands":
+            eye, target = _hands_shot(t)
+            focus = float(np.linalg.norm(np.subtract(eye, target)))
+            cam.CreateFocusDistanceAttr().Set(focus, i)
+            cam.CreateFStopAttr(900.0)
+        elif view == "wide":
             eye, target = wide
         elif view != "board":
             if t < 4.02:
                 eye, target = (-0.142, -0.295, 0.213), (0.006, 0.003, 0.026)
-                if view == "hands" and t < 1.53:
-                    eye, target = (-0.398, -0.506, 0.378), (0.009, 0.051, 0.087)
                 if t > 2.92:
                     eye, target = (0.114, -0.285, 0.254), (0.015, 0.015, 0.027)
             elif t < 6.66:
@@ -64,11 +84,14 @@ def camera(s, view, aspect, indices):
 
 def export(file, r, indices, view, aspect):
     env = Workshop(file, len(indices))
+    env.s.SetFramesPerSecond(FPS)
+    env.s.SetTimeCodesPerSecond(FPS)
     m, (model, art), _ = build(float(r["dt"]))
     env.pair(m, model, art, BASE)
     wood, pork, steel = maps(env.s, file)
     scene(env, wood, pork, steel)
     cleaver(env, steel)
+    room(env)
     env.flush()
     camera(env.s, view, aspect, indices)
     d = mj.MjData(m)
@@ -118,6 +141,10 @@ def shoot(
         resolution=(width, height),
         samples=spp,
         denoise=True,
+        texture_streaming=False,
+        path_tracing_caches=False,
+        environment=lighting(source),
+        studio_lights=False,
         max_bounces=5,
         python=Path(python) if python else None,
         device=device,

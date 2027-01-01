@@ -1,11 +1,14 @@
 """Replay measured poses, moving steel and progressive pencil deposits at 25 Hz."""
 
+from os.path import relpath
 from pathlib import Path
 
+import imageio_ffmpeg
 import numpy as np
-from pxr import UsdGeom
+from pxr import Sdf, UsdGeom
 
-from demos.household.watercolor.lighting import render_study
+from demos.household.watercolor.lighting import render_study as render_study
+from litchisim.render.ovrtx.stage import render_usd
 
 from .finishes import Shop, lighting
 from .scene import model
@@ -18,22 +21,30 @@ def camera(frames):
     t = frames / FPS
     u = np.clip((t - 1.58) / 1.72, 0.0, 1.0)
     u = (u * u * (3 - 2 * u))[:, None]
-    target = np.array([0.153, 0.011, 0.073]) + u * [-0.125, 0.0, -0.010]
-    eye = target + np.array([0.182, -0.232, 0.171]) + u * [0.081, -0.129, 0.186]
+    target = np.array([0.144, 0.012, 0.068]) + u * [-0.095, 0.006, -0.002]
+    eye = target + np.array([0.158, -0.322, 0.112]) + u * [0.025, -0.133, 0.192]
     near = (t >= 3.76) & (t < 5.92)
     v = np.clip((t[near] - 3.76) / 2.16, 0.0, 1.0)[:, None]
-    target[near] = np.array([0.006, -0.002, 0.039]) + v * [-0.004, -0.006, 0]
+    target[near] = np.array([0.007, 0.000, 0.039]) + v * [-0.005, -0.006, 0]
     eye[near] = (
-        target[near] + np.array([-0.103, -0.112, 0.123]) + v * [0.013, 0.008, -0.008]
+        target[near] + np.array([-0.073, -0.087, 0.099]) + v * [0.009, 0.011, -0.011]
     )
     tail = t >= 5.92
     v = np.clip((t[tail] - 6.25) / 1.55, 0, 1)
     v = (v * v * (3 - 2 * v))[:, None]
-    target[tail] = np.array([0.005, 0.026, 0.074]) + v * [-0.046, 0.025, 0.005]
+    # Rise with the return to see the set-down beyond the rear edge of the board.
+    target[tail] = np.array([0.048, 0.029, 0.081]) + v * [0.004, -0.009, -0.026]
     eye[tail] = (
-        target[tail] + np.array([0.264, -0.392, 0.36]) + v * [0.031, 0.02, 0.005]
+        target[tail] + np.array([0.151, -0.476, 0.292]) + v * [0.057, 0.076, 0.097]
     )
     return eye, target
+
+
+def _localize_layers(screen):
+    # The shared worker authors absolute sublayers in the camera product.
+    layer = Sdf.Layer.FindOrOpen(str(screen / "render.usda"))
+    layer.subLayerPaths = [Path(relpath(ref, screen)).as_posix() for ref in layer.subLayerPaths]
+    layer.Save()
 
 
 def shoot(d, folder, python, *, frames=None, width=1920, spp=18):
@@ -69,15 +80,25 @@ def shoot(d, folder, python, *, frames=None, width=1920, spp=18):
             ),
             j,
         )
-        fstop.Set((15.0 if close else 6.3) * 100.0, j)
+        fstop.Set((24.0 if close else 8.0) * 100.0, j)
     sc.save()
     lighting(folder / "desk.usda")
     print(path, flush=True)
-    return render_study(
-        path,
-        folder / "screen",
-        len(frames),
-        python,
-        size=(width, width * 9 // 16),
+    video = render_usd(
+        path.resolve(),
+        (folder / "screen").resolve(),
+        start=0,
+        end=len(frames) - 1,
+        fps=FPS,
+        resolution=(width, width * 9 // 16),
         samples=spp,
+        python=python,
+        environment=(folder / "desk.usda").resolve(),
+        studio_lights=False,
+        texture_streaming=False,
+        path_tracing_caches=False,
+        denoise=True,
+        ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
     )
+    _localize_layers(video.parent)
+    return video

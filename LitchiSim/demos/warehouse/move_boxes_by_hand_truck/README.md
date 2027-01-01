@@ -11,6 +11,30 @@ litchisim run move-boxes-by-hand-truck --headless
 litchisim demo render move-boxes-by-hand-truck --out outputs/hand-truck-review
 ```
 
+## Rendering
+
+The default film uses the measured 25 Hz poses, an aisle set, and a separate
+camera for the lift, grip and rolling views. OVRTX renders at 1920 × 1080 with
+48 samples per pixel and per-frame OptiX denoising. The render step uses OpenCV
+(from the repository's vision extra) for the procedural surface maps. The
+background racks, dock door, lights and finishes exist only in the render
+layer. Crease and tread maps change the shading of the rigid surfaces.
+
+A fresh render saves the native bundle and measurements in the output
+directory. To review the same action again without running the solver, use
+the saved bundle. For example, to check the original evaluation camera on
+three source frames, run
+
+```sh
+litchisim demo render move-boxes-by-hand-truck --bundle outputs/hand-truck-review/bundle --recorded-camera --frames 71,395,502 --out outputs/hand-truck-check
+```
+
+Use `--start` and `--end` for an inclusive range and `--png` for lossless
+frames. A subsequent render with `--prepared` pointing to the first render
+directory reuses its USD animation, camera and material maps. Keep the bundle
+and its assets in place. Use the recorded camera for alternate controls or
+timing, as the default cuts are timed for the original task.
+
 ## Control and measurements
 
 Two floor carriages move on opposite linear guides. Each carries a Franka Panda with seven torque-controlled joints and a Wuji Hand 2. The hand mount attaches to link 8 through a 14 mm flange adapter. The adapter rotates each palm inward, so both hands can press against a carton and turn over the handle. The shared `PandaHand` assembles the URDF links and the articulated fingers. The task solves inverse kinematics for the initial posture. During motion, a wrist Jacobian maps the requested contact wrench to bounded motor torques. Each carriage has a single force-limited drive. The arm and carriage masses participate in the Newton solve.

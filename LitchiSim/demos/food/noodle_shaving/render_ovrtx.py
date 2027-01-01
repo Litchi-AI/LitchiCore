@@ -80,6 +80,7 @@ def main(argv=None):
     parser.add_argument('--python', type=Path)
     parser.add_argument('--width', type=int, default=960)
     parser.add_argument('--height', type=int, default=720)
+    parser.add_argument('--source-camera', action='store_true', help='keep the recorded calibration and view')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--capture-only', action='store_true')
     mode.add_argument('--render-only', action='store_true')
@@ -94,18 +95,33 @@ def main(argv=None):
     if args.capture_only:
         return
 
+    from os.path import relpath
+
+    from pxr import Sdf
+
     from litchisim.render.ovrtx.stage import render_usd
 
+    from .kitchen import environment
+
     folder = output / 'render'
+    if folder.exists() and any(folder.iterdir()):
+        raise FileExistsError(f'refusing to overwrite OVRTX output: {folder}')
+    layer = environment(Path(report['stage']), cfg, output / 'kitchen',
+                        report['resolution'], source_camera=args.source_camera)
     video = render_usd(Path(report['stage']), folder, start=0, end=report['frames']-1,
         fps=report['fps'], resolution=tuple(report['resolution']), samples=cfg['render']['ovrtx']['samples'],
         denoise=True, path_tracing_caches=False, camera_name='camera_source', device=args.device,
-        python=args.python, write_png=True)
+        python=args.python, write_png=True, environment=layer, studio_lights=False, texture_streaming=False)
+    # render_usd writes absolute sublayer paths. Keep this replay movable with its bundle.
+    replay = Sdf.Layer.FindOrOpen(str(folder / 'render.usda'))
+    replay.subLayerPaths = [Path(relpath(p, folder)).as_posix() for p in replay.subLayerPaths]
+    replay.Save()
     destination = video.with_name('noodle-shaving.mp4')
     video.rename(destination)
     path = folder / 'manifest.json'
     manifest = json.loads(path.read_text())
     manifest['video'] = destination.name
+    manifest['lighting'] = 'Noodle kitchen: window, work light and rear strip'
     path.write_text(json.dumps(manifest, indent=2) + '\n')
     print(destination, flush=True)
 

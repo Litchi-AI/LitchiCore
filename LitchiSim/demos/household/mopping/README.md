@@ -2,10 +2,10 @@
 
 The [surface film backend](../../../src/litchisim/engine/backend/custom/surface_film.py) transports shallow water and pigment on a horizontal grid and transfers them to a moving finite-capacity porous pad. Puddle placement, friction calibration, textures and cleaning measurements belong to this demo.
 
-A torque-controlled Panda moves a swivelling mop through a liquid spill in a
-cutaway living room. Measured floor-contact loads drive liquid and pigment
-uptake into a finite-capacity cloth. The floor gets cleaner while the cloth
-gets dirty; renderer opacity follows the solved liquid depth.
+A torque-controlled Panda moves a swivelling mop through a spill in a
+tiled passage beside a living room. Measured contact loads drive liquid
+and pigment uptake into a finite-capacity cloth. The floor gets cleaner
+while the cloth gets dirty. Renderer opacity follows the solved depth.
 
 ## Run and render
 
@@ -28,25 +28,44 @@ step. Only the reference motion is precomputed. The visible robot and
 trace are sampled at observation boundaries. The [benchmark guide](../../../benchmarks/README.md)
 distinguishes full robot steps from replay of recorded pad inputs.
 
-Record a complete native episode into a fresh output directory:
+Record a complete native episode once from the repository root. In an
+environment with the OVRTX group installed, run the following commands.
 
 ```bash
-uv run --locked python -m demos.household.mopping.render_ovrtx \
-  --out outputs/mopping/new_run --capture-only
+litchisim demo render mopping --out runs/mopping_take --capture-only
+litchisim demo render mopping --out runs/mopping_take --render-only \
+  --render-out runs/mopping_release
 ```
 
-Replay its measured poses and surface textures with the managed
-[OVRTX environment](../../../README.md#render-a-demo):
+The default film is `runs/mopping_release/film/mopping.mp4`. It shows every
+native observation once at 25 fps. Both the one-step and capture-only
+commands record `room` and `closeup` at 960 × 720 by default. Only
+`ReleaseCamera` defaults to 1920 × 1080. Explicit width and height
+override those defaults. Replaying `--view both` preserves the two
+cameras and the resolution saved with the take. The module entry point
+`python -m demos.household.mopping.render_ovrtx` accepts the same options.
 
-```bash
-uv run --locked --group ovrtx --python 3.12 python \
-  -m demos.household.mopping.render_ovrtx \
-  --out outputs/mopping/new_run \
-  --render-only --view both --device cuda:0 --samples 256 --denoise --no-path-tracing-caches
-```
+Use a fresh render directory for a changed look. For a still review, append
+`--frames 0 155 840 --width 960 --height 540` to the replay command. For
+long renders, `--range 0 99` and subsequent inclusive ranges in the same
+render directory reuse the full film stage and maps. Each range writes
+its own indexed PNGs under `film_START_END/rgb`. Include two preceding
+frames when restarting the renderer and discard the overlap on assembly.
 
-The room and closeup directories each contain `mopping.mp4`. Use
-`--render-out` for a fresh render directory when revising a passed capture.
+The OVRTX replay packs up to 156 native texture samples into each page.
+Keeping each range within one page avoids per-frame image loads. The UV
+coordinates select each tile at the original time code. Padding isolates
+adjacent tiles without resizing the recorded maps.
+
+The film shades the saved depth and pigment arrays on the existing liquid
+quad. Its coverage, tint, gloss and slope vary with the measured fields.
+The local pad weave carries the colour change of the saved pad texture
+cells. The camera cuts, return wall, shelves, and material overrides live
+only in the replay. The default asset fetch is sufficient. If the optional
+home rooms set is already installed, its veneer and plaster replace
+the procedural versions. The garden panorama also requires OpenCV.
+Without OpenCV the window uses the procedural garden. See [material sources](SOURCE.md).
+
 The configured defaults use 256 samples per pixel and spatial OptiX denoising,
 with the native light and radiance caches disabled. Rebuilding these caches
 while the tool and stain textures change can make static surroundings flicker.

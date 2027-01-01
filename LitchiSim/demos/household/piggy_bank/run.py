@@ -66,7 +66,7 @@ def main(argv=None, prog=None):
         if args.renderer_python and not args.headless:
             from .look import shoot
 
-            print(shoot(data, args.record / "film", args.renderer_python))
+            print(shoot(data, args.record / "film", args.renderer_python, spp=128))
     return 0 if metrics["success"] else 1
 
 

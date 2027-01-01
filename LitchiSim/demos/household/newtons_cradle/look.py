@@ -1,16 +1,20 @@
 """Chrome, satin graphite, brass ferrules and a stepped oak plinth."""
 
+from pathlib import Path
+
+import imageio_ffmpeg
 import numpy as np
 import trimesh as tm
-from pxr import UsdGeom
+from pxr import Sdf, UsdGeom
 from scipy.spatial.transform import Rotation
 
 from demos.household.bead_sweeping.tools import rounded
-from demos.household.watercolor.lighting import render_study
-from demos.industrial.measure_board.finishes import Shop, lighting
+from demos.industrial.measure_board.finishes import Shop
 from demos.industrial.measure_board.surfaces import BENCH
+from litchisim.render.ovrtx.stage import render_usd
 from litchisim.render.ovrtx.workshop import tube, verts
 
+from . import office
 from .scene import CORD, DEPTH, EYE, HZ, RAD, SPAN, TOP, X, model
 
 STEEL = (0.71, 0.747, 0.775)
@@ -22,10 +26,11 @@ RUBBER = (0.019, 0.021, 0.025)
 
 
 def frame(sc):
-    sc.finishes[OAK, ""] = (0.355, {"maps": "oak", "rough": 0.37, "coat": 0.32})
-    sc.finishes[STEEL, "metal"] = (0.06, {"rough": 0.074, "metal": 0.972})
+    sc.finishes[OAK, ""] = (0.53, {"maps": "oak", "coat": 0.24})
+    sc.finishes[STEEL, "metal"] = (0.057, {"rough": 0.118, "metal": 0.98})
     sc.finishes[BRASS, "metal"] = (0.05, {"rough": 0.238, "metal": 0.92})
     sc.finishes[GRAPHITE, "metal"] = (0.17, {"rough": 0.33, "metal": 0.84})
+    office.thread(sc, CORD_COLOR)
     sc.parent = sc.anchor(sc.m.body("stand").id)
     w, h = SPAN * 2000, DEPTH * 2000
     rounded(sc, [0, 0, 10], [w + 34, h + 34, 10], 10, GRAPHITE, "metal", 1.2)
@@ -108,32 +113,69 @@ def view(times, count):
     return focus + delta, focus
 
 
+def _desk_view(times, count):
+    # Settle on a near-frontal view before the first free impact.
+    u = np.clip(times / 1.78, 0, 1)
+    u = (u**2 * (3 - 2 * u))[:, None]
+    if count == 1:
+        start, end = [-0.024, -1.195, 0.296], [0.014, -0.817, 0.184]
+    else:
+        start, end = [-0.057, -0.821, 0.227], [0.014, -0.628, 0.16]
+    eye = (1 - u) * start + u * end
+    focus = (1 - u) * [0.012, 0, 0.151] + u * [0, 0, 0.141]
+    return eye, focus
+
+
+def _camera(sc, name, shot, angle, stop):
+    eye, focus = shot
+    sc.camera(eye, focus, angle, aspect=16 / 9, name=name)
+    cam = UsdGeom.Camera.Get(sc.s, "/World/" + name)
+    cam.CreateFStopAttr().Set(stop)
+    focal = cam.CreateFocusDistanceAttr()
+    for k, distance in enumerate(np.linalg.norm(eye - focus, axis=1)):
+        focal.Set(float(distance), k)
+
+
 def shoot(data, folder, python, width=1920, spp=24, times=None):
     folder.mkdir(parents=True, exist_ok=False)
     path = folder / "pendulum.usdc"
     if times is None:
-        times = data["time"][: -1 : HZ // 25]
-    poses = data["qpos"][np.rint(np.array(times) * HZ).astype(int)]
-    sc = Shop(path, model(), poses, 25, worktop=BENCH)
+        times = data["time"][:-1 : HZ // 25]
+    times = np.asarray(times)
+    fps = 30 if len(times) > 1 and np.allclose(np.diff(times), 1 / 30) else 25
+    poses = data["qpos"][np.rint(times * HZ).astype(int)]
+    sc = Shop(path, model(), poses, fps, worktop=BENCH)
     sc.robots()
-    sc.parent = "/World"
-    sc.box([0, 1.22, 0.28], [6, 0.11, 2.16], (0.073, 0.139, 0.143), "rubber")
+    office.room(sc)
     frame(sc)
     cables(sc, poses)
-    eye, focus = view(np.array(times), int(data["count"]))
-    sc.camera(eye, focus, 32.0, aspect=16 / 9)
-    cam = UsdGeom.Camera.Get(sc.s, "/World/ReleaseCamera")
-    cam.CreateFStopAttr().Set(1190.0)
-    focal = cam.CreateFocusDistanceAttr()
-    for k, distance in enumerate(np.linalg.norm(eye - focus, axis=1)):
-        focal.Set(float(distance), k)
+    count = int(data["count"])
+    _camera(sc, "ReleaseCamera", view(times, count), 32.0, 1190.0)
+    _camera(sc, "DeskCamera", _desk_view(times, count), 17.7, 720.0)
     sc.save()
-    lighting(folder / "desk.usda")
-    return render_study(
-        path,
-        folder / "screen",
-        len(times),
-        python,
-        size=(width, width * 9 // 16),
+    office.local_maps(sc, OAK, STEEL)
+    office.window(folder / "desk.usda")
+    movie = render_usd(
+        path.resolve(),
+        (folder / "screen").resolve(),
+        start=0,
+        end=len(times) - 1,
+        fps=fps,
+        resolution=(width, width * 9 // 16),
         samples=spp,
+        python=python,
+        environment=(folder / "desk.usda").resolve(),
+        camera_name="DeskCamera",
+        studio_lights=False,
+        background_color=None,
+        texture_streaming=False,
+        path_tracing_caches=False,
+        denoise=True,
+        ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
+        write_png=True,
     )
+    # The shared worker composes absolute sublayers during rendering.
+    layer = Sdf.Layer.FindOrOpen(str(movie.parent / "render.usda"))
+    layer.subLayerPaths = ["../desk.usda", "../pendulum.usdc"]
+    layer.Save()
+    return movie

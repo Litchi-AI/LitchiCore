@@ -16,6 +16,38 @@ Each increment of piston displacement feeds a material cross-section at the nozz
 
 The positive controls repeat the full sequence with a 2 mm aim offset and a smaller integration step. Holding the bottle 45 mm off target still allows two complete strokes but spills the contents. The refill counter uses the shared wood and tiled-wall textures. Translucent bottle meshes use the ordinary OVRTX material path.
 
+## Film
+
+`litchisim demo render` records the solve once and films that record at a washstand:
+1920x1080 at the record's 25 fps, path traced at 1.5 times that size, H.264 at CRF 16.
+Use a new output directory. The recorder's own view is kept as `capture.mp4`. Run the
+module directly for the view that matches the source clip, to film a finished record again,
+or for single frames:
+
+```sh
+python -m demos.household.refill_a_soap_bottle.render_ovrtx --out outputs/capture --view capture
+python -m demos.household.refill_a_soap_bottle.render_ovrtx --out outputs/film --bundle outputs/refill/bundle
+python -m demos.household.refill_a_soap_bottle.render_ovrtx --out outputs/look --bundle outputs/refill/bundle --frames 2,48,75,140
+```
+
+Finished frames stay in `film/<key>/plates`, so an interrupted film continues where it
+stopped. The key is a hash of the record, the film code and the picture settings: a
+change to any of them starts a directory of its own and never picks up older frames.
+Nothing is deleted. Each run leaves its stages and raw frames in a new `run_*` directory
+beside the plates, to be removed by hand, and a finished video is not overwritten.
+
+- `film.py` reads every pose, the pool level and the stream sections from the record. It
+  does not simulate, interpolate or retime. Gaps in the recorded stream stay gaps, and
+  the stream keeps the four recorded thickness classes, smoothed along its length.
+  The pool turns from clear to golden with its recorded depth, and is drawn at least
+  0.18 mm deep.
+- `film_parts.py` redraws the bottles, the pump and the soap inside the outlines of
+  `scene.py`, with rounded edges and real wall thickness.
+- `film_set.py` holds the washstand and its lights, and `film_maps.py` its procedural maps,
+  which are written to the output directory.
+- Render-only: basin, tap, shelf, towels, cup, water drops, the pump's dip tube and the
+  soap standing in the donor. The donor's level does not fall while it is pumped.
+
 ## Solver scope
 
 The pump uses shared tube resistance and jet advection. Its [metering model](gpu.py)

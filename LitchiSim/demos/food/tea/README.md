@@ -69,10 +69,20 @@ uv run --locked --group ovrtx --python 3.12 litchisim demo render tea \
 ```
 
 LitchiSim runs the task, verifies the result and exports the measured surface
-samples to `bundle/episode.usdc`. OVRTX writes `render/demo.mp4`; the run also
+samples to `bundle/episode.usdc`. The calibrated `camera_source` remains in
+that file for comparisons. The default film uses six views on
+`/World/ReleaseCamera` in `bundle/presentation.usda`, with separate window and
+work lights in `bundle/daylight.usda`. The set, finishes and texture maps are
+built from the tea pack and procedural patterns. The film uses the measured
+cloth and leaf surfaces at the original 25 Hz.
+
+OVRTX writes `render/demo.mp4` at 1920 × 1080 with 32 samples per pixel
+and spatial OptiX denoising by default. Higher sample counts can stall
+progressive accumulation on moving surfaces in OVRTX 0.4. The run also
 contains `verification.json` and the resolved configuration. Use a fresh output
-directory. `--capture-only` exports the solved episode without rendering;
-`--render-device` and `--python` can select a separate OVRTX GPU or interpreter.
+directory. `--capture-only` exports the solved episode and presentation without
+rendering. Use `--render-device` and `--python` to select a separate OVRTX GPU
+or interpreter.
 
 ### CUDA execution
 

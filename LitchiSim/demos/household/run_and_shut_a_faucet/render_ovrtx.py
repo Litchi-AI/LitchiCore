@@ -67,6 +67,11 @@ def main(argv=None):
     )
     parser.add_argument("--python", type=Path, help="OVRTX worker interpreter")
     parser.add_argument(
+        "--reference",
+        action="store_true",
+        help="Use the plain studio and framing of the reference comparison",
+    )
+    parser.add_argument(
         "--detail", action="store_true", help="Frame the jet and the basin"
     )
     parser.add_argument(
@@ -94,6 +99,7 @@ def main(argv=None):
 
     from litchisim.render.ovrtx.stage import render_usd
 
+    from .film import DETAIL, VIEW, compose
     from .particles import simulate
     from .water_layer import assemble
 
@@ -108,16 +114,29 @@ def main(argv=None):
     )
     layer = out / "water.usdc"
     spacing = (result["ml_per_particle"] * 1.0e-6) ** (1 / 3)
-    assemble(
-        episode,
-        layer,
-        data,
-        len(result["frames"]),
-        spacing,
-        1 / (dt * every),
-        detail=args.detail,
-        scatter=not args.no_scattering,
-    )
+    nframes, fps = len(result["frames"]), 1 / (dt * every)
+    if args.reference:
+        assemble(
+            episode,
+            layer,
+            data,
+            nframes,
+            spacing,
+            fps,
+            detail=args.detail,
+            scatter=not args.no_scattering,
+        )
+    else:
+        compose(
+            episode,
+            layer,
+            data,
+            range(nframes),
+            spacing,
+            fps,
+            view=DETAIL if args.detail else VIEW,
+            scatter=not args.no_scattering,
+        )
     video = render_usd(
         episode,
         out / "render",

@@ -27,10 +27,10 @@ The 246 × 210 mm sheet is in front of the tray, with a rinse cup on the left.
 The blotter sits on the right in the painting and on the left in the swatch. The collision shapes of these two props are simplified.
 The reference camera uses a bounded perspective fit to the tray and sheet
 corners at 6.44 s. The cup and the lower row of pans serve as checks.
-There is no camera calibration in the excerpt. The release camera crops in
-and moves to clear the larger robot fingers. The paper grain, tray and brush are procedural. The
-painting starts with
-blank paper and a clean blotter. Only the swatch variant starts with old
+There is no camera calibration in the excerpt. The presentation camera uses
+fixed views of the workbench, brush and paper to keep the larger robot
+fingers clear of the contact. The paper grain, tray and brush are procedural.
+The painting starts with blank paper and a clean blotter. Only the swatch variant starts with old
 colour tests on the sheet.
 
 ## Solver scope
@@ -107,6 +107,30 @@ outside the checkout for each run.
 python -m litchisim.cli.main run watercolor --headless --record "$LITCHI_OUTPUT/painting"
 python -m demos.household.watercolor.verify "$LITCHI_OUTPUT/painting"
 python -m litchisim.cli.main run watercolor --out "$LITCHI_OUTPUT/movie" --view contact
+```
+
+The default garden film uses 1920 × 1080 at 30 fps. Each exposure takes
+the nearest recorded 100 Hz joint and tuft sample, along with the
+corresponding brush inventory and all deposits through that instant.
+The paper and blotter share the wash model's fixed concentration. Their
+roughness follows the equivalent liquid depth, and the pigment blend and
+edge contrast follow deposited mass and its local gradient. The studio
+surroundings and spare tools are render-only. The garden replay generates
+the local texture maps and `garden_light.usda` beside its USD stage.
+
+The shared helpers keep their original contracts. `painting.frames` returns
+linear RGB float32 tiles. `objects.palette` builds the plain tray without
+writing textures. `lighting.render_study` keeps the 25 fps default and
+reuses the caller's `desk.usda` when present. Only the garden movie selects
+the high-resolution paper maps, textured pans, window lights and 30 fps
+playback.
+
+To replay an existing recording without running physics again, pass its
+directory to the same movie function used by the CLI. Use an output view
+that has not been rendered there yet.
+
+```bash
+python -c 'import sys; from pathlib import Path; from demos.household.watercolor.visual import movie; print(movie(Path(sys.argv[1]), "contact", None))' "$LITCHI_OUTPUT/painting"
 ```
 
 The other cameras are `ego` and `wide`. Select `--renderer-python` when

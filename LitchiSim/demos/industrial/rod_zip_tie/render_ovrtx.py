@@ -26,8 +26,13 @@ from .physics import RodZipTiePhysics
 
 
 def source_hashes():
-    root = Path(__file__).resolve().parents[3]
-    paths = [*Path(__file__).resolve().parent.glob('*.py'),
+    """SHA-256 of the code behind a recording and its pictures."""
+    package = Path(__file__).resolve().parent
+    root = package.parents[2]
+    paths = [*package.glob('*.py'), *(package / 'look').glob('*.py'),
+             *(root / 'src/litchisim/render' / name for name in (
+                 'finish.py', 'video.py', 'ovrtx/film.py', 'ovrtx/solids.py',
+                 'ovrtx/stage.py', 'ovrtx/usd.py', 'ovrtx/usd_worker.py')),
              root / 'src/litchisim/engine/robot/panda.py',
              root / 'src/litchisim/engine/robot/panda_contact.py',
              root / 'src/litchisim/engine/robot/panda_hand.py',
@@ -255,17 +260,23 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=Path('configs/rod_zip_tie.yaml'))
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--fps', type=float, default=30.)
-    parser.add_argument('--width', type=int, default=960)
-    parser.add_argument('--height', type=int, default=540)
-    parser.add_argument('--samples', type=int, default=32)
+    parser.add_argument('--fps', type=float, default=30., help='reference views, set at capture')
+    parser.add_argument('--width', type=int, default=960, help='reference views, set at capture')
+    parser.add_argument('--height', type=int, default=540, help='reference views, set at capture')
+    parser.add_argument('--samples', type=int, default=32, help='reference views')
     parser.add_argument('--duration', type=float)
     parser.add_argument('--capture-only', action='store_true')
     parser.add_argument('--render-only', action='store_true')
     parser.add_argument('--device', default='cuda:0')
-    parser.add_argument('--second-device')
+    parser.add_argument('--second-device', help='reference views')
     parser.add_argument('--python', type=Path)
-    parser.add_argument('--oidn-library', type=Path)
+    parser.add_argument('--oidn-library', type=Path, help='reference views')
+    parser.add_argument('--view', choices=('film', 'reference'), default='film',
+                        help='film: the 1080p assembly-bench film of a cinch capture (default); '
+                             'reference: the plain overview and close-up')
+    parser.add_argument('--film-width', type=int, default=1920, help='16:9 film width in pixels')
+    parser.add_argument('--film-samples', type=int, default=24, help='path-tracing samples per shutter sample')
+    parser.add_argument('--take', metavar='FIRST:LAST', help='render only these film frames')
     args = parser.parse_args(argv)
     if not math.isfinite(args.fps) or args.fps <= 0 or args.samples < 1:
         parser.error('FPS and samples must be positive')
@@ -273,6 +284,8 @@ def main(argv=None):
         parser.error('resolution must contain positive even dimensions')
     if args.capture_only and args.render_only:
         parser.error('capture-only and render-only are mutually exclusive')
+    if args.film_width < 16 or args.film_width % 32 or args.film_samples < 1:
+        parser.error('film width must be a positive multiple of 32 and film samples positive')
     output = args.out.expanduser().resolve()
     if args.render_only:
         report = json.loads((output / 'capture.json').read_text())
@@ -311,6 +324,13 @@ def main(argv=None):
             report['geometric_checks'] = audit['checks']
         (output / 'capture.json').write_text(json.dumps(report, indent=2) + '\n')
     if args.capture_only:
+        return 0
+    if args.view == 'film' and report.get('mode') == 'cinch':
+        from .look.film import shoot
+        frames = range(*map(int, args.take.split(':'))) if args.take else None
+        video = shoot(output, frames, width=args.film_width, samples=args.film_samples,
+                      device=args.device, python=args.python)
+        print(json.dumps([str(video)] if video else []))
         return 0
     from litchisim.render.ovrtx.stage import render_usd
 

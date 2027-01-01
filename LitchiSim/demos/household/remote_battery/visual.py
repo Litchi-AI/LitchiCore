@@ -1,12 +1,17 @@
 """OVRTX replay of the free remote, electrodes and both cells."""
 
+from os.path import relpath
 from pathlib import Path
 
 import numpy as np
+from pxr import Sdf, Usd, UsdGeom
+from scipy.interpolate import PchipInterpolator
 
 from demos.industrial.insole_trimming.replay import Replay, paired
 
+from .finishes import finish
 from .lid import keepers, panels
+from .room import WALNUT, daylight, living_room
 from .scene import make
 from .spring_mesh import seat_mesh
 from .terminal import CELL_END, SEAT, M, bearings, button, housing
@@ -20,6 +25,14 @@ iron = (0.21, 0.22, 0.25)
 copper = (0.83, 0.31, 0.061)
 paper = (0.82, 0.825, 0.806)
 ink = (0.033, 0.045, 0.068)
+
+# Only the finished replay gets these tints. Keep the primitive defaults public.
+_REPLAY_COLORS = {
+    black: (0.034, 0.042, 0.052),
+    rubber: (0.052, 0.061, 0.071),
+    rim: (0.079, 0.093, 0.109),
+    ink: (0.034, 0.088, 0.16),
+}
 
 
 def box(sc, center, size, c=black, f="", r=0):
@@ -81,7 +94,7 @@ def cells(sc, name):
     sc.mesh(cap.reshape(-1, 3), triangles, chrome, "metal", smooth=True)
     disk(sc, [23.86, 0, 0], 3.7, 0.07, black, "", "x")
     strip(-CELL_END / M, -24.55, 6.6, ink, "", 7.1)
-    strip(-24.55, 8.3, 7.10, ink)
+    strip(-24.55, 8.3, 7.10, ink, "jacket")
     strip(8.30, 8.64, 7.10, chrome, "metal")
     strip(8.64, 9.22, 7.10, black)
     strip(9.22, 22.72, 7.10, copper, "metal")
@@ -179,7 +192,7 @@ def unit(sc):
             block([x, y, 22.18], [0.44, 2.4, 0.10], shadow)
             block([x, y, 22.18], [2.4, 0.44, 0.10], shadow)
     block([-78, 0, 22], [47, 19, 0.13], black, "rubber", 2.5)
-    block([-78, 0, 22.09], [45, 17, 0.12], (0.054, 0.056, 0.064), "", 2.0)
+    block([-78, 0, 22.09], [45, 17, 0.12], (0.054, 0.056, 0.064), "plate", 2.0)
     for i in range(34):
         block([-95 + i * 0.81, -2, 22.19], [0.18 + 0.12 * (i % 3), 5.15, 0.09], shadow)
     for j in range(3):
@@ -202,24 +215,38 @@ def unit(sc):
 
 
 def write_stage(folder):
+    return _stage(folder, 50)
+
+
+def _stage(folder, fps, frames=None):
+    """Select recorded poses at source times. Never interpolate contact states."""
     folder = Path(folder)
     with np.load(folder / "record.npz") as data:
         q = data["qpos"]
         m = make(1 / int(data["hz"]), float(data["shift"]))
-    idx = np.arange(0, len(q), 2)
-    fps = 50
+    if frames is None:
+        frames = np.arange((len(q) - 1) * fps // 100 + 1)
+    idx = np.rint(np.asarray(frames) * 100 / fps).astype(int)
     path = folder / "scene.usdc"
-    sc = Replay(path, m, q[idx], fps, worktop=(0.485, 0.252, 0.085))
+    sc = Replay(path, m, q[idx], fps, worktop=WALNUT)
+    living_room(sc)
     sc.robots()
     unit(sc)
     cells(sc, "cell")
     cells(sc, "spare")
-    t = np.array(idx) * 0.01
+
+    contacts = finish(sc, (black, rubber, rim))
+    for (color, _), material in sc.palette.items():
+        if color in _REPLAY_COLORS:
+            shader = material.GetSurfaceOutput().GetConnectedSource()[0]
+            shader.GetInput("diffuseColor").Set(_REPLAY_COLORS[color])
+    contacts.extend(sc.anchor(m.body(f"leaf{i}").id) for i in range(2))
+    collection = Usd.CollectionAPI.Apply(sc.s.GetDefaultPrim(), "terminals")
+    collection.CreateIncludesRel().SetTargets(contacts)
+    t = np.asarray(frames) / fps
 
     # Smoothly move the framing from each pickup to the well. All three
     # shots use the same table coordinates and retain the other objects.
-    from scipy.interpolate import PchipInterpolator
-
     shots = np.array(
         [
             # seconds, centre in mm, camera offset in mm
@@ -258,6 +285,26 @@ def write_stage(folder):
     target = framing[:, :3]
     eye = target + framing[:, 3:]
     sc.camera(eye, target, 29, name="Grip")
+    # Keep Grip as the original uninterrupted comparison. Use an establishing
+    # view for the pickup and a wider final reveal in the contact edit.
+    opening = np.array([
+        [0, 6, -16, 18, 120, -392, 233],
+        [0.92, 57, -45, 15, 99, -311, 198],
+        [1.55, 70, -52, 46, 86, -253, 157],
+        [2.1, 15, -21, 46, 64, -187, 135],
+        [2.45, 2, -9, 29, 44, -133, 78],
+    ])
+    start = t < 2.47
+    first = PchipInterpolator(opening[:, 0], opening[:, 1:] * M, axis=0)(t[start])
+    target[start] = first[:, :3]
+    eye[start] = first[:, 3:] + target[start]
+    # Leave both ends of the returning cell inside the frame as the finger presses.
+    second = (t >= 5.5) & (t < 9.3)
+    margin = np.interp(t[second], [5.5, 6.3, 8.6, 9.3], [0, 0.15, 0.15, 0])
+    eye[second] += margin[:, None] * (eye[second] - target[second])
+    end = t >= 12.42
+    eye[end] = [1.08, -1.87, 1.14]
+    target[end] = [0.146, -0.162, 0.25]
     sc.camera(eye, target, 29, name="ReleaseCamera")
     sc.camera([1.17, -1.45, 1.31], [0.145, -0.115, 0.28], 32, name="Wide")
     # A static view across the recessed negative contact. Keep all hands and
@@ -272,36 +319,43 @@ def write_stage(folder):
     def pose(name):
         return sc.s.GetPrimAtPath("/World/" + name).GetAttribute("xformOp:transform")
 
-    close = pose("Spring").Get(0)
+    sc.camera(
+        aim + [-0.019, 0.017, 0.049],
+        aim + [0.005, 0, 0],
+        29,
+        name="Insert",
+        up=(0, 1, 0),
+    )
+    close = pose("Insert").Get(0)
     cut = pose("ReleaseCamera")
-    for frame in np.flatnonzero((t >= 2.16) & (t < 3.82)):
+    for frame in np.flatnonzero((t >= 2.47) & (t < 3.55)):
         cut.Set(close, int(frame))
     seam = pose("Seam").Get(0)
-    for frame in np.flatnonzero((t >= 10.94) & (t < 12.54)):
+    for frame in np.flatnonzero((t >= 10.94) & (t < 12.42)):
         cut.Set(seam, int(frame))
+
+    lens = UsdGeom.Camera.Get(sc.s, "/World/ReleaseCamera")
+    distance = lens.CreateFocusDistanceAttr()
+    iris = lens.CreateFStopAttr()
+    for i, time in enumerate(t):
+        focus = target[i]
+        stop = 15 if time < 2 else 22
+        if 2.47 <= time < 3.55:
+            focus, stop = aim + [0, 0, 0.003], 35
+        if 10.94 <= time < 12.42:
+            focus, stop = [-0.027, 0, 0.023], 22
+        if time >= 12.42:
+            stop = 4.8
+        xf = np.asarray(cut.Get(i))
+        # Lens attributes are tenths of a metre, so scale the f-number by 100.
+        distance.Set(float((xf[3, :3] - focus) @ xf[2, :3]), i)
+        iris.Set(stop * 100.0, i)
     sc.save()
     return path, len(idx)
 
 
 def lights(folder):
-    """Two soft boxes around the bench for light inside the recessed bay."""
-    from pxr import Usd, UsdGeom, UsdLux
-
-    path = folder / "lighting.usda"
-    env = Usd.Stage.CreateNew(str(path))
-    for key, pos, rot, size, radiance in [
-        ("Strip", (-0.042, -0.002, 0.050), (-8.0, -26.0, 0.0), (0.025, 0.028), 9000.0),
-        ("Bounce", (-0.021, 0.055, 0.106), (-30.0, 0.0, 0.0), (0.051, 0.04), 2100.0),
-    ]:
-        lamp = UsdLux.RectLight.Define(env, "/DeskLighting/" + key)
-        lamp.CreateHeightAttr(size[1])
-        lamp.CreateWidthAttr(size[0])
-        lamp.CreateIntensityAttr(radiance)
-        tr = UsdGeom.Xformable(lamp)
-        tr.AddTranslateOp().Set(pos)
-        tr.AddRotateXYZOp().Set(rot)
-    env.GetRootLayer().Save()
-    return path
+    return daylight(folder)
 
 
 def render(
@@ -315,26 +369,42 @@ def render(
     resolution=(1152, 720),
     samples=12,
 ):
+    return _render(path, out, count, python, view, start, resolution, samples, False)
+
+
+def _render(path, out, count, python, view, start, resolution, samples, keep_png):
     import imageio_ffmpeg
 
     from litchisim.render.ovrtx.stage import render_usd
 
-    return render_usd(
+    video = render_usd(
         path.resolve(),
         out.resolve(),
         start=start,
         end=start + count - 1,
-        fps=50,
+        fps=Usd.Stage.Open(str(path)).GetTimeCodesPerSecond(),
         resolution=resolution,
         samples=samples,
         denoise=True,
         camera_name=view,
         python=python,
-        write_png=False,
+        write_png=keep_png,
+        studio_lights=False,
+        texture_streaming=False,
+        path_tracing_caches=False,
         ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
         light_scale=0.9,
         environment=path.with_name("lighting.usda"),
     )
+
+    # The shared worker exports absolute sublayers. Make this replay portable
+    # together with its lighting, stage and the stage-local maps.
+    layer = Sdf.Layer.FindOrOpen(str(out.resolve() / "render.usda"))
+    layer.subLayerPaths = [
+        Path(relpath(item, out.resolve())).as_posix() for item in layer.subLayerPaths
+    ]
+    layer.Save()
+    return video
 
 
 def movie(folder, view, python):

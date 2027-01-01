@@ -44,4 +44,8 @@ The film uses Blender 4.5 with Cycles, an NVIDIA OptiX device and FFmpeg. Set `B
 uv run --locked litchisim demo render apple-peeling --out "$out/film"
 ```
 
-The renderer runs a fresh simulation. Use `--frame 50` to render one frame or `--view wide` to include both arms. Use `--view detail` for a second close-up.
+The renderer runs a fresh simulation, then replays it at the recorded 25 frames per second. The film is one continuous 16:9 take. The command above makes a small preview with the settings in `config.yaml`. Add `--width 1920 --samples 256` for the full-quality film, or `--frame 50` to render one frame. `--view wide` includes both arms and `--view detail` gives a second close-up. Both keep their original camera and 4:5 frame.
+
+[The fruit counter](kitchen.py) and [its materials](surfaces.py) are generated in Blender and need no image files. The props take no part in the physics and stay at least 20 mm outside the volume swept by the arms, hands and peeler. Skin stripes, lenticels and flesh grain use coordinates fixed to the uncut fruit, so they turn with the apple and stay in place on the strip as it bends.
+
+The film shows the recorded state without display corrections. The strip solve uses a thinner contact shell than the drawn peel, so skin can show through it beside the blade near 4.4 s. The recorded strip also crosses the blade and its wire frame near 2.6 s and from 4.1 to 4.4 s, with a blade corner showing through now and then in between. The falling strip passes through the outer fingers near 4.6 s.

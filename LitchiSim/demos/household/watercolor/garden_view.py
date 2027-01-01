@@ -1,65 +1,36 @@
-"""A continuous painting take with a wider establishing view and a final overhead."""
+"""Locked studio views of the complete painting. Distances in millimetres."""
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from pxr import UsdGeom
+from scipy.interpolate import PchipInterpolator as PchipInterpolator
 
 from .scene import M
 
+# Start time, working centre, relative eye, vertical field angle and f-number.
+# Cut during travel; never depend on the current brush pose for the framing.
+SHOTS = np.array([
+    [0.00, -9, 66, 17, -221, 122, 358, 44, 9],
+    [2.60, 48, -2, 9, -63, -119, 142, 30, 32],
+    [6.00, 92, 18, 7, -136, -106, 224, 32, 16],
+    [11.87, 21, -3, 4, -113, 73, 141, 24, 38],
+    [17.97, 54, 45, 7, -87, -120, 211, 32, 18],
+    [20.50, 45, -9, 4, -58, -116, 143, 28, 32],
+    [26.23, 69, 63, 8, -216, 104, 233, 36, 28],
+    [30.93, 31, -39, 5, -135, 85, 188, 31, 24],
+    [36.50, 46, -36, 1, -47, -55, 257, 26.8, 24],
+])
+
 
 def view(sc, t):
-    # Focus, relative eye and vertical field angle. Keep the line of sight
-    # between the left fingertips and the brush hand as the brush travels.
-    keys = np.array(
-        [
-            [1.0, 125, 134, 25, -88, -92, 139, 30],
-            [1.91, 125, 134, 21, -88, -92, 139, 28],
-            [2.32, 72, 66, 34, -62, -95, 152, 38],
-            [2.91, 20, -7, 9, -52, -84, 136, 27],
-            [3.28, 22, -7, 9, -52, -84, 136, 27],
-            [3.81, 70, -12, 11, -84, -80, 128, 25],
-            [5.66, 72, -14, 9, -84, -80, 128, 25],
-            [6.12, 98, 45, 35, -88, -90, 155, 36],
-            [6.56, 125, 95, 23, -86, -83, 136, 29],
-            [7.33, 125, 95, 23, -86, -83, 136, 29],
-            [7.80, 106, 27, 28, -85, -82, 143, 31],
-            [8.15, 73, -17, 9, -80, -81, 130, 25],
-            [9.68, 72, -15, 9, -80, -81, 130, 25],
-            [10.10, 80, 42, 31, -84, -88, 154, 36],
-            [10.51, 85, 95, 22, -88, -85, 141, 29],
-            [11.28, 85, 95, 22, -88, -85, 141, 29],
-            [11.65, 52, 56, 35, -72, -91, 168, 36],
-            [12.1, 19, -5, 9, -51, -83, 133, 27],
-            [15, 19, -8, 8, -51, -83, 133, 27],
-            [17.72, 19, -7, 9, -51, -83, 133, 28],
-            [18.09, 28, 44, 29, -65, -90, 162, 34],
-            [18.46, 46, 93, 22, -83, -87, 138, 28],
-            [19.26, 46, 93, 22, -83, -87, 138, 28],
-            [19.65, 52, 42, 30, -78, -86, 151, 32],
-            [20.0, 73, -13, 9, -80, -78, 129, 24],
-            [24.02, 73, -14, 9, -80, -78, 129, 24],
-            [24.71, 19, -7, 9, -51, -83, 133, 25],
-            [25.89, 19, -7, 9, -51, -83, 133, 25],
-            [26.34, 94, 17, 36, -76, -93, 180, 39],
-            [26.78, 181, 42, 12, -81, -84, 124, 26],
-            [28.55, 181, 42, 12, -81, -84, 124, 26],
-            [29.02, 101, 89, 35, -81, -91, 179, 37],
-            [29.53, 26, 134, 23, -85, -85, 146, 30],
-            [30.28, 26, 134, 23, -85, -85, 146, 30],
-            [30.79, 23, 62, 31, -61, -92, 180, 37],
-            [31.21, 27, -29, 7, -49, -86, 139, 31],
-            [32.6, 35, -55, 8, -50, -88, 150, 33],
-            [33.42, 26, -54, 7, -48, -89, 141, 31],
-            [34.55, 32, -54, 7, -48, -89, 141, 31],
-            [36.27, 30, -57, 6, -48, -89, 144, 32],
-            [36.9, 42, -36, 7, -35, -86, 207, 35],
-        ]
-    )
-    vals = PchipInterpolator(keys[:, 0], keys[:, 1:])(np.clip(t, 1.0, 36.9))
-    vals[t < 1.0] = [1, 31, 12, -29, -159, 455, 38]
-    vals[t >= 36.9] = [44, -36, 2, 2, -27, 262, 26.9]
-    target = vals[:, :3] * M
-    eye = target + vals[:, 3:6] * M
-    sc.camera(eye, target, 30.0, aspect=16 / 9, up=(0.085, 0.68, 0.78))
-    focal = sc.s.GetPrimAtPath("/World/ReleaseCamera").GetAttribute("focalLength")
-    for k, angle in enumerate(vals[:, 6]):
-        focal.Set(float(12 / np.tan(np.deg2rad(angle / 2))), k)
+    shot = SHOTS[np.searchsorted(SHOTS[:, 0], t, side="right") - 1]
+    focus = shot[:, 1:4] * M
+    eye = focus + shot[:, 4:7] * M
+    sc.camera(eye, focus, 30.0, aspect=16 / 9, up=(0.12, 1, 0.42))
+    camera = UsdGeom.Camera(sc.s.GetPrimAtPath("/World/ReleaseCamera"))
+    # USD camera aperture and focal length are tenths of a scene unit.
+    camera.GetVerticalApertureAttr().Set(0.24)
+    camera.GetHorizontalApertureAttr().Set(0.24 * 16 / 9)
+    for k, row in enumerate(shot):
+        camera.GetFocalLengthAttr().Set(float(0.12 / np.tan(np.deg2rad(row[7] / 2))), k)
+        camera.CreateFocusDistanceAttr().Set(float(np.linalg.norm(row[4:7]) * M), k)
+        camera.CreateFStopAttr().Set(float(row[8]), k)

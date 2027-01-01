@@ -80,7 +80,7 @@ def circle(sc, c, name, r, n=104):
 
 def liquids(sc, r, q, history, jet, rate, egg):
     color = linear("ffb021") if egg else linear("ebd9ad")
-    finish(sc, color, "food", 0.22)
+    finish(sc, color, "food", 0.145)
     supply, xy = circle(sc, color, "vessel", BR * M)
     # Two parts of the exposed liquid boundary meet at a chord. The
     # horizontal surface inside the ladle and the wetted opening at its lip.

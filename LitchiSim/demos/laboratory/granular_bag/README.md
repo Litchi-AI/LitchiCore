@@ -15,7 +15,13 @@ OVRTX renders the newly solved state directly as time-sampled USD. Portable
 initial geometry, UVs, materials, camera calibration and soybean display meshes
 are loaded from `data/runtime/granular_bag/`; Blender is not required.
 
-The canvas body and folded hem retain their own baked fabric maps and UVs.
+The native episode retains the separate baked canvas and hem maps and the
+calibrated `camera_source`. For the default film, [counter.py](counter.py)
+composes the packing bench, window and work lights, and five views in
+`bundle/packing.usdc` and `bundle/lights.usda`. [surfaces.py](surfaces.py)
+generates maps under `bundle/counter_maps/`. The weave and stitches use fixed
+reference-surface UVs. Bean colour varies by prototype with the original
+skin and hilum. These layers do not change the recorded motion.
 The pads, arms and saddles follow the recorded jaw positions even after a
 grip fails. The lift carriages and rails follow their vertical displacement.
 
@@ -154,11 +160,13 @@ uv run --locked litchisim run granular-bag --headless --out outputs/granular_bag
 
 ```bash
 uv run --locked --group ovrtx --python 3.12 litchisim demo render granular-bag \
-  --out outputs/granular_bag/run_001
+  --out outputs/granular_bag/run_001 --render-width 1920
 ```
 
-By default, the full 16 s simulation exports `bundle/episode.usdc` and renders
-`render/demo.mp4`. `--end-s` shortens the run on a recording-frame boundary.
+The full 16 s simulation exports `bundle/episode.usdc` and renders
+`render/demo.mp4`. The example above uses 1920×1080. The CLI defaults remain
+1280×720 and 128 samples. The film uses spatial denoising.
+`--end-s` shortens the run on a recording-frame boundary.
 `--no-export` runs physics without visual assets; `--no-render` exports USD
 without RGB rendering. `--render-python` selects a separate OVRTX interpreter,
 and `--render-device` selects a render GPU. Use a fresh output directory.
@@ -330,12 +338,16 @@ To render an already exported simulation without running physics again:
 
 ```python
 from pathlib import Path
+from demos.laboratory.granular_bag.counter import presentation
 from litchisim.render.ovrtx.stage import render_usd
 
-render_usd(Path("outputs/granular_bag/native_001/bundle/episode.usdc"),
-           Path("outputs/granular_bag/rerender_001"),
-           start=0, end=480, fps=30, resolution=(1280, 720), samples=32)
+episode = Path("outputs/granular_bag/run_001/bundle/episode.usdc")
+shot, settings = presentation(episode)
+render_usd(shot, Path("outputs/granular_bag/rerender_001"),
+           start=0, end=480, fps=30, resolution=(1920, 1080), samples=128,
+           **settings)
 ```
 
 Use the exported episode's actual final frame for `end`; the `python` keyword
-selects a separate OVRTX worker interpreter.
+selects a separate OVRTX worker interpreter. For a source-camera comparison,
+pass `episode` directly with `camera_name="camera_source"` and omit `**settings`.

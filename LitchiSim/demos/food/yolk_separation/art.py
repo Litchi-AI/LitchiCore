@@ -19,43 +19,47 @@ from demos._bimanual.visual import (
     tube,
 )
 
+from . import kitchen
+
 
 def setup(d):
     global pet, rim, egg, gasket, glass, albumen, haze, foam, skin
     setup_robot(d)
-    pet = transparent("PET", "e5f7ff", 0.045, 0.14)
-    rim = transparent("lip", "f5fcff", 0.10, 0.115)
+    kitchen.setup()
+    pet = kitchen.clear("PET", "fbfeff", 1.50, 0.095)
+    rim = kitchen.clear("lip", "f7fcff", 1.56, 0.066)
     egg = texture(
-        mat("vitellus", "ff9c05", 0.18, 0, 0.62),
-        "ff7403",
-        "ffb820",
-        (2.8, 3.2, 1.7),
-        0.012,
+        mat("vitellus", "ff9c05", 0.21, 0, 0.37),
+        "ff6900",
+        "ffb303",
+        (2.6, 2.6, 1.8),
+        0.023,
+        attr="pigment",
     )
     bs = egg.node_tree.nodes.get("Principled BSDF")
-    bs.inputs["Subsurface Weight"].default_value = 0.29
-    bs.inputs["Subsurface Scale"].default_value = 2.4
-    bs.inputs["Coat Roughness"].default_value = 0.085
-    bs.inputs["Transmission Weight"].default_value = 0.085
-    gasket = mat("ring", "318798", 0.28, 0.07)
-    glass = transparent("pressed glass", "f3fbfa", 0.07, 0.1)
-    albumen = transparent("albumen", "fffceb", 0.043, 0.05)
+    bs.inputs["Subsurface Weight"].default_value = 0.38
+    bs.inputs["Subsurface Scale"].default_value = 4.0
+    bs.inputs["Coat Roughness"].default_value = 0.089
+    bs.inputs["Transmission Weight"].default_value = 0.035
+    gasket = mat("ring", "165564", 0.3, 0.05)
+    glass = kitchen.clear("pressed glass", "f7feff", 1.53, 0.052)
+    albumen = kitchen.clear("albumen", "fffef2", 1.35, 0.046)
     # Dielectric liquid contribution in addition to the thin-film Fresnel reflection.
     out = albumen.node_tree.nodes.get("Material Output")
     wet = node(albumen, "BsdfGlass")
-    wet.inputs["Color"].default_value = col("fffde8")
+    wet.inputs["Color"].default_value = col("fffef0")
     wet.inputs["IOR"].default_value = 1.349
     wet.inputs["Roughness"].default_value = 0.046
     bsdf = node(albumen, "MixShader")
-    bsdf.inputs[0].default_value = 0.52
+    bsdf.inputs[0].default_value = 0.30
     link(albumen, out.inputs[0].links[0].from_socket, bsdf.inputs[1])
     link(albumen, wet.outputs[0], bsdf.inputs[2])
     link(albumen, bsdf.outputs[0], out.inputs[0])
-    haze = transparent("mucin", "fffde8", 0.33, 0.23)
-    foam = transparent("air", "fffefe", 0.17, 0.072)
-    skin = transparent("wet lip", "fffdea", 0.26, 0.066)
+    haze = transparent("mucin", "fffef0", 0.33, 0.23)
+    foam = transparent("air", "fffefe", 0.085, 0.072)
+    skin = kitchen.clear("wet lip", "fffef5", 1.35, 0.053)
     for ix, x in enumerate((-66, 66)):
-        m = glass if ix == 0 else mat("glaze", "f3eee2", 0.24, 0, 0.28)
+        m = glass if ix == 0 else kitchen.glaze(False)
         rz = [
             (0.01, -5.5),
             (28, -5.5),
@@ -78,7 +82,11 @@ def setup(d):
             (27, 0),
             (0.01, 0),
         ]
-        lathe((x, 0, 6), rz, m, 120)
+        bowl = lathe((x, 0, 6), rz, m, 120)
+        if ix:
+            bowl.data.materials.append(kitchen.glaze(True))
+            for face in list(bowl.data.polygons)[:7 * 120]:
+                face.material_index = 1
         ring((x, 0, 1), 28, 1.2, m)
         ring((x, 0, 35.7), 58.65, 0.77, glass if ix == 0 else gasket, n=120)
         if ix:
@@ -184,6 +192,20 @@ def fluid(d, i):
                 ring((p[0], p[1], p[2] + rad * 0.62), rad * 0.74, 0.072, skin, n=30)
 
 
+def _yolk(origin, profile, sides, squish=None):
+    # Follow the same material rings as the plug changes length and width.
+    # The axial texture coordinate is the fraction of volume below each ring.
+    ob = lathe(origin, profile, egg, sides, squish=squish)
+    area = profile[:, 0] ** 2
+    volume = np.cumsum((area[1:] + area[:-1]) * np.diff(profile[:, 1]))
+    u = np.r_[0.0, volume / volume[-1]][:, None]
+    r = np.sqrt(np.maximum(0, u * (1 - u)))
+    a = np.arange(sides) * 2 * pi / sides
+    uvw = np.stack((0.5 + r * np.cos(a), 0.5 + r * np.sin(a), u + 0 * a), axis=2)
+    attr = ob.data.attributes.new("pigment", "FLOAT_VECTOR", "POINT")
+    attr.data.foreach_set("vector", uvw.astype(np.float32).ravel())
+
+
 def draw(d, i, t):
     pose_robot(d, i)
     fluid(d, i)
@@ -273,20 +295,26 @@ def draw(d, i, t):
                 slip = np.maximum(0.0, gap - np.max(r * fac)) * gravity * u
                 return x / fac, y * fac + slip
 
-            lathe((0, 0, 0), qq, egg, 78, squish=wet)
+            _yolk((0, 0, 0), qq, 78, squish=wet)
     else:
-        lathe((*d["yolkx"][i], 6), q, egg, 104)
-    lift = sm(2.52, 4.46, t) - sm(7.46, 8.82, t)
-    focus = (
-        sm(0.41, 1.6, t)
-        - sm(2.63, 4.1, t)
-        + 0.55 * (sm(7.7, 8.9, t) - sm(9.05, 10.16, t))
-    )
-    yMid = bot.p + bot.M[:, 2] * (22 + d["inside"][i] * 0.73)
-    target = np.array([bot.p[0] * (0.48 + 0.52 * focus), 0.0, 56 - 33 * focus])
-    target = target * (1 - lift) + yMid * lift
-    view(
-        target,
-        (-122 + 116 * lift, 562 - 531 * lift, 379 + 163 * focus + 223 * lift),
-        286 - 150 * focus - 89 * lift + 12 * (1 - sm(0.12, 1.1, t)),
-    )
+        _yolk((*d["yolkx"][i], 6), q, 104)
+
+    if t < 3.24:
+        push = sm(0.18, 1.85, t)
+        rise = sm(2.5, 3.51, t)
+        target = np.array([-9 - 57 * push, bot.p[1] * rise, 72 - 47 * push + 79 * rise])
+        delta = (-93 + 33 * push, 605 - 268 * push, 400 - 209 * push - 85 * rise)
+        span = 389 - 233 * push + 54 * rise
+    elif t < 8.08:
+        flat = sm(3.24, 4.71, t) - sm(6.6, 8.08, t)
+        target = bot.p + bot.M[:, 2] * (34 + 0.37 * d["inside"][i])
+        delta = (0, -215 + 238 * flat, 501)
+        span = 236
+    else:
+        widen = sm(9.32, 10.94, t)
+        lower = sm(8.04, 8.92, t)
+        target = np.array([66 - 58 * widen, 0, 83 - 53 * lower + 45 * widen])
+        delta = (-70, 363 + 243 * widen, 158 + 162 * lower + 110 * widen)
+        span = 222 - 53 * lower + 215 * widen
+    view(target, delta, span)
+    kitchen.focus(target)

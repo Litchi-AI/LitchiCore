@@ -81,7 +81,7 @@ def encode(file, values):
     )
 
 
-def texture(sc, part, uv, kind, c, rough=0.8):
+def coordinates(sc, part, uv, kind, c):
     st = UsdGeom.PrimvarsAPI(part).CreatePrimvar(
         "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex
     )
@@ -90,6 +90,12 @@ def texture(sc, part, uv, kind, c, rough=0.8):
     reader = UsdShade.Shader.Define(sc.s, root.AppendChild("reader"))
     reader.CreateIdAttr("UsdPrimvarReader_float2")
     reader.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
+    return reader
+
+
+def texture(sc, part, uv, kind, c, rough=0.8):
+    reader = coordinates(sc, part, uv, kind, c)
+    root = sc.coat(c, kind).GetPath()
     src = UsdShade.Shader.Define(sc.s, root.AppendChild("diffuseColor"))
     src.CreateIdAttr("UsdUVTexture")
     src.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("sRGB")
@@ -280,3 +286,30 @@ def paper(sc, data, t):
         directory / "wash_diffuseColor.png", compress_level=1
     )
     first.Set("./wash_diffuseColor.png")
+
+
+def detail(sc, c, kind, channel, filename, repeat=False):
+    """Attach a linear scalar or tangent-space normal to the existing UVs."""
+    root = sc.coat(c, kind).GetPath()
+    surface = UsdShade.Shader.Get(sc.s, root.AppendChild("surface"))
+    reader = UsdShade.Shader.Get(sc.s, root.AppendChild("reader"))
+    tex = UsdShade.Shader.Define(sc.s, root.AppendChild(channel))
+    tex.CreateIdAttr("UsdUVTexture")
+    ty = Sdf.ValueTypeNames
+    tex.CreateInput("st", ty.Float2).ConnectToSource(reader.ConnectableAPI(), "result")
+    tex.CreateInput("sourceColorSpace", ty.Token).Set("raw")
+    tex.CreateInput("file", ty.Asset).Set("./" + filename)
+    for axis in "ST":
+        tex.CreateInput("wrap" + axis, ty.Token).Set("repeat" if repeat else "clamp")
+    if channel == "normal":
+        tex.CreateInput("scale", ty.Float4).Set((2, 2, 2, 1))
+        tex.CreateInput("bias", ty.Float4).Set((-1, -1, -1, 0))
+        surface.CreateInput(channel, ty.Normal3f).ConnectToSource(tex.ConnectableAPI(), "rgb")
+    else:
+        surface.GetInput(channel).ConnectToSource(tex.ConnectableAPI(), "r")
+
+
+def relief(height, scale):
+    dy, dx = np.gradient(height)
+    p = np.stack((-dx * scale, -dy * scale, np.ones_like(dx)), axis=-1)
+    return 0.5 + 0.5 * p / np.linalg.norm(p, axis=-1, keepdims=True)

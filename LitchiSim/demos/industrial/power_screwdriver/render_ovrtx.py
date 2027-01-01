@@ -295,17 +295,19 @@ def main(argv=None):
         default=Path(__file__).resolve().parents[3] / "configs/power_screwdriver.yaml",
     )
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--replay", type=Path, help="Replay an existing capture directory")
+    parser.add_argument("--frames", nargs="+", help="Inclusive frame ranges for previews (e.g. 0 36:42)")
     parser.add_argument("--every", type=int, default=10)
     parser.add_argument(
         "--asset-cache",
         type=Path,
         help="Optional shared generated-asset cache under Harness output",
     )
-    parser.add_argument("--width", type=int, default=1280)
-    parser.add_argument("--height", type=int, default=720)
+    parser.add_argument("--width", type=int, default=1920)
+    parser.add_argument("--height", type=int, default=1080)
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument(
-        "--view", choices=("overview", "closeup", "grip", "both"), default="both"
+        "--view", choices=("film", "overview", "closeup", "grip", "both"), default="film"
     )
     parser.add_argument("--capture-only", action="store_true")
     parser.add_argument("--python", type=Path)
@@ -324,42 +326,76 @@ def main(argv=None):
     output = args.out.expanduser().resolve()
     if output.exists():
         raise FileExistsError(f"capture output must be fresh: {output}")
-    config = args.config.expanduser().resolve()
-    cfg = yaml.safe_load(config.read_text())
-    report = export_sequence(
-        cfg,
-        config,
-        output,
-        args.every,
-        (args.width, args.height),
-        args.asset_cache.expanduser().resolve() if args.asset_cache else None,
-    )
-    (output / "capture.json").write_text(
-        json.dumps(report, indent=2, allow_nan=False) + "\n"
-    )
-    if args.capture_only:
-        print(report["stage"])
-        return 0
+    if args.replay:
+        if args.capture_only:
+            parser.error("--replay cannot be combined with --capture-only")
+        bundle = args.replay.resolve() / "bundle"
+        manifest = json.loads((bundle / "manifest.json").read_text())
+        if manifest["source"]["demo"] != "power-screwdriver":
+            parser.error("expected a power-screwdriver capture")
+        if (bundle.parent / "capture-failed.json").exists():
+            print("WARNING: replaying a capture that failed physical verification", flush=True)
+        stage = bundle / "episode.usdc"
+        if not stage.is_file():
+            stage = export_captured_animation(bundle, manifest["fps"])
+        report = {"stage": stage, "fps": manifest["fps"], "frames": manifest["frames"]}
+        output.mkdir(parents=True)
+    else:
+        config = args.config.expanduser().resolve()
+        cfg = yaml.safe_load(config.read_text())
+        report = export_sequence(
+            cfg,
+            config,
+            output,
+            args.every,
+            (args.width, args.height),
+            args.asset_cache.expanduser().resolve() if args.asset_cache else None,
+        )
+        (output / "capture.json").write_text(
+            json.dumps(report, indent=2, allow_nan=False) + "\n"
+        )
+        if args.capture_only:
+            print(report["stage"])
+            return 0
     from litchisim.render.ovrtx.stage import render_usd
 
+    from .presentation import build_look
+
+    look = build_look(report["stage"], output, film=args.view == "film")
     views = ["overview", "closeup"] if args.view == "both" else [args.view]
 
-    def render(view):
+    def render_range(view, first, last, dest):
         return render_usd(
             Path(report["stage"]),
-            output / view,
-            start=0,
-            end=report["frames"] - 1,
+            dest,
+            start=first,
+            end=last,
+            write_png=bool(args.frames),
             fps=report["fps"],
             resolution=(args.width, args.height),
             samples=args.samples,
-            camera_name="camera_" + view,
+            camera_name="camera_" + ("overview" if view == "film" else view),
+            environment=look,
+            studio_lights=False,
+            texture_streaming=False,
+            path_tracing_caches=False,
+            denoise=args.oidn_library is None,
             device=args.second_device
             if view == "closeup" and args.second_device
             else args.device,
             python=args.python,
             oidn_library=args.oidn_library,
         )
+
+    def render(view):
+        dest = output / view
+        if not args.frames:
+            return render_range(view, 0, report["frames"] - 1, dest)
+        for span in args.frames:
+            bounds = span.split(":")
+            first, last = int(bounds[0]), int(bounds[-1])
+            render_range(view, max(0, first - 3), last, dest / str(first))
+        return dest
 
     if args.second_device and len(views) == 2:
         with ThreadPoolExecutor(max_workers=2) as pool:

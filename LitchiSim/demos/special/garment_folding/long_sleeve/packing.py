@@ -48,6 +48,10 @@ def fabric(texture, registered=False):
 
 def folded(scene, center, angle, color=PLUM):
     """Folded stock with rounded shoulders and a narrow crew-neck binding."""
+    _folded(scene, center, angle, color, plain=False)
+
+
+def _folded(scene, center, angle, color, *, plain):
     cs, sn = np.cos(angle), np.sin(angle)
     axes = np.array([[cs, sn, 0], [-sn, cs, 0], [0, 0, 1]])
 
@@ -83,12 +87,15 @@ def folded(scene, center, angle, color=PLUM):
             radius * np.sin(angle) - 0.116,
             h,
             -1,
-            (0.081, 0.017, 0.055),
+            (0.20, 0.25, 0.268) if plain else (0.081, 0.017, 0.055),
         )
+        if plain:
+            uv = None
+            color = (0.22, 0.29, 0.31)
     else:
         uv = None
     for sign in (1, -1):
-        grid(x, y, sign * z, sign, uv=uv)
+        grid(x, y, sign * z, sign, tint=color, uv=uv)
 
 
 def laminate(scene):
@@ -122,9 +129,18 @@ def laminate(scene):
 
 def workroom(scene):
     """A flush white packaging station, kraft box, mint laminate and folded stock."""
+    _workroom(scene, laundry=False)
+
+
+def _workroom(scene, *, laundry):
     # Match the physical worktop plane and the real Panda mount points.
     scene.box((-0.12, 0, -0.027), (1.66, 1.52, 0.038), (0.74, 0.78, 0.77))
-    laminate(scene)
+    if laundry:
+        from . import textiles
+
+        textiles.worktop(scene)
+    else:
+        laminate(scene)
     scene.box((0, 0, -0.79), (8, 8, 0.04), (0.16, 0.15, 0.145))
     for x, y, _ in BASE:
         scene.box((x, y, 0.001), (0.194, 0.194, 0.002), STEEL, "metal")
@@ -134,12 +150,25 @@ def workroom(scene):
                     (x + a, y + b, 0.003), 0.006, 0.004, BLACK, "metal", sections=6
                 )
 
-    white = (0.88, 0.86, 0.85)
+    white = (0.71, 0.70, 0.63) if laundry else (0.88, 0.86, 0.85)
+    rule = (0.12, 0.26, 0.24) if laundry else (0.77, 0.61, 0.68)
+    stock = (
+        [PLUM, (0.47, 0.40, 0.29), (0.61, 0.57, 0.52)]
+        if laundry else [PLUM, (0.56, 0.52, 0.28), (0.61, 0.41, 0.48)]
+    )
+
+    def paper(center, size, color, name):
+        if laundry:
+            textiles.packaging(scene, center, size, color, name)
+        else:
+            scene.box(center, size, color)
+
     # Thin envelopes printed on the receiving surface, below the VBD contact skin.
-    scene.box((-0.447, 0, 0.000025), (0.396, 0.498, 0.00005), white)
+    paper((-0.447, 0, 0.000025), (0.396, 0.498, 0.00005),
+          (0.38, 0.535, 0.49) if laundry else white, "envelope")
     for i in (-1, 1):
         scene.box(
-            (-0.447, 0.238 * i, 0.000065), (0.39, 0.004, 0.00003), (0.77, 0.61, 0.68)
+            (-0.447, 0.238 * i, 0.000065), (0.39, 0.004, 0.00003), rule
         )
     for i in range(9):
         scene.box(
@@ -148,15 +177,16 @@ def workroom(scene):
             white,
         )
     for i in range(2):
-        folded(scene, (0.473 - 0.002 * i, 0.107 + 0.002 * i, 0.007 + 0.013 * i), 0.19)
+        _folded(scene, (0.473 - 0.002 * i, 0.107 + 0.002 * i, 0.007 + 0.013 * i),
+                0.19, PLUM, plain=laundry)
     for i in range(11):
-        folded(
+        _folded(
             scene,
             (-0.605 + 0.008 * np.sin(i), 0.519, 0.007 + 0.013 * i),
             0.21 + 0.085 * np.cos(i),
-            [PLUM, (0.56, 0.52, 0.28), (0.61, 0.41, 0.48)][i // 4],
+            stock[i // 4], plain=laundry,
         )
 
     scene.box((-0.436, -0.471, 0.042), (0.262, 0.194, 0.084), (0.283, 0.197, 0.14))
-    scene.box((-0.436, -0.471, 0.087), (0.268, 0.2, 0.006), (0.40, 0.296, 0.213))
+    paper((-0.436, -0.471, 0.087), (0.268, 0.2, 0.006), (0.40, 0.296, 0.213), "kraft")
     scene.box((-0.436, -0.501, 0.0904), (0.269, 0.004, 0.0008), white)

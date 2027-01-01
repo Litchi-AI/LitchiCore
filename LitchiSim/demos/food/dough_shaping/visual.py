@@ -529,6 +529,11 @@ def camera(s, view, ratio, indices, hands=False):
 
 
 def export(file, r, indices, view, aspect):
+    if r.get("roll_only", False):
+        from .look.film import author
+
+        author(file, r, indices, view, aspect)
+        return
     s = Usd.Stage.CreateNew(str(file))
     UsdGeom.SetStageUpAxis(s, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(s, 1.0)
@@ -605,6 +610,20 @@ def shoot(
     height=768,
     device="cuda:0",
 ):
+    if r.get("roll_only", False):
+        from .look import film
+
+        return film.shoot(
+            r,
+            output,
+            python=python,
+            view=view,
+            frames=frames,
+            spp=spp,
+            width=width,
+            height=height,
+            device=device,
+        )
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     idx = list(range(len(r["x"]))) if frames is None else frames

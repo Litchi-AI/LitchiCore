@@ -272,13 +272,13 @@ def main(argv=None) -> int:
                   pneumatic_parameters_changed=True)
     (output / 'capture.json').write_text(json.dumps(report, indent=2) + '\n')
     if not args.capture_only:
-        from litchisim.render.ovrtx.stage import render_usd
+        from .craft import render_take
 
-        video = render_usd(output / 'balloon.usdc', output / 'render', start=0,
-                           end=report['frames'] - 1, fps=args.fps, resolution=(args.width, args.height),
-                           samples=args.samples, device=args.device, camera_name='BalloonCamera',
-                           python=args.python, ffmpeg=args.ffmpeg, oidn_library=args.oidn_library,
-            denoise=args.oidn_library is None, path_tracing_caches=False)
+        video = render_take(
+            output / 'balloon.usdc', output / 'render', start=0, end=report['frames'] - 1,
+            fps=args.fps, resolution=(args.width, args.height), samples=args.samples,
+            device=args.device, python=args.python, ffmpeg=args.ffmpeg, oidn_library=args.oidn_library,
+        )
         manifest_path = output / 'render/manifest.json'
         manifest = json.loads(manifest_path.read_text())
         manifest['physics'] = 'Recorded pneumatic inflate/hold/vent simulation; renderer does not advance physics.'

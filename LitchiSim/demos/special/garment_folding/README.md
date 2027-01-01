@@ -94,10 +94,29 @@ The 25 Hz recording contains the initial pose. The default USD exporter writes
 in `long_sleeve/camera.csv`. Frame numbers refer to the original 25 Hz clock.
 The camera follows the packet towards the left packaging area. Stripes
 use unbent cutting coordinates so the print follows the long sleeves.
-The boxes, folded stock and paper stack are static scenery. The mint top
-and envelope markings share the physical table plane. The garment and
+The boxes, folded stock and paper stack are static scenery. The oak top
+and mint receiving area share the physical table plane. The garment and
 loose insert retain their recorded positions. Use `--render` to create
 `demo.mp4` with the OVRTX interpreter specified by `--ovrtx-python`.
+
+For a widescreen replay of the same E222 recording, request 16:9 on the
+ordinary `ego` render path. This places the camera at the open end of the
+laundry table and follows the transfer. Other aspect ratios keep the
+comparison track. The calibrated `--station` workflow below remains 4:3.
+
+```bash
+python -m demos.special.garment_folding.long_sleeve.visual "$LITCHI_OUTPUT/shirt" \
+    --view ego --width 1920 --height 1080 --samples 48 --device cuda:0 \
+    --render "$LITCHI_OUTPUT/laundry"
+```
+
+The default `hands` view keeps its overhead camera, tabletop rule and marked
+receiving area. Use the same replay command without `--view`, `--width` or
+`--height` for a 960 × 720 hands movie. Both standard views generate the
+knit, paper, oak and housing maps in the export folder from local coordinates.
+No additional asset groups are needed. Keep these maps with the USD and
+light layer. Reuse the same `states.npz` for frame comparisons, including
+any grip loss.
 
 Height above the table measures lift of the complete packet.
 Check sleeve containment, release and contact clearance separately before

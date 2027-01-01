@@ -155,3 +155,27 @@ Both tools must pass the original volume, drop, balance, clearance,
 grip and parking checks. A mask resets only the requested benches.
 Run `python -m benchmarks.check_policy_batch PipetteTransferPair --num-envs 4 --steps 0 --perturb`
 to keep the hand open in alternating worlds.
+
+### Paired film
+
+The paired overview uses the recorded state at 25 fps. Its render-only USD
+layer adds bench fittings, local surface maps, lighting and fixed shots of the
+grips, aspiration and delivery. The first delivery isolates the neck. The
+second includes the liquid level. The free surface stays planar. The camera
+does not synthesize a meniscus or interpolate drops.
+
+```bash
+litchisim demo render pipette-transfer --view overview --width 1920 --height 1080 --samples 48 --out runs/paired
+```
+
+Pass `--capture-only` to stop after the verified capture. Use a fresh output
+directory with `--replay runs/paired` to reuse its USD, configuration and report.
+For example, this renders a short interval and retains lossless source frames.
+
+```bash
+litchisim demo render pipette-transfer --replay runs/paired --view overview --width 1920 --height 1080 --samples 48 --frames 206 269 --png --out runs/delivery
+```
+
+Frame ranges are inclusive and repeatable. Use `--recorded-camera` for the
+original paired overview cuts. The fixed `--view closeup` camera and the
+single-dropper render path remain available.

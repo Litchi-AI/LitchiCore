@@ -3255,7 +3255,8 @@
     "bottle_opening": {
       "groups": [
         "data/runtime/robots/franka_panda",
-        "data/runtime/bottle_opening/innerscene"
+        "data/runtime/bottle_opening/innerscene",
+        "data/runtime/sets/home_rooms"
       ]
     },
     "bulb_installation": {
@@ -3282,7 +3283,8 @@
       "groups": [
         "data/runtime/robots/dual_fr3_linker_l20",
         "data/runtime/robots/wuji_hand2_beta2_official",
-        "data/runtime/cherry_tomato_pick"
+        "data/runtime/cherry_tomato_pick",
+        "data/runtime/sets/home_rooms"
       ]
     },
     "courier_bag": {
@@ -3479,7 +3481,8 @@
     },
     "mopping": {
       "groups": [
-        "data/runtime/robots/franka_panda"
+        "data/runtime/robots/franka_panda",
+        "data/runtime/sets/home_rooms"
       ]
     },
     "move_boxes_by_hand_truck": {
@@ -3586,7 +3589,9 @@
     },
     "roll_lint_off_a_sleeve": {
       "groups": [
-        "data/runtime/robots/wuji_hand2_beta2_official"
+        "data/runtime/robots/wuji_hand2_beta2_official",
+        "data/runtime/sets/home_rooms",
+        "data/runtime/textiles/terry_hand_towel"
       ]
     },
     "run_and_shut_a_faucet": {
@@ -3597,7 +3602,9 @@
     "scissors_cutting": {
       "groups": [
         "data/runtime/sharpa_scissors",
-        "data/runtime/robots/dual_fr3_linker_l20"
+        "data/runtime/robots/dual_fr3_linker_l20",
+        "data/runtime/measure_board",
+        "data/runtime/sets/home_rooms"
       ]
     },
     "scoop_ice_cream": {
@@ -3713,7 +3720,8 @@
         "data/runtime/robots/dual_fr3_linker_l20",
         "data/runtime/robots/sharpa_wave_official",
         "data/runtime/sharpa_scissors",
-        "data/runtime/wax_apple_cut"
+        "data/runtime/wax_apple_cut",
+        "data/runtime/sets/home_rooms"
       ]
     },
     "wring_sponge": {

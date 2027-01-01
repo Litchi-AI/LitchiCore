@@ -21,7 +21,9 @@ def main(argv=None, prog=None):
     mode.add_argument("--out", type=Path)
     p.add_argument("--config", type=Path)
     p.add_argument("--renderer-python", type=Path)
-    p.add_argument("--view", choices=["paired", "wide", "contact"], default="paired")
+    p.add_argument(
+        "--view", choices=["desk", "paired", "wide", "contact"], default="desk"
+    )
     p.add_argument(
         "--control",
         choices=["default", "no-pinch", "open-left", "fixed-aim"],

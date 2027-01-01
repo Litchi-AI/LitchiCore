@@ -134,11 +134,13 @@ def main(argv=None, *, prog=None):
         camera = PortableScene(root / 'data/runtime/granular_bag/scene.npz').meta['camera']
         source_width, source_height = camera['resolution']
         height = max(2, 2*round(args.render_width*source_height/source_width/2))
-        video = render_usd(Path(exported['stage']), output / 'render', start=0,
+        from .counter import presentation
+        shot, settings = presentation(exported['stage'])
+        video = render_usd(shot, output / 'render', start=0,
             end=exported['frames']-1, fps=fps, resolution=(args.render_width,height),
             samples=args.render_samples,
             device=args.render_device or (args.device if args.device.startswith('cuda:') else 'cuda:0'),
-            camera_name='camera_source', python=args.render_python)
+            python=args.render_python, **settings)
         print(f'Rendered the new Newton simulation: {video}', flush=True)
 
 

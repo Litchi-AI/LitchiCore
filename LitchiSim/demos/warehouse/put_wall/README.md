@@ -81,6 +81,16 @@ uv run --locked litchisim demo render put-wall --out outputs/put_wall/new-run \
   --render-only --python /path/to/ovrtx-venv/bin/python --view Review
 ```
 
+A render-only USD layer in `<out>/station/` supplies warehouse lighting, scanner
+fittings, procedural surface maps and the Review shot sequence. It reuses the
+recording across frame ranges. Keep the capture and its textures together.
+The individually named views retain their recorded camera transforms.
+
+Use `--width 1920 --samples 48` for a high-sample 1080p render. The default
+32 samples per pixel allow OVRTX to converge in one submission on animated
+geometry. If accumulation stalls at higher settings after a camera cut,
+start the next range at the first missing frame with a fresh `--render-out`.
+
 `Review` selects cameras by task phase. `Overview`, `Infeed`, `Grip`,
 `Reader`, `Rack` and `SortedBins` are also selectable. Use
 `--frames START:END` for an inclusive frame range. See [source notes](SOURCE.md)

@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -267,6 +268,29 @@ def export_sequence(cfg, config_path, output, fps, resolution):
     }
 
 
+def dress(output, report):
+    """Write the render-only assembly station around a finished capture. Returns its layer and the record."""
+    from litchisim.render.ovrtx.film import new_stage
+
+    from .look import station, subject
+
+    folder = output / "station"
+    (folder / "maps").mkdir(parents=True)
+    record = subject.Record(output, report)
+    scene = station.Scene(
+        new_stage(folder / "station.usdc", frames=record.frames, fps=record.fps)
+    )
+    station.finishes(scene, folder / "maps")
+    for name in station.REPLACED:
+        subject.hide(scene, record.paths[f"bench/{name}"])
+    subject.robot(scene, record)
+    subject.fittings(scene, record)
+    subject.cables(scene, record)
+    station.build(scene, folder / "maps")
+    scene.save()
+    return folder / "station.usdc", record
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -284,28 +308,64 @@ def main(argv=None):
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--second-device")
     parser.add_argument("--oidn-library", type=Path)
+    parser.add_argument(
+        "--record",
+        type=Path,
+        help="render the finished capture in this directory instead of solving again",
+    )
+    parser.add_argument(
+        "--views",
+        nargs="+",
+        choices=("overview", "closeup", "film"),
+        default=("overview", "closeup"),
+        help="film is the 1920x1080 take with its own camera, size and sampling",
+    )
+    parser.add_argument(
+        "--plain",
+        action="store_true",
+        help="render the captured geometry in the neutral studio, without the station",
+    )
     args = parser.parse_args(argv)
     if not math.isfinite(args.fps) or args.fps <= 0 or args.samples < 1:
         parser.error("FPS and samples must be positive")
+    if args.plain and "film" in args.views:
+        parser.error("the film take needs the station")
     if min(args.width, args.height) < 1 or args.width % 2 or args.height % 2:
         parser.error("resolution must contain positive even dimensions")
     output = args.out.expanduser().resolve()
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"refusing to overwrite nonempty output: {output}")
     output.mkdir(parents=True, exist_ok=True)
-    config = args.config.expanduser().resolve()
-    cfg = yaml.safe_load(config.read_text())
-    (output / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
-    report = export_sequence(
-        cfg, config, output / "episode.usdc", args.fps, (args.width, args.height)
-    )
-    (output / "capture.json").write_text(json.dumps(report, indent=2) + "\n")
+    if args.record:
+        for name in ("config.yaml", "episode.usdc", "trajectory.npz", "capture.json"):
+            shutil.copyfile(args.record / name, output / name)
+        report = json.loads((output / "capture.json").read_text())
+        report["stage"] = str(output / "episode.usdc")
+    else:
+        config = args.config.expanduser().resolve()
+        cfg = yaml.safe_load(config.read_text())
+        (output / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
+        report = export_sequence(
+            cfg, config, output / "episode.usdc", args.fps, (args.width, args.height)
+        )
+        (output / "capture.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.capture_only:
         print(report["stage"])
         return 0
     from litchisim.render.ovrtx.stage import render_usd
 
+    from .look import film
+
+    look = {}
+    if not args.plain:
+        station, record = dress(output, report)
+        look = dict(
+            environment=station, studio_lights=False, path_tracing_caches=False
+        )
+
     def render(view):
+        if view == "film":
+            return film.render(output, record, station, args)
         camera, device = (
             ("CableCamera", args.device)
             if view == "overview"
@@ -316,7 +376,7 @@ def main(argv=None):
             output / view,
             start=0,
             end=report["frames"] - 1,
-            fps=args.fps,
+            fps=report["fps"],
             resolution=(args.width, args.height),
             samples=args.samples,
             camera_name=camera,
@@ -324,9 +384,10 @@ def main(argv=None):
             python=args.python,
             oidn_library=args.oidn_library,
             denoise=args.oidn_library is None,
+            **look,
         )
 
-    views = ("overview", "closeup")
+    views = args.views
     if args.second_device:
         with ThreadPoolExecutor(max_workers=2) as pool:
             videos = list(pool.map(render, views))

@@ -163,6 +163,12 @@ class Counter:
 
     board_base = BOARD_BASE
 
+    board_edge = ENAMEL
+
+    def board_material(self):
+        board_map(self.look.folder, self.board_base)
+        return material(self.s, self.look.folder, "board", 0.54)
+
     def board(self):
         w, h, t = BOARD
         thickness = 2 * t
@@ -173,8 +179,7 @@ class Counter:
         f = Delaunay(both).simplices
         f = f[(f < len(outer)).any(1)]
         base = np.c_[both, np.zeros(len(both))]
-        board_map(self.look.folder, self.board_base)
-        mat = material(self.s, self.look.folder, "board", 0.54)
+        mat = self.board_material()
         surface(
             self.s,
             "/World/Bar/Board",
@@ -183,7 +188,7 @@ class Counter:
             mat,
             both / np.array([2 * w, 2 * h]) + 0.5,
         )
-        self.mesh(base - [0, 0, thickness], f[:, ::-1], ENAMEL, "vinyl")
+        self.mesh(base - [0, 0, thickness], f[:, ::-1], self.board_edge, "vinyl")
         for ring in (outer, inner[::-1]):
             n = len(ring)
             v = np.vstack(
@@ -194,7 +199,7 @@ class Counter:
             self.mesh(
                 v,
                 np.vstack([np.c_[j, j + n, k], np.c_[k, j + n, k + n]]),
-                ENAMEL,
+                self.board_edge,
                 "vinyl",
                 smooth=True,
             )

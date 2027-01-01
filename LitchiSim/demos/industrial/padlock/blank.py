@@ -5,10 +5,10 @@ import numpy as np
 from .keyway import ENTRY, LAND, PIN_PITCH, TIP, profile
 from .model import HALF
 
-FACE = (0.891, 0.604, 0.255)
-EDGE = (0.974, 0.774, 0.423)
-BURNISH = (0.697, 0.398, 0.120)
-DIE = (0.369, 0.179, 0.052)
+FACE = (0.840, 0.650, 0.350)
+EDGE = (0.930, 0.785, 0.500)
+BURNISH = (0.660, 0.455, 0.205)
+DIE = (0.340, 0.200, 0.080)
 
 
 def band(scene, a, b, tint, smooth=False):

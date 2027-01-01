@@ -23,6 +23,7 @@ import numpy as np
 import yaml
 
 from .cell import robot_kinematics
+from . import workshop
 
 ROOT = Path(__file__).resolve().parents[3]
 MEDIA = "glue-two-boards.mp4"
@@ -343,6 +344,11 @@ def update_look(stage, cfg: dict, rec: dict, frames) -> None:
 
 
 def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) -> int:
+    maps = workshop.finish_maps(path.parent, TEX / "coated_pine")
+    return _write_stage(cfg, rec, kin, frames, path, fps=fps, maps=maps)
+
+
+def _write_stage(cfg, rec, kin, frames, path, *, fps, maps):
     from pxr import Gf, Usd, UsdGeom
     from demos.household.courier_bag.export_replay import _material, _mesh, _xform_samples
     from demos.household.courier_bag.render_look import _box
@@ -361,12 +367,10 @@ def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) ->
     update_look(stage, cfg, rec, frames)
 
     bench = _material(stage, "Bench", textures=_tex("plywood"))
-    # the planed (pale) albedo over the coated-pine normal map, with a constant roughness
-    pine = _material(stage, "Pine", roughness=0.62, textures=dict(
-        albedo=(TEX / "coated_pine/planed_pine_diff_2k.jpg", None, None), normal=_tex("coated_pine")["normal"]))
+    pine = _material(stage, "Pine", textures=maps["pine"])
     jaw = _material(stage, "Jaw", textures=_tex("plywood"))
-    steel = _material(stage, "Steel", color=(0.55, 0.56, 0.58), roughness=0.35, metallic=1.0)
-    iron = _material(stage, "Iron", color=(0.08, 0.08, 0.085), roughness=0.5, metallic=0.6)
+    steel = _material(stage, "Steel", color=(0.64, 0.65, 0.66), roughness=0.26, metallic=1.0)
+    iron = _material(stage, "Iron", color=(0.135, 0.14, 0.15), roughness=0.34, metallic=0.56)
     b = sc["bench"]
     _box(stage, "/World/Bench/top", (b["x"][0], b["y"][0], -0.05), (b["x"][1], b["y"][1], 0.0), bench,
          tile=float(look["bench_tile"]))
@@ -399,27 +403,30 @@ def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) ->
         wheel = _xform_samples(stage, f"{jaw_root}/wheel_{k}", [np.array([[0, 0, 1, x1 + 0.02], [0, 1, 0, y],
                                                                          [-1, 0, 0, v["screw_z"]], [0, 0, 0, 1]])], [0])
         _cylinder(stage, f"{wheel.GetPath()}/mesh", 0.02, 0.02, 0.0, 0.022, iron)
-    _box(stage, lower_root+"/BoardA", ca - sa / 2, ca + sa / 2, pine, tile=0.6)
+    board = _box(stage, lower_root+"/BoardA", ca - sa / 2, ca + sa / 2, pine, tile=0.6)
+    workshop.pine_uv(board, False)
     for fixture in sc["guides"]:
         c, s = np.asarray(fixture["center"]), np.asarray(fixture["size"]) / 2
         _box(stage, f"/World/Fixture/{fixture['name']}", c - s, c + s, jaw, tile=0.3)
     sb = np.asarray(sc["board_b"]["size"], float) / 2
     xf = _xform_samples(stage, "/World/BoardB", [_pose_matrix(rec["board"][f]) for f in frames], range(n))
-    _box(stage, f"{xf.GetPath()}/mesh", -sb, sb, pine, tile=0.6)
+    board = _box(stage, f"{xf.GetPath()}/mesh", -sb, sb, pine, tile=0.6)
+    workshop.pine_uv(board, True)
 
     # the glue bottle: cream squeeze body, red cap and spout (body frame: +z to the nozzle)
     bo = sc["bottle"]
     body = _material(stage, "BottleBody", color=(0.86, 0.82, 0.70), roughness=0.45)
     label = _material(stage, "BottleLabel", roughness=0.5,
                       textures={"albedo": (TEX.parent / "bottle_label.png", None, None)})
-    cap = _material(stage, "BottleCap", color=(0.70, 0.05, 0.05), roughness=0.35)
+    cap = _material(stage, "BottleCap", color=(0.63, 0.065, 0.04), roughness=0.39, textures=maps["cap"])
+    nozzle = _material(stage, "Spout", color=(0.68, 0.064, 0.04), roughness=0.32)
     xf = _xform_samples(stage, "/World/Bottle", [_pose_matrix(rec["bottle"][f]) for f in frames], range(n))
     z0, z1, r = bo["body_z"][0], bo["body_z"][1], bo["radius"]
     _cylinder(stage, f"{xf.GetPath()}/body", r, r, z0, z1, body)
     _cylinder(stage, f"{xf.GetPath()}/label", r + 0.0004, r + 0.0004, z0 + 0.02, z1 - 0.025, label)
     _cylinder(stage, f"{xf.GetPath()}/shoulder", r, bo["cap_radius"], z1, z1 + 0.012, body)
     _cylinder(stage, f"{xf.GetPath()}/cap", bo["cap_radius"], bo["cap_radius"], z1 + 0.012, z1 + 0.026, cap)
-    _cylinder(stage, f"{xf.GetPath()}/spout", 0.0065, 0.0016, z1 + 0.026, bo["tip_z"], cap)
+    _cylinder(stage, f"{xf.GetPath()}/spout", 0.0065, 0.0016, z1 + 0.026, bo["tip_z"], nozzle)
 
     # glue
     g = look["glue"]
@@ -434,7 +441,8 @@ def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) ->
     shader.SetSourceAsset(Sdf.AssetPath("OmniSurface.mdl"), "mdl")
     shader.SetSourceAssetSubIdentifier("OmniSurface", "mdl")
     shader.CreateOutput("out", Sdf.ValueTypeNames.Token)
-    for name, value in {"diffuse_reflection_weight": 1.0, "specular_reflection_weight": 0.65,
+    for name, value in {"diffuse_reflection_weight": 1.0, "specular_reflection_weight": 1.0,
+                        "coat_weight": float(g["clearcoat"]), "coat_roughness": 0.35 * float(g["roughness"]),
                         "specular_reflection_roughness": float(g["roughness"]),
                         "subsurface_weight": 0.12, "subsurface_scale": 0.0002}.items():
         shader.CreateInput(name, Sdf.ValueTypeNames.Float).Set(value)
@@ -455,10 +463,10 @@ def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) ->
             _frame_surface(stage, "/World/WetEdge", surface, glue, k, to_world=board_motion[k])
 
     # robot: painted white FR3 links, dark joint covers, light grey Sharpa shells, black elastomer pads
-    white = _material(stage, "FR3_white", color=(0.9, 0.9, 0.89), roughness=0.33, clearcoat=0.25)
-    dark = _material(stage, "FR3_dark", color=(0.05, 0.05, 0.055), roughness=0.45)
+    white = _material(stage, "FR3_white", color=(0.85, 0.85, 0.84), textures=maps["satin"], clearcoat=0.21)
+    dark = _material(stage, "FR3_dark", color=(0.073, 0.076, 0.086), textures=maps["satin"])
     base = _material(stage, "Carrier", color=(0.2, 0.2, 0.21), roughness=0.4, metallic=0.5)
-    shell = _material(stage, "Hand_shell", color=(0.8, 0.81, 0.82), roughness=0.42)
+    shell = _material(stage, "Hand_shell", color=(0.75, 0.765, 0.78), textures=maps["satin"])
     rubber = _material(stage, "Hand_rubber", color=(0.035, 0.035, 0.04), roughness=0.7)
     poses = robot_poses(kin, rec, frames)
     for k, part in enumerate(kin.all_visual_parts):
@@ -473,7 +481,9 @@ def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) ->
             mat = white if c.mean() > 0.5 else dark
         name = part.name.replace("robot/", "").replace("/", "_")
         xf = _xform_samples(stage, f"/World/Robot/{name}", poses[:, k], range(n))
-        _mesh(stage, f"{xf.GetPath()}/mesh", part.faces, mat, part.vertices)
+        axes = np.argsort(np.ptp(part.vertices, axis=0))[-2:]
+        st = part.vertices[:, axes] / 0.13 if mat in (white, dark, shell) else None
+        _mesh(stage, f"{xf.GetPath()}/mesh", part.faces, mat, part.vertices, st=st)
     stage.GetRootLayer().Save()
     return n
 
@@ -482,7 +492,7 @@ def write_stage(cfg: dict, rec: dict, kin, frames, path: Path, *, fps: float) ->
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, required=True, help="new output directory")
-    parser.add_argument("--config", type=Path, default=ROOT / "configs" / "glue_two_boards.yaml")
+    parser.add_argument("--config", type=Path, help="use the supplied shot and camera settings")
     parser.add_argument("--record", type=Path, help="a run directory (or its record.npz); default: simulate first")
     parser.add_argument("--width", type=int, default=1920)
     parser.add_argument("--samples", type=int, help="path-tracing samples per pixel (default render.look.samples)")
@@ -496,15 +506,26 @@ def main(argv=None) -> int:
     parser.add_argument("--python", type=Path)
     parser.add_argument("--ffmpeg", type=Path)
     args = parser.parse_args(argv)
-    cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    config = args.config or ROOT / "configs" / "glue_two_boards.yaml"
+    cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
     look = cfg["render"]["look"]
+    # The release framing belongs to the stock film only. A supplied run
+    # config, like the public stage writer, uses its own recorded camera.
+    if args.config is None:
+        look["cameras"]["main"].update(
+            position=[1.065, 0.27, 0.61], target=[0.486, 0.016, 0.363], focal_length_mm=46,
+            close_position=[0.155, 0.398, 0.399], close_target=[0.495, 0.054, 0.331],
+            close_focal_length_mm=54,
+            lift_position=[1.105, -0.153, 0.364], lift_target=[0.5, 0.027, 0.352],
+            lift_focal_length_mm=43,
+        )
     samples = args.samples or int(look["samples"])
     out = args.out.expanduser().resolve()
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f"refusing to overwrite nonempty output: {out}")
     out.mkdir(parents=True, exist_ok=True)
     if args.record is None:
-        simulate(args.config, out / "sim")
+        simulate(config, out / "sim")
         source = out / "sim/record.npz"
     else:
         source = args.record.expanduser().resolve()
@@ -524,23 +545,33 @@ def main(argv=None) -> int:
     from litchisim.render.ovrtx.stage import environment_options, render_usd
     from litchisim.render.video import _ffmpeg_executable
 
+    environment = environment_options(cfg)
+    if environment.get("environment") == TEX.parent / "workshop.usda":
+        environment["environment"] = workshop.shop_layer(
+            out, environment["environment"], _tex("plywood"), _cylinder, fps)
     height = 2 * round(args.width * 9 / 32)
     if args.chunk_frames < 1:
         raise ValueError("--chunk-frames must be positive")
     n = len(frames)
     rgb = out / "render_main/rgb"
     rgb.mkdir(parents=True)
+    maps = workshop.finish_maps(out, TEX / "coated_pine")
     for start in range(0, n, args.chunk_frames):
         selected = frames[start:start + args.chunk_frames]
         chunk = out / f"chunk_{start:04d}"
         chunk.mkdir()
-        count = write_stage(cfg, rec, kin, selected, chunk / "stage.usdc", fps=fps)
-        print(f"stage: frames {start} through {start + count - 1}", flush=True)
+        # Preroll with actual preceding states after each worker restart.
+        warm = frames[max(0, start - 2):start]
+        count = _write_stage(cfg, rec, kin, warm + selected, chunk / "stage.usdc", fps=fps, maps=maps)
+        print(f"stage: frames {start} through {start + len(selected) - 1}", flush=True)
         render_usd(chunk / "stage.usdc", chunk / "render", start=0, end=count - 1, fps=fps,
                        resolution=(args.width, height), samples=samples, denoise=True, camera_name="MainCamera",
                        device=args.device, python=args.python, ffmpeg=args.ffmpeg,
-                       write_png=True, path_tracing_caches=False, **environment_options(cfg))
-        for k, source_png in enumerate(sorted((chunk / "render/rgb").glob("*.png"))):
+                       write_png=True, path_tracing_caches=False, **environment)
+        pngs = sorted((chunk / "render/rgb").glob("*.png"))
+        if len(pngs) != count:
+            raise RuntimeError(f"{chunk} produced {len(pngs)} of {count} frames")
+        for k, source_png in enumerate(pngs[len(warm):]):
             shutil.copy2(source_png, rgb / f"{start + k:06d}.png")
     if args.still is not None:
         pngs = sorted((out / "render_main" / "rgb").glob("*.png"))

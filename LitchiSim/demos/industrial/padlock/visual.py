@@ -10,7 +10,7 @@ from scipy.spatial.transform import Rotation
 
 from litchisim.engine.backend.custom.pin_tumbler import key_cut
 from litchisim.engine.robot.panda_grasp import coupled_pose
-from litchisim.render.ovrtx.hand_pair import shape
+from litchisim.render.ovrtx.hand_pair import IVORY, shape
 from litchisim.render.ovrtx.stage import render_usd
 from litchisim.render.ovrtx.workshop import (
     BLACK,
@@ -18,13 +18,14 @@ from litchisim.render.ovrtx.workshop import (
     ROOT,
     STEEL,
     TEAL,
-    Workshop,
+    WHITE,
     matrix,
     tube,
     verts,
 )
 
 from .blank import BURNISH, blade, bow
+from .finishes import DESK, JACKET, Finished, worklight
 from .handheld import MOUNT, NECK, SOCKET
 from .keyway import ENTRY, LAND, PIN_PITCH, SHEAR, TIP
 from .model import (
@@ -44,14 +45,18 @@ from .model import (
     WIRE,
     build,
 )
+from .set_dressing import dress
 
-BRASS = (0.843, 0.428, 0.092)
-SATIN = (0.932, 0.586, 0.205)
+BRASS = (0.760, 0.515, 0.215)
+SATIN = (0.900, 0.665, 0.335)
 BRONZE = (0.363, 0.167, 0.038)
-NICKEL = (0.708, 0.769, 0.828)
+NICKEL = (0.700, 0.715, 0.730)
+MILLED = (0.470, 0.470, 0.465)
 ASH = (0.776, 0.518, 0.276)
 GRAIN = (0.633, 0.367, 0.175)
 COPPER = (0.713, 0.205, 0.064)
+# Soiled hazard tape. Fresh yellow shows as orange clouds in the enamel above it.
+TAPE = (0.200, 0.150, 0.055)
 
 
 def bridge(a, b):
@@ -61,7 +66,64 @@ def bridge(a, b):
     return np.vstack([a, b]), np.vstack([np.c_[i, j, j + n], np.c_[i, j + n, i + n]])
 
 
-class Padlock(Workshop):
+def ease(poses, frame):
+    """Smoothstep between ``[frame, eye, target]`` keys, held outside their range."""
+    for (start, eye, at), (end, next_eye, next_at) in zip(poses, poses[1:]):
+        if frame <= end:
+            t = max(0.0, (frame - start) / (end - start))
+            t = t * t * (3 - 2 * t)
+            return (
+                (1 - t) * np.asarray(eye) + t * np.asarray(next_eye),
+                (1 - t) * np.asarray(at) + t * np.asarray(next_at),
+            )
+    return poses[-1][1:]
+
+
+def settle(v, f, c):
+    """Paint the dark forearm cover as one part. Its stored tints run ragged over the rim."""
+    points, weld = np.unique(v.round(6), axis=0, return_inverse=True)
+    ring = weld.ravel()[f]
+    edges = np.vstack([ring[:, :2], ring[:, 1:]])
+    part = tm.graph.connected_component_labels(edges, node_count=len(points))
+    white = c.mean(1) > 0.64
+    cover = np.isin(part, part[weld.ravel()[~white]])[ring[:, 0]]
+    near = abs(v[f] - [-0.0092, 0.0, -0.1130]) < [0.0070, 1.0, 0.0220]
+    lettering = white[f].all(1) & near.all((1, 2))
+    tints = c[f]
+    tints[cover & ~lettering] = 0.5
+    return v[f].reshape(-1, 3), np.arange(f.size).reshape(-1, 3), tints.reshape(-1, 3)
+
+
+class Padlock(Finished):
+    # In on the keyway for the insertion, round to the open side for the shackle, back out.
+    shot = [
+        [0, (-0.350, -0.155, 0.480), (0.000, -0.055, 0.262)],
+        [34, (-0.180, -0.148, 0.385), (-0.022, -0.032, 0.276)],
+        [50, (-0.185, -0.146, 0.387), (-0.022, -0.030, 0.276)],
+        [90, (-0.280, 0.045, 0.442), (0.000, 0.000, 0.292)],
+        [145, (-0.280, 0.045, 0.442), (0.000, 0.000, 0.292)],
+        [195, (-0.340, 0.000, 0.452), (0.000, -0.035, 0.284)],
+    ]
+    # Used covers are darker than the raw robot colours and leave highlight range.
+    covers = {WHITE: (0.55, 0.535, 0.49), IVORY: (0.50, 0.50, 0.475)}
+    dressing = False
+
+    def mesh(self, v, f, color, finish="", parent=None, smooth=False):
+        if self.dressing:
+            color = self.covers.get(color, color)
+            if color == STEEL and finish == "metal" and smooth:
+                color, finish = (0.20, 0.21, 0.22), "satin"
+        super().mesh(v, f, color, finish, parent, smooth)
+
+    def pair(self, m, model, art, bases):
+        self.dressing = True
+        model = [
+            (n, body, *(settle(v, f, c) if body == "panda_link5" else (v, f, c)))
+            for n, body, v, f, c in model
+        ]
+        super().pair(m, model, art, bases)
+        self.dressing = False
+
     def bevel(self, p, size, r, c, finish="metal"):
         unit = tm.creation.icosphere(subdivisions=2, radius=r).vertices
         offset = tm.creation.box(extents=np.array(size) - 2 * r).vertices
@@ -75,22 +137,13 @@ class Padlock(Workshop):
 
     def desk(self):
         self.parent = ROOT
+        slab = tm.creation.box(extents=[*DESK, 0.04])
+        v, ends = slab.vertices - [0.0, 0.0, 0.020], abs(slab.face_normals[:, 0]) > 0.5
+        self.mesh(v, slab.faces[~ends], (1.0, 1.0, 1.0), "bench")
+        self.mesh(v, slab.faces[ends], (1.0, 1.0, 1.0), "endgrain")
+        dress(self)
         self.box(
-            [0.0, 0.0, -0.020], [1.714, 1.35, 0.04], (0.587, 0.399, 0.216), "rubber"
-        )
-        rng = np.random.default_rng(503)
-        # Fine, discontinuous growth lines in the beech laminate.
-        for c in ((0.567, 0.37, 0.193), (0.702, 0.492, 0.251), (0.653, 0.436, 0.231)):
-            for x, y, length in rng.uniform(
-                [-0.55, -0.6, 0.012], [0.55, 0.61, 0.34], (340, 3)
-            ):
-                t = np.linspace(-1.0, 1.0, 11)
-                dy = 0.00042 * np.sin(16 * x + 7 * y + t * length * 19)
-                v = np.c_[x + length * t * 0.5, y + dy, np.full_like(t, 0.000018)]
-                points, faces = bridge(v, v + [0.0, rng.uniform(0.0001, 0.00038), 0.0])
-                self.mesh(points, np.delete(faces, [10, 21], axis=0), c, "rubber")
-        self.box(
-            [-0.35, 0.0, 0.00014], [0.054, 1.32, 0.0002], (0.98, 0.643, 0.01), "rubber"
+            [-0.35, 0.0, 0.00014], [0.054, 1.32, 0.0002], TAPE, "rubber"
         )
         for y in np.arange(-0.60, 0.648, 0.105):
             v = [
@@ -234,8 +287,13 @@ class Padlock(Workshop):
             ).CreatePointsAttr()
         else:
             self.group(m, "housing")
-            red = (0.56, 0.029, 0.022)
-            self.bevel([x, 0, 0.059], [0.050, 0.026, 0.042], 0.0031, red, "satin")
+            # The enamel sheet is baked for this jacket, centred on its faces.
+            self.parent = "/World/housing/jacket"
+            UsdGeom.Xform.Define(self.s, self.parent).AddTranslateOp().Set(
+                Gf.Vec3d(x, 0.0, 0.059)
+            )
+            self.bevel([0.0, 0.0, 0.0], JACKET, 0.0031, (1.0, 1.0, 1.0), "paint")
+            self.parent = "/World/housing"
             # Rolled lips, thin stamped cap and two countersunk fasteners.
             for z in (0.0408, 0.0772):
                 self.bevel(
@@ -397,7 +455,7 @@ class Padlock(Workshop):
                 [-span, 0.0, guide],
             ]
         )
-        self.mesh(*tube(path, wire, 32), NICKEL, "metal", smooth=True)
+        self.mesh(*tube(path, wire, 32), NICKEL, "polish", smooth=True)
         self.disk([-span, 0.0, guide], wire + 0.0002, 0.001, STEEL)
         shape(self.mesh, m, m.geom("stem").id, self.parent, NICKEL)
         # Render the actual ramp that drives the bolt on closure.
@@ -405,7 +463,8 @@ class Padlock(Workshop):
         i = m.geom_dataid[g.id]
         v = m.mesh_vert[m.mesh_vertadr[i] : m.mesh_vertadr[i] + m.mesh_vertnum[i]]
         f = m.mesh_face[m.mesh_faceadr[i] : m.mesh_faceadr[i] + m.mesh_facenum[i]]
-        self.mesh(Rotation.from_quat(g.quat[[1, 2, 3, 0]]).apply(v) + g.pos, f, STEEL)
+        v = Rotation.from_quat(g.quat[[1, 2, 3, 0]]).apply(v) + g.pos
+        self.mesh(v, f, MILLED, "metal")
 
     def return_spring(self, t, h):
         a = t * 11 * np.pi
@@ -526,15 +585,7 @@ class Padlock(Workshop):
             [133, [-0.0965, -0.01366, 0.48664], [-0.021, 0.001, 0.277]],
             [190, [-0.26782, -0.10478, 0.48683], [-0.012, -0.052, 0.264]],
         ]
-        for (start, eye, at), (end, next_eye, next_at) in zip(poses, poses[1:]):
-            if frame <= end:
-                t = (frame - start) / (end - start)
-                t = t * t * (3 - 2 * t)
-                return (
-                    (1 - t) * np.asarray(eye) + t * np.asarray(next_eye),
-                    (1 - t) * np.asarray(at) + t * np.asarray(next_at),
-                )
-        return poses[-1][1:]
+        return ease(poses, frame)
 
     def camera(self, idx, view, ratio):
         cam = UsdGeom.Camera.Define(self.s, "/World/ReleaseCamera")
@@ -543,7 +594,13 @@ class Padlock(Workshop):
         cam.CreateVerticalApertureAttr(24.0)
         angle = 44.0 if view == "follow" else 33.0
         cam.CreateFocalLengthAttr(12.0 / np.tan(np.radians(angle) / 2.0))
+        # An f/11 full-frame lens; the focus follows the keyway during export.
+        self.focus = None
+        if self.free and view == "service":
+            cam.CreateFStopAttr(1100.0)
+            self.focus = cam.CreateFocusDistanceAttr()
         op = cam.AddTransformOp()
+        self.sight = []
         for j, i in enumerate(idx):
             t = (i + 1) / 25.0
             eye, at = (0.338, -2.02, 1.18), (0.012, -0.117, 0.261)
@@ -560,14 +617,7 @@ class Padlock(Workshop):
             elif self.free and view == "ego":
                 eye, at = (-0.410, -0.032, 0.437), (-0.016, -0.033, 0.263)
             elif self.free and view == "service":
-                if t < 1.20:
-                    eye, at = (-0.330, -0.168, 0.591), (-0.007, -0.044, 0.254)
-                elif t < 2.94:
-                    eye, at = (-0.160, -0.147, 0.370), (-0.025, -0.036, 0.275)
-                elif t < 6.0:
-                    eye, at = (-0.094, 0.004, 0.492), (-0.020, 0.015, 0.280)
-                else:
-                    eye, at = (-0.294, -0.131, 0.598), (-0.016, -0.030, 0.274)
+                eye, at = ease(self.shot, i)
             elif view == "service":
                 # The blade and the bore need different sight lines. The
                 # transfer view includes the shackle tip throughout its stroke.
@@ -579,6 +629,8 @@ class Padlock(Workshop):
                     eye, at = (0.215, -0.225, 0.224), (-0.006, -0.008, 0.133)
                 else:
                     eye, at = (0.104, -0.286, 0.353), (0.020, 0.0, 0.145)
+            line = np.subtract(at, eye)
+            self.sight.append((np.asarray(eye), line / np.linalg.norm(line)))
             op.Set(
                 Gf.Matrix4d()
                 .SetLookAt(Gf.Vec3d(*eye), Gf.Vec3d(*at), Gf.Vec3d(0.0, 0.0, 1.0))
@@ -608,6 +660,11 @@ class Padlock(Workshop):
         self.flush()
         for frame, k in enumerate(idx):
             coupled_pose(m, d, r["q"][k], r["v"][k])
+            if self.focus:
+                i = m.body("housing").id
+                keyway = d.xpos[i] + d.xmat[i].reshape(3, 3) @ SOCKET
+                eye, line = self.sight[frame]
+                self.focus.Set(float((keyway - eye) @ line), frame)
             if self.free and view in ("mechanism", "key"):
                 i = m.body("housing").id
                 basis = d.xmat[i].reshape(3, 3).copy()
@@ -618,8 +675,10 @@ class Padlock(Workshop):
                     basis = basis @ MOUNT
                 d.xmat[:] = (basis.T @ d.xmat.reshape(-1, 3, 3)).reshape(-1, 9)
                 d.xpos[:] = (d.xpos - origin) @ basis
+            # A change below float32 resolution makes OVRTX restart accumulation forever.
+            turn, place = d.xmat.astype("f"), d.xpos.astype("f")
             for link, op in self.links.items():
-                op.Set(matrix(d.xmat[link], d.xpos[link]), frame)
+                op.Set(matrix(turn[link], place[link]), frame)
             if view == "key":
                 self.lift_pins(r, k, frame)
             if cut:
@@ -666,6 +725,11 @@ def shoot(
     idx = list(range(len(r["q"]))) if frames is None else frames
     path = output / (view + ".usdc")
     Padlock(path, len(idx)).export(r, idx, view, width / height)
+    # The section views keep the neutral studio; the bench has its own lights.
+    lights = {}
+    if view not in ("key", "mechanism"):
+        lights["environment"] = worklight(output / (view + "_light.usda"))
+        lights["studio_lights"] = False
     return render_usd(
         path,
         output / view,
@@ -679,4 +743,6 @@ def shoot(
         python=Path(python) if python else None,
         device=device,
         write_png=frames is not None,
+        texture_streaming=False,
+        **lights,
     )

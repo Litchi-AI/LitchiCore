@@ -9,6 +9,14 @@ litchisim run flip-a-pancake --headless --set turner.insertion_m=0.035
 litchisim demo render flip-a-pancake --out outputs/pancake-review --python .venv-ovrtx/bin/python --samples 24 --width 1280 --height 720
 ```
 
+The default OVRTX render composes a breakfast counter, procedural surface
+finishes, window light and a tracking lens over the native recording. For a
+full-resolution render, run
+`litchisim demo render flip-a-pancake --out outputs/pancake-film --width 1920 --height 1080 --samples 32`.
+The output bundle contains the original `episode.usdc` and a separate
+`breakfast.usdc` layer with its generated maps. A custom camera keeps its
+configured framing. An explicit `render.ovrtx.environment` replaces this layer.
+
 All three pancakes and the ordinary nylon turner have their own free joints. The spatula blade, tapered leading edge, shank and rubber grip belong to one rigid utensil. A single full-scale Wuji Hand 2 holds the handle throughout. Its finger motors and bounded wrist drive are the only actuators. The controller measures where the first pancake sits on the blade, adjusts the scoop if it starts slipping towards the lip, then rolls and withdraws the blade. Between pancakes it measures the current wrist-to-tool pose, clears the previous cake and approaches the next edge from above.
 
 ## Deformation and contact

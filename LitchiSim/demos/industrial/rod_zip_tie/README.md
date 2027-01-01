@@ -26,12 +26,68 @@ world zero. The terminal geometry check covers every world. To benchmark
 full pulls, including a separate missed-grip test, run
 `python benchmarks/cinch.py --num-envs 4096 --control --output "$RUN_ROOT/cinch.json"`.
 
-The default `cinch` mode exports an overview and a fingertip close-up of
-the same 60 Hz episode at 30 FPS with 32 path-tracing samples. Use
+The default `cinch` mode records a 60 Hz episode and develops the film
+described below. `--view reference` renders an overview and a fingertip
+close-up of the same episode at 30 FPS with 32 path-tracing samples. Use
 `--capture-only` for USD export or `--render-only` with that same output
 directory to replay a capture. `recording.npz` stores all 27 joint positions,
 skin points, per-step tangential increments, normal forces, traction limit,
 traction, lead centerlines, ribbon, lock datum, seat position and tension.
+
+## Film
+
+After the capture, `demo render` develops a 1920x1080 film of the recorded
+episode into `film/<edition>/rod-zip-tie.mp4` in the output directory and
+prints the path. It lasts the full seven seconds in real time. Its four
+shots follow the reach, the pinch, the strap running through the lock, and
+the release with the fingers in view.
+
+The [look](look) package holds the render-only side: the dressed cell,
+procedural maps, a finer skin for the recorded tie and the film camera. It
+replays `recording.npz` and stops if the recorded joints and the current
+robot disagree. The recorded motion, contact path and fixture dimensions
+stay as simulated. The strap shows the simulated tooth pitch and height.
+Shutter samples interpolate between neighbouring 60 Hz states. The film
+contains no synthesised frames.
+
+`--take 60:120` limits the frames, and `--film-width 960 --film-samples 8`
+gives a quick check.
+
+### Frame reuse
+
+An edition is one set of inputs, named like `1920x1080-s24-<hash>`. Its
+`inputs.json` lists them:
+
+- film width and samples per shutter sample
+- cameras, fixture parameters and every array of the recording
+- robot meshes
+- code: this package with `look/`, the robot models and the shared OVRTX
+  film modules, as listed by `source_hashes()`
+
+Running the same command again renders only the frames missing from
+`film/<edition>/frames`. A change to any input starts another edition, so a
+preview never supplies frames to the full film. `--take`, `--device` and
+`--python` do not select an edition. After changing the OVRTX version or the
+render device, start from a new `--out` if the frames must match.
+`look.film.render` stops if its output directory belongs to other inputs or
+holds files without `inputs.json`.
+
+Each group of up to 24 frames is rendered in a new `take_*` directory. These
+directories hold the USD stage and raw shutter samples, about 3 GB for the
+default film. The renderer deletes nothing, so remove old takes and editions
+by hand when space is needed.
+
+### Options by view
+
+| Option | `--view film` | `--view reference` |
+| --- | --- | --- |
+| `--film-width`, `--film-samples`, `--take` | used | ignored |
+| `--samples`, `--second-device`, `--oidn-library` | ignored | used |
+| `--fps`, `--width`, `--height` | ignored, always 30 FPS and 16:9 | fixed at capture, ignored with `--render-only` |
+| `--device`, `--python` | used | used |
+
+`--fps` must divide the simulation rate in any capture. Captures of the
+earlier two-arm model always use the reference views.
 
 ## Contact and load transfer
 

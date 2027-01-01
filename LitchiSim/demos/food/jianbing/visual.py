@@ -8,13 +8,56 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter, zoom
 
 from demos.household.courier_bag.export_replay import _points
-from demos.household.watercolor.appearance import linear, texture
+from demos.household.watercolor.appearance import linear, texture as texture
 from demos.household.watercolor.lighting import render_study
 from demos.industrial.insole_trimming.replay import Replay
 
 from .batter import grid
-from .kitchen import COUNTER, counter, kitchen, spreader, tile
+from .kitchen import COUNTER, counter, kitchen, spreader, tile as tile
 from .scene import RAD, M, make
+
+
+def coating(sc, part, base, kind, is_egg):
+    """Keep heat/setting and sub-millimetre grain in independent coordinates."""
+    from shutil import copyfile
+
+    from PIL import Image, ImageDraw
+
+    from .surfaces import noise
+
+    folder = Path(sc.s.GetRootLayer().realPath).parent
+    shader_file = Path(__file__).with_name("hot_film.mdl")
+    copyfile(shader_file, folder / shader_file.name)
+    rng = np.random.default_rng(122 + int(is_egg))
+    # Seeded material relief, anchored to the same 360 mm simulation grid.
+    size = (2048, 2048)
+    pore = Image.new("L", size)
+    draw = ImageDraw.Draw(pore)
+    for _ in range(11700 if is_egg else 24500):
+        x, y = rng.uniform(0, size[0], 2)
+        r = rng.uniform(0.4, 2.2) if rng.random() < 0.92 else rng.uniform(2.2, 5)
+        draw.ellipse((x - r, y - r, x + r, y + r), int(rng.integers(130, 256)))
+    pits = gaussian_filter(np.asarray(pore, dtype="f") / 255, 0.76)
+    meal = noise(rng, size, 745)
+    clusters = 0.6 * noise(rng, size, 63) + 0.4 * noise(rng, size, 176)
+    tone = 0.53 + 0.085 * meal + 0.13 * clusters - 0.48 * pits
+    dy, dx = np.gradient(0.26 * meal + 0.63 * clusters - 1.67 * pits)
+    data = np.stack([tone, 0.5 - dx, 0.5 - dy], -1)
+    name = kind + "_crumb.png"
+    Image.fromarray(np.uint8(data[::-1].clip(0, 1) * 255)).save(folder / name, compress_level=1)
+    mat = sc.coat(base, kind)
+    shader = UsdShade.Shader.Define(sc.s, mat.GetPath().AppendChild("Film"))
+    shader.SetSourceAsset("./hot_film.mdl", "mdl")
+    shader.SetSourceAssetSubIdentifier("hot_film", "mdl")
+    grain = shader.CreateInput("grain", Sdf.ValueTypeNames.Asset)
+    grain.Set("./" + name)
+    grain.GetAttr().SetColorSpace("raw")
+    shader.CreateInput("egg", Sdf.ValueTypeNames.Bool).Set(is_egg)
+    shader.CreateOutput("out", Sdf.ValueTypeNames.Token)
+    mat.CreateSurfaceOutput("mdl").ConnectToSource(shader.ConnectableAPI(), "out")
+    return UsdGeom.PrimvarsAPI(part).CreatePrimvar(
+        "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex
+    )
 
 
 def layer(sc, h, temp, *, setting=None, bed=None, is_egg=False, scale=2):
@@ -30,39 +73,8 @@ def layer(sc, h, temp, *, setting=None, bed=None, is_egg=False, scale=2):
     base = linear("edb83d" if is_egg else "eed89e")
     kind = "egg" if is_egg else "batter"
     part = sc.geo(None, tri, base, kind, sc.anchor(sc.m.body("griddle").id))
-    # Toasted flour pigmentation is illustrative. U samples the measured
-    # temperature, V the spatial variations of coarse grain and fine pores.
-    grain, heat = np.mgrid[-1:1:256j, 0:1:256j]
-    k = np.clip((heat - 0.29) * 1.41, 0.0, 1.0)[:, :, None]
-    color = (1.0 - k) * linear("e9d2a8") + k * linear("d29243")
-    if is_egg:
-        color = (1.0 - k) * linear("fab219") + k * linear("ffe391")
-    palette = color * (1.0 + grain[:, :, None] * (0.075 + 0.34 * k))
-    palette *= 1.0 - 0.57 * k * np.clip((-grain[:, :, None] - 0.53) * 3, 0, 1)
-    rng = np.random.default_rng(2)
-    fine = rng.normal(size=x.shape)
-    speckle = np.clip(0.5 + 0.08 * fine + 0.18 * gaussian_filter(fine, 1.4), 0.07, 0.93)
-    speckle[rng.random(x.shape) < 0.024] = 0.036
-    uv = np.c_[np.zeros(x.size), speckle.ravel()].astype("f")
-    texture(sc, part, uv, kind, base, 0.39).Set(
-        tile(sc, kind + "_diffuseColor.png", palette)
-    )
-    from PIL import Image
-
-    mat = sc.coat(base, kind).GetPath()
-    surface = UsdShade.Shader.Get(sc.s, mat.AppendChild("surface"))
-    reader = UsdShade.Shader.Get(sc.s, mat.AppendChild("reader"))
-    rough = UsdShade.Shader.Define(sc.s, mat.AppendChild("roughness"))
-    rough.CreateIdAttr("UsdUVTexture")
-    rough.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(
-        reader.ConnectableAPI(), "result"
-    )
-    rough.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("raw")
-    file = Path(sc.s.GetRootLayer().realPath).with_name(kind + "_roughness.png")
-    Image.fromarray(np.uint8(255 * (0.17 + 0.48 * k[:, :, 0]))).save(file)
-    rough.CreateInput("file", Sdf.ValueTypeNames.Asset).Set("./" + file.name)
-    surface.GetInput("roughness").ConnectToSource(rough.ConnectableAPI(), "r")
-    st = UsdGeom.PrimvarsAPI(part).GetPrimvar("st")
+    uv = np.zeros((x.size, 2), "f")
+    st = coating(sc, part, base, kind, is_egg)
     substrate = (
         gaussian_filter(zoom(bed, scale, order=1), 0.6) if bed is not None else 0.0
     )
@@ -81,7 +93,7 @@ def layer(sc, h, temp, *, setting=None, bed=None, is_egg=False, scale=2):
         uv[:, 0] = np.clip((t.ravel() - 22.0) / 77, 0.002, 0.998)
         if setting is not None:
             firmness = gaussian_filter(zoom(setting[j], scale, order=1), 0.6)
-            uv[:, 0] = np.clip(0.52 * uv[:, 0] + 0.48 * firmness.ravel(), 0.002, 0.998)
+            uv[:, 1] = firmness.ravel()
         st.Set(Vt.Vec2fArray.FromNumpy(uv), j)
 
 

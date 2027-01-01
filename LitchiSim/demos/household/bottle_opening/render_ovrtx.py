@@ -108,6 +108,29 @@ def capture(cfg, output, resolution):
     return report
 
 
+def still_layer(source, look, frames, fps):
+    """Batch a contact sheet in one OVRTX session, sampling only exact source frames."""
+    from pxr import Usd
+    path = look.with_name('stills.usdc')
+    layer = Usd.Stage.CreateNew(str(path))
+    layer.SetTimeCodesPerSecond(fps)
+    layer.GetRootLayer().subLayerPaths = [str(look)]
+    # Static values (including mesh topology and material bindings) compose
+    # normally. Read the poses, deformations and lens at the same time codes.
+    for stage_path in (source, look):
+        stage = Usd.Stage.Open(str(stage_path))
+        for prim in stage.Traverse():
+            for attr in prim.GetAuthoredAttributes():
+                if not attr.GetNumTimeSamples():
+                    continue
+                override = layer.OverridePrim(prim.GetPath()).CreateAttribute(attr.GetName(), attr.GetTypeName(),
+                                                                            custom=attr.IsCustom())
+                for ordinal, frame in enumerate(frames):
+                    override.Set(attr.Get(frame), ordinal)
+    layer.GetRootLayer().Save()
+    return path
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=Path('configs/bottle_opening.yaml'))
@@ -115,10 +138,13 @@ def main(argv=None):
     parser.add_argument('--render-out', type=Path, help='fresh render root for a new view/sample iteration')
     parser.add_argument('--capture-only', action='store_true')
     parser.add_argument('--render-only', action='store_true')
-    parser.add_argument('--view', choices=('overview', 'closeup', 'both'), default='both')
-    parser.add_argument('--width', type=int, default=960)
-    parser.add_argument('--height', type=int, default=720)
-    parser.add_argument('--samples', type=int, default=24)
+    parser.add_argument('--view', choices=('film', 'overview', 'closeup', 'both'), default='film')
+    parser.add_argument('--width', type=int)
+    parser.add_argument('--height', type=int)
+    parser.add_argument('--samples', type=int)
+    parser.add_argument('--stills', type=int, nargs='+', help='sample exact film frames for a contact sheet')
+    parser.add_argument('--start', type=int, default=0, help='first recorded frame (inclusive)')
+    parser.add_argument('--end', type=int, help='last recorded frame (inclusive)')
     parser.add_argument('--device', default='cuda:0')
     parser.add_argument('--python', type=Path)
     parser.add_argument('--oidn-library', type=Path)
@@ -126,35 +152,70 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.capture_only and args.render_only:
         parser.error('capture-only and render-only are mutually exclusive')
-    if min(args.width, args.height, args.samples) < 1 or args.width % 2 or args.height % 2:
+    output = args.out.expanduser().resolve()
+    report = json.loads((output/'capture.json').read_text()) if args.render_only else None
+
+    def dimensions(default):
+        return (default[0] if args.width is None else args.width,
+                default[1] if args.height is None else args.height)
+
+    # The inspection lenses are calibrated at capture, independently of the film gate.
+    native = dimensions(report['resolution'] if report else (960, 720))
+    resolution = dimensions((1920, 1080)) if args.view == 'film' else native
+    width, height = resolution
+    if args.samples is None:
+        args.samples = 64 if args.view == 'film' else 24
+    if min(width, height, args.samples) < 1 or width % 2 or height % 2:
         parser.error('use positive samples and positive even dimensions')
     if args.denoise and args.oidn_library:
         parser.error('choose native denoising or OIDN, not both')
-    output = args.out.expanduser().resolve()
-    report = (json.loads((output/'capture.json').read_text()) if args.render_only else
-              capture(yaml.safe_load(args.config.read_text()), output, (args.width, args.height)))
+    if report is None:
+        report = capture(yaml.safe_load(args.config.read_text()), output, native)
     print(json.dumps(report['final'], indent=2), flush=True)
     if args.capture_only:
         return
     if report['status'] != 'passed' or not report['final']['complete']:
         raise ValueError('rendering requires a passed complete capture')
-    if [args.width, args.height] != report['resolution']:
+    end = report['frames'] - 1 if args.end is None else args.end
+    if not 0 <= args.start <= end < report['frames']:
+        parser.error('invalid recorded frame range')
+    if args.stills:
+        if args.view != 'film' or args.start or args.end is not None or min(args.stills) < 0 or max(args.stills) > end:
+            parser.error('use --stills with valid film frame numbers and no range')
+        end = len(args.stills) - 1
+    if args.view != 'film' and list(resolution) != report['resolution']:
         parser.error('render resolution must match the captured cameras')
     from litchisim.render.ovrtx.stage import render_usd
-    restore_source_wrapping(Path(report['stage']))
+    source = output/'bundle'/'episode.usdc'
     views = ('overview', 'closeup') if args.view == 'both' else (args.view,)
     render_root = args.render_out.expanduser().resolve() if args.render_out else output
     for view in views:
         render_dir = render_root/view
-        video = render_usd(Path(report['stage']), render_dir, start=0, end=report['frames']-1,
-                           fps=report['fps'], resolution=tuple(report['resolution']), samples=args.samples,
-                           camera_name='camera_'+view, device=args.device, python=args.python,
-                           denoise=args.denoise, oidn_library=args.oidn_library, write_png=True)
-        named = video.with_name('bottle-opening.mp4')
+        options = {}
+        camera = 'camera_' + view
+        if view == 'film':
+            from .counter import environment
+            render_root.mkdir(parents=True, exist_ok=True)
+            layer = environment(source, render_root, report['frames'], report['fps'])
+            if args.stills:
+                layer = still_layer(source, layer, args.stills, report['fps'])
+            camera = 'camera_closeup'
+            options = dict(environment=layer, studio_lights=False, background_color=None,
+                           path_tracing_caches=False, texture_streaming=False, max_bounces=10)
+        video = render_usd(source, render_dir, start=args.start, end=end, fps=report['fps'],
+                           resolution=resolution, samples=args.samples,
+                           camera_name=camera, device=args.device, python=args.python,
+                           denoise=args.denoise or (view == 'film' and not args.oidn_library),
+                           oidn_library=args.oidn_library, write_png=True, **options)
+        named = video.with_name('stills.mp4' if args.stills else 'bottle-opening.mp4')
         video.rename(named)
         manifest_path = render_dir/'manifest.json'
         manifest = json.loads(manifest_path.read_text())
         manifest['video'] = named.name
+        if view == 'film':
+            manifest['lighting'] = 'coffee counter window daylight, garden dome, shelf light and return'
+        if args.stills:
+            manifest['sampled_frames'] = args.stills
         manifest_path.write_text(json.dumps(manifest, indent=2)+'\n')
         print(named, flush=True)
 

@@ -78,7 +78,9 @@ def main(argv=None, prog=None):
     ap.add_argument(
         "--drop", action="store_true", help="Release the shaft before touching sand"
     )
-    ap.add_argument("--view", choices=["overview", "close", "hands"], default="hands")
+    ap.add_argument(
+        "--view", choices=["overview", "close", "hands", "film"], default="hands"
+    )
     ap.add_argument("--ovrtx-python", type=Path, default=os.environ.get("OVRTX_PYTHON"))
     ap.add_argument("--width", type=int, default=1280)
     ap.add_argument("--height", type=int, default=720)

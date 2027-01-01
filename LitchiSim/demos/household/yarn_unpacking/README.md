@@ -24,6 +24,26 @@ recorded poses of world zero. With a seed, this world retains its nominal
 start. Other worlds vary each skein's initial x and y by up to 1.5 mm
 and yaw by up to 0.038 rad. Reset restores the same initial batch.
 
+The default `detail` film follows each pair and cuts to a wider view
+during the return. The thread shelf, sample card and needles are visual
+only. Each export writes its own procedural wood, fabric and yarn maps
+beside the USD layer. Keep the matching `<view>_textures` directory with
+the layer. For a 1080p film add `--width 1920 --height 1080 --samples 32`
+to the movie command. To replay an existing recording without simulating
+again, use the same renderer with a fresh output directory.
+
+```python
+from demos.household.yarn_unpacking.visual import shoot
+
+shoot("pair", "movie", python=None, width=1920, height=1080, spp=32)
+```
+
+Paths here are relative to the recording's parent directory. Use
+`python=None` for an environment with OVRTX installed, or pass the path
+to the OVRTX Python interpreter. The output is `movie/detail/demo.mp4`
+at the recorded 25 Hz. A winding's UVs are fixed before its spring-driven
+compression transform is applied.
+
 ## Contact model
 
 Newton's SolverMuJoCo advances the robot, free tote, folding

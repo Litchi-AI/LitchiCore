@@ -32,4 +32,12 @@ The film uses Blender 4.5 with Cycles, an NVIDIA OptiX device and FFmpeg. Set `B
 uv run --locked litchisim demo render shoelace-knot --out "$out/film"
 ```
 
-The renderer runs a fresh simulation. Use `--frame 50` to render one frame or `--view wide` to include both arms. Use `--view detail` for a second close-up.
+The default close view follows the initial pinch, the transfer to the left
+index finger, the regrip and the final crossing on a shoe repair bench.
+The braid uses the bevel UVs of the recorded curves. The upper, tongue and
+worktop use procedural textures built in memory without extra asset files.
+
+The renderer runs a fresh simulation and keeps the native 25 Hz timing.
+For a 1920 by 1080 film, add `--width 1920 --samples 64` to the render command.
+Use `--frame 50` for one zero-based frame. The `--view wide` and `--view detail`
+options retain their original camera paths and 5:4 framing.

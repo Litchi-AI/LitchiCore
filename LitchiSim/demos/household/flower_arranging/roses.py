@@ -3,19 +3,21 @@
 import numpy as np
 
 from demos.household.bead_sweeping.tools import panels
-from demos.household.toothpaste.objects import finish, lathe
+from demos.household.toothpaste.objects import lathe
 from demos.household.watercolor.appearance import linear
 from litchisim.render.ovrtx.usd import set_mdl_surface
 from litchisim.render.ovrtx.workshop import tube
 
 from .botany import organs
+from .materials import botanic, patch, uv
 from .scene import RADIUS, ROSES, M, N
 from .skin import deform, frames, skin, veins
 
 JADE = linear("366c43")
 STALK = linear("566d35")
 VEIN = linear("82a44e")
-LEAF = [linear(x) for x in ("244d35", "3e673c", "345f33", "4b783f")]
+FOLIAGE = ("244d35", "3e673c", "345f33", "4b783f")
+LEAF = [linear(x) for x in FOLIAGE]
 HUES = [
     ("c55035", "e87254", "f38968", "fea482", "ffb391", "ffbb9b"),
     ("da8555", "f5aa6c", "ffca93", "ffdaac", "ffe7c7", "fff0d8"),
@@ -76,12 +78,12 @@ def glass(sc):
         "OmniGlass.mdl",
         "OmniGlass",
         {
-            "glass_color": (0.36, 0.815, 0.84),
+            "glass_color": (0.40, 0.80, 0.885),
             "reflection_color": (1.0, 1.0, 1.0),
             "thin_walled": False,
-            "depth": 0.010,
+            "depth": 0.034,
             "glass_ior": 1.48,
-            "frosting_roughness": 0.045,
+            "frosting_roughness": 0.026,
         },
     )
 
@@ -95,8 +97,6 @@ def sheet(sc, points, color):
 
 def crown(sc, j, step, transforms):
     palette = [linear(s) for s in HUES[j]]
-    for color in palette:
-        finish(sc, color, "", 0.54)
     lathe(
         sc,
         [
@@ -117,13 +117,17 @@ def crown(sc, j, step, transforms):
             sc.mesh(*tube(b.branch * M, 0.0009), STALK, parent=parent, smooth=True)
         color = palette[b.color] if b.kind == "petal" else LEAF[b.color]
         grid = skin(sc.m, transforms, base, b)
-        deform(sc, parent, grid, color)
+        mesh = deform(sc, parent, grid, color)
+        # Mirror alternate blades so neighbours do not repeat the same mottling.
+        t, u = np.mgrid[0 : 1 : grid.shape[1] * 1j, 0 : 1 : grid.shape[2] * 1j]
+        uv(mesh, np.c_[(1 - u if b.name[-1] in "13" else u).ravel(), t.ravel()])
         if b.kind == "leaf":
             veins(sc, parent, grid, VEIN)
 
 
 def flowers(sc):
     transforms = frames(sc.m, sc.poses)
+    botanic(sc, HUES, FOLIAGE, STALK)
     for i, (_, _, ds) in enumerate(ROSES):
         for k in range(N):
             sc.parent = sc.anchor(sc.m.body(f"stem{i}_{k}").id)
@@ -134,7 +138,13 @@ def flowers(sc):
                 (ds - 0.19, RADIUS),
                 (ds + 0.14, RADIUS * 0.99),
             ]
-            lathe(sc, rows, STALK, 2)
+            z, r = np.array(rows).T[:, :, None]
+            a, turn = np.linspace(0, 2 * np.pi, 65), np.linspace(0, 1, 65)
+            around = np.stack(np.broadcast_arrays(np.cos(a), np.sin(a), 0 * z), -1)
+            along = (k * ds + z + RADIUS) / (N * ds + 2 * RADIUS)
+            st = np.stack(np.broadcast_arrays(turn + 0.31 * i, along), -1)
+            patch(sc, (around * r[..., None] + z[..., None] * [0, 0, 1]) * M, st,
+                  STALK, "bark", sc.parent, around)
             # Faint strips of bark and healed pruning scars on the green stem.
             for j in range(7):
                 a = 2 * np.pi * j / 7 + 0.52 * i

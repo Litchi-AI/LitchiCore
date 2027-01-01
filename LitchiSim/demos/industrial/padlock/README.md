@@ -19,7 +19,9 @@ litchisim run padlock --view key --wrong-key --out "$LITCHI_OUTPUT/third-cut"
 litchisim run padlock --view mechanism --out "$LITCHI_OUTPUT/cutaway"
 ```
 
-The OVRTX `follow` view moves from the keyway to the shackle during the turn. The fixed `ego` view keeps both hands in frame and preserves their relative scale. The `grip` view reveals the opposing thumb. Use `service` for a closer look at the keyway and `wide` for both arms. The `key` and `mechanism` sections follow the moving case. The five pin stacks run from the shoulder at the left to the tip at the right. Watch the split between each silver key pin and its copper driver as the blade advances. The sections use recorded poses and pin displacements. The sections are schematic and the coils illustrate spring compression.
+The OVRTX `follow` view moves from the keyway to the shackle during the turn. The fixed `ego` view keeps both hands in frame and preserves their relative scale. The `grip` view reveals the opposing thumb. The default `service` view faces the keyway while the key enters, then moves round to the open side before the shackle springs. Use `wide` for both arms. The `key` and `mechanism` sections follow the moving case. The five pin stacks run from the shoulder at the left to the tip at the right. Watch the split between each silver key pin and its copper driver as the blade advances. The sections use recorded poses and pin displacements. The sections are schematic and the coils illustrate spring compression.
+
+The scene is a hardware workbench. Only the `key` section leaves it out. The `mechanism` section keeps the bench but hides the arms and uses neutral studio light. The bench, wall and tools are visual only and take no part in the simulation. Material maps are generated from fixed seeds during export, which adds one to two minutes. They are saved in `<view>_maps/` beside the USD stage and referenced by relative path, so move the output folder as a whole.
 
 ## Physics and scope
 

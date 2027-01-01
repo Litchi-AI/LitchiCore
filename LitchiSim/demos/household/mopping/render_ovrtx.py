@@ -84,15 +84,34 @@ def capture(cfg, output, resolution):
 
 
 def animation(bundle, destination, view):
-    from pxr import Sdf, Usd, UsdShade
+    """Export a standalone bundle using its original camera and materials."""
+    return _animation(bundle, destination, view, None)
+
+
+def _animation(bundle, destination, view, frames):
+    from pxr import Gf, Sdf, Usd, UsdShade
     from litchisim.render.ovrtx.bundle import load_bundle
     from litchisim.render.ovrtx.usd import write_animation_stage
     manifest, root = load_bundle(bundle)
-    camera = next(c for c in manifest['cameras'] if c['name'] == view)
+    if frames is not None:
+        from . import look
+        from .geometry import room_meshes, tool_meshes
+        cfg = yaml.safe_load((root.parent / 'config.yaml').read_text())
+        room = room_meshes(cfg)
+        # Select the original scene when the capture includes draft decorations.
+        names = {*room, *tool_meshes(cfg), 'surface_liquid'}
+        manifest['objects'] = [obj for obj in manifest['objects']
+                               if obj['name'] in names or obj['name'].startswith('panda_')]
+    film = frames is not None and view == 'film'
+    original = 'room' if film else view
+    camera = next(c for c in manifest['cameras'] if c['name'] == original)
+    selection = slice(None) if frames is None else frames
     with h5py.File(root/manifest['trajectory'], 'r') as data:
-        poses = data['world_from_object_xyzw'][:]
-        cameras = data['world_from_camera_xyzw'][:, int(camera['index'])]
-        textures = data['texture_index'][:] if 'texture_index' in data else None
+        poses = data['world_from_object_xyzw'][:][selection]
+        if film:
+            times = data['time_s'][:][selection]
+        cameras = data['world_from_camera_xyzw'][:, int(camera['index'])][selection]
+        textures = data['texture_index'][:][selection] if 'texture_index' in data else None
     destination.parent.mkdir(parents=True, exist_ok=False)
     write_animation_stage(destination, root, manifest, poses, cameras, camera, textures)
     stage = Usd.Stage.Open(str(destination))
@@ -109,8 +128,18 @@ def animation(bundle, destination, view):
             texture.CreateOutput('a', Sdf.ValueTypeNames.Float)
             surface.CreateInput('opacity', Sdf.ValueTypeNames.Float).ConnectToSource(texture.ConnectableAPI(), 'a')
             surface.CreateInput('opacityThreshold', Sdf.ValueTypeNames.Float).Set(0.)
+    if frames is not None:
+        folder = destination.parent
+        look.dress(stage, folder, room)
+        look.wet_floor(stage, root, folder, frames)
+        material = stage.GetPrimAtPath('/World/mop_cloth/Looks/Material')
+        material.SetCustomDataByKey('padGrid', Gf.Vec2i(cfg['mop']['nx'], cfg['mop']['ny']))
+        look.pad(stage, folder, len(frames))
+        look.light_layer(folder / 'light.usda', manifest['fps'])
+        if film:
+            look.photograph(stage, times)
     stage.GetRootLayer().Save()
-    return camera['prim_name']
+    return 'ReleaseCamera' if film else camera['prim_name']
 
 
 def main(argv=None):
@@ -120,9 +149,13 @@ def main(argv=None):
     parser.add_argument('--render-out', type=Path)
     parser.add_argument('--capture-only', action='store_true')
     parser.add_argument('--render-only', action='store_true')
-    parser.add_argument('--view', choices=('room', 'closeup', 'both'), default='both')
-    parser.add_argument('--width', type=int, default=960)
-    parser.add_argument('--height', type=int, default=720)
+    parser.add_argument('--view', choices=('film', 'room', 'closeup', 'both'), default='film')
+    parser.add_argument('--width', type=int)
+    parser.add_argument('--height', type=int)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--frames', type=int, nargs='+', help='native frame indices for look review')
+    selection.add_argument('--range', type=int, nargs=2, metavar=('START', 'END'),
+                           help='inclusive frame range in the shared full-length film stage')
     parser.add_argument('--samples', type=int)
     parser.add_argument('--denoise', action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument('--temporal-denoise', action=argparse.BooleanOptionalAction, default=None)
@@ -142,23 +175,46 @@ def main(argv=None):
         parser.error('temporal denoising requires native OptiX denoising')
     if args.capture_only and args.render_only:
         parser.error('capture-only and render-only are mutually exclusive')
-    if min(args.width, args.height, args.samples) < 1 or args.width % 2 or args.height % 2:
+    if args.samples < 1 or any(n is not None and (n < 1 or n % 2) for n in (args.width, args.height)):
         parser.error('positive samples and positive even dimensions are required')
+    if args.range and (not args.render_only or args.view != 'film'):
+        parser.error('a range requires --render-only and the film view')
+    # The release lens has its own aspect ratio. Keep both recorded views at the original calibration.
+    capture_size = (args.width or 960, args.height or 720)
+    film_size = (args.width or 1920, args.height or 1080)
     output = args.out.expanduser().resolve()
     report = (json.loads((output/'capture.json').read_text()) if args.render_only else
-              capture(cfg, output, (args.width, args.height)))
+              capture(cfg, output, capture_size))
     print(json.dumps(report['final'], indent=2), flush=True)
     if args.capture_only:
         return
     if report['status'] != 'passed' or not report['final']['complete']:
         raise ValueError('OVRTX review requires a passed complete capture')
+    frames = np.arange(report['frames']) if args.frames is None else np.array(args.frames)
+    start, end = args.range or (0, len(frames) - 1)
+    if start < 0 or end < start or end >= len(frames) or min(frames) < 0 or max(frames) >= report['frames']:
+        parser.error('frame indices must be within this capture')
     render_root = args.render_out.expanduser().resolve() if args.render_out else output/'render'
     from litchisim.render.ovrtx.stage import render_usd
     for view in (('room', 'closeup') if args.view == 'both' else (args.view,)):
-        folder = render_root/view
-        camera = animation(output/'bundle', folder/'animation.usdc', view)
-        video = render_usd(folder/'animation.usdc', folder, start=0, end=report['frames']-1, fps=report['fps'],
-                           resolution=tuple(report['resolution']), samples=args.samples, denoise=args.denoise,
+        folder = render_root / (f'{view}_{start:04d}_{end:04d}' if args.range else view)
+        stage = render_root / (view + '_scene') / 'animation.usdc'
+        take = stage.with_name('take.txt')
+        if args.range and take.is_file():
+            if take.read_text() != str(output):
+                raise ValueError('choose a fresh render directory for a different capture')
+            camera = 'ReleaseCamera'
+        else:
+            camera = _animation(output/'bundle', stage, view, frames)
+            if args.range:
+                take.write_text(str(output))
+        size = film_size if view == 'film' else tuple(report['resolution'])
+        if end > start:
+            from .look import texture_pages
+            stage = texture_pages(stage, start, end)
+        video = render_usd(stage, folder, start=start, end=end, fps=report['fps'],
+                           environment=stage.with_name('light.usda'), studio_lights=False, texture_streaming=False,
+                           resolution=size, samples=args.samples, denoise=args.denoise,
                            temporal_denoise=args.temporal_denoise,
                            path_tracing_caches=args.path_tracing_caches,
                            camera_name=camera, device=args.device, python=args.python, write_png=True)

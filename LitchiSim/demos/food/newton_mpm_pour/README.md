@@ -19,6 +19,24 @@ must collect at least 35% of the initial mass.
 python -m demos.food.newton_mpm_pour.run --config configs/newton_mpm_pour_split.yaml --headless
 ```
 
+For the gallery film, use a fresh output directory with the OVRTX runtime.
+
+```bash
+litchisim demo render newton-mpm-pour --out "$LITCHI_OUTPUT/service"
+```
+
+The registry selects the split preset. This runs the verified capture below
+and renders the two pours at 1920×1080 and 30 fps. The default film uses
+32 samples, 12 bounces and spatial denoising. The counter, kitchen fittings,
+procedural surface maps and window lights are presentation only.
+The output includes `film/demo.mp4` and the corresponding `film/rgb` frames.
+
+To reuse a verified `cradle_capture` directory with no film yet, add
+`--render-only`. To record first without rendering, use `--capture-only`.
+This route keeps the original every-other-step cadence, water surface and
+service camera sequence. The single-receiver experiment below has separate
+view and surface controls.
+
 The same capture and OVRTX export commands work for the
 [stirred thermal task](../../laboratory/thermal_partial_pour/README.md#stirred-dose)
 by substituting its configuration and a fresh output directory. Set

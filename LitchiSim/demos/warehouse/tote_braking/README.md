@@ -3,6 +3,26 @@
 Run `litchisim run tote-braking --headless` to load the parcel by hand and release the cart.
 The gallery uses [this configuration](../../../configs/tote_loading.yaml).
 
+## Warehouse film
+
+Use a fresh output directory for each command. The default loading film renders
+the whole native 25 Hz recording at 960 × 540 with 32 samples per pixel.
+Use the original size flags for a full HD replay as shown below.
+
+```bash
+litchisim demo render tote-braking --out "$RUN_ROOT/loading"
+litchisim demo render tote-braking --bundle "$RUN_ROOT/loading/bundle" --width 1920 --height 1080 --out "$RUN_ROOT/replay"
+```
+
+The first command writes the verified measurements and pose bundle alongside
+`tote-braking.mp4`. The second reuses those poses without running physics.
+Add `--original-camera` to retain the recorded evaluation view or `--png` to
+keep individual frames in `render/rgb`. The warehouse layer supplies its own
+lights, local material maps and four fixed views. The last view holds the
+whole lane through braking and bumper contact. All map files are generated
+in the output directory. The preloaded comparison keeps its own camera and
+standard lighting.
+
 ## Preloaded comparison
 
 A loaded tote rolls down a six-degree gravity rack, crosses a magnetic brake and meets an elastomer bumper. The observable is its speed at first native bumper contact. The teal carriage, carton and copper fin form one rigid load on an ideal prismatic guide.
@@ -48,7 +68,7 @@ The shared brake law is the same as in the pendulum task.
 ## Load a separate parcel and slide the gate
 
     python -m demos.warehouse.tote_braking.run --config configs/tote_loading.yaml --headless
-    python -m demos.warehouse.tote_braking.render_ovrtx --config configs/tote_loading.yaml --out outputs/loading
+    python -m demos.warehouse.tote_braking.render_ovrtx --config configs/tote_loading.yaml --out "$RUN_ROOT/loading"
 
 This preset equips a seven-axis effort-controlled Panda with a Wuji2
 hand. A separate 120 g free parcel rests on the shelf. The fingers

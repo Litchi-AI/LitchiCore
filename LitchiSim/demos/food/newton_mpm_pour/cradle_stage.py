@@ -15,8 +15,9 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 
+from . import _pantry
 from .cradle_surface import water_surface
-from .ovrtx_contract import validate_glass_exterior
+from .ovrtx_contract import split_service, validate_glass_exterior
 from .scene import _load_glass_visual
 
 
@@ -232,6 +233,15 @@ class ArmView:
                 shade = (0.72, 0.78, 0.81)
         if name in self.station.grip_parts:
             rough = 0.44 if name == "grip" else 0.27
+        if split_service(self.station.cfg):
+            metal = 0.03
+            rough = 0.34
+            if "tip_sensor" in name:
+                shade, rough = (0.022, 0.073, 0.086), 0.61
+            elif name.endswith("_skin") and "abd" not in name:
+                shade, rough = (0.72, 0.72, 0.68), 0.38
+            elif name.endswith("_coupler"):
+                shade, rough, metal = (0.083, 0.194, 0.209), 0.29, 0.69
         if shade not in self.materials:
             self.materials[shade] = _material(
                 self.stage, "ArmFinish" + str(i), shade, rough, metal
@@ -242,12 +252,15 @@ class ArmView:
             # four edges of the molded grip and its overhanging cap.
             fillet = {"grip": 0.0095, "heel": 0.0112, "stem": 0.003, "root": 0.0045}
             mesh = _box(self.station.model.geom_size[i] * 2.0, fillet[name])
-        _mesh(
+        visual = _mesh(
             self.stage,
             path + "/Visual",
             self.materials[shade],
             (mesh.vertices, mesh.faces, mesh.vertex_normals),
         )
+
+        if split_service(self.station.cfg) and min(shade) > 0.5:
+            _pantry.shell(self.stage, self.materials[shade], visual, mesh)
 
     def set(self, q, i):
         import mujoco
@@ -283,6 +296,9 @@ def _glass_view(t, offset):
 
 
 def _arm_camera(stage, cfg, times):
+    if split_service(cfg):
+        return _pantry.camera(stage, times)
+
     def smooth(t, duration):
         u = np.clip(t / duration, 0.0, 1.0)
         return u * u * (3.0 - 2.0 * u)
@@ -454,12 +470,14 @@ class Station:
         self.box(
             (cx, cy, -0.005), (width + 0.002, depth + 0.002, 0.007), "Steel", 0.016
         )
-        self.box(
+        deck = self.box(
             (cx, cy, -0.001),
             (width, depth, 0.002),
             "Enamel" if self.lab else "Steel",
             0.016,
         )
+        if split_service(self.cfg):
+            _pantry.satin(self.stage, deck)
         self.box((cx, cy, -0.048), (width - 0.006, depth - 0.007, 0.004), "Trim", 0.013)
         for a in (-1, 1):
             for b in (-1, 1):
@@ -664,6 +682,12 @@ class Station:
         self.guide_pose(np.r_[self.origin[:2], pose[2], 0, 0, 0, 1], i)
 
     def bench(self):
+        if split_service(self.cfg):
+            self.fixed = self.root + "/Pantry"
+            _pantry.kitchen(self)
+            self.fixed = self.root
+            return
+
         self.box((0.0, 0.0, -0.084), (3.65, 1.93, 0.051), "Table")
         rear = 0.51 if self.hand else 0.0
         self.box((0.0, 0.36 + rear, 0.34), (6.0, 0.04, 1.6), "Wall")
@@ -905,6 +929,23 @@ def export(root: Path, indices=None):
     )
 
 
+def _render_service(root, python, samples, *, resolution=(1920, 1080), write_png=False,
+                    device="cuda:0", max_bounces=12, denoise=True, oidn_library=None):
+    from litchisim.render.ovrtx.stage import render_usd
+
+    capture = json.loads((root / "capture.json").read_text())
+    environment = root / "window.usda"
+    _pantry.lighting(environment, capture["fps"])
+    return render_usd(
+        Path(capture["stage"]), root / "film",
+        start=0, end=capture["frames"] - 1, fps=capture["fps"],
+        resolution=resolution, samples=samples, max_bounces=max_bounces,
+        denoise=denoise, oidn_library=oidn_library, path_tracing_caches=False,
+        texture_streaming=False, write_png=write_png, environment=environment,
+        studio_lights=False, device=device, python=python,
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
@@ -914,7 +955,9 @@ if __name__ == "__main__":
     parser.add_argument("--samples", type=int, default=24)
     args = parser.parse_args()
     export(args.root)
-    if args.python:
+    if args.python and split_service(yaml.safe_load((args.root / "config.yaml").read_text())):
+        _render_service(args.root, args.python.absolute(), args.samples)
+    elif args.python:
         from litchisim.render.ovrtx.stage import render_usd
 
         capture = json.loads((args.root / "capture.json").read_text())

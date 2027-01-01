@@ -66,7 +66,7 @@ def main(argv=None, prog=None):
 
             view = "Wide" if opt.view == "wide" else "ReleaseCamera"
             movie = shoot(
-                d, dest / "film", opt.renderer_python, width=1600, spp=13, view=view
+                d, dest / "film", opt.renderer_python, width=1920, spp=32, view=view
             )
             print(mux(movie, track))
     return 0

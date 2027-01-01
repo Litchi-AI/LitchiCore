@@ -6,12 +6,12 @@ from scipy.signal import find_peaks, lfilter
 RATE = 48000
 
 
-def clicks(a, times):
+def clicks(a, times, fps=25):
     rng = np.random.default_rng(157)
-    track = np.zeros(len(times) * (RATE // 25))
+    track = np.zeros(len(times) * (RATE // fps))
 
     def when(k):
-        return np.interp(a["time"][k], times, np.arange(len(times))) / 25
+        return np.interp(a["time"][k], times, np.arange(len(times))) / fps
 
     def hit(k, amp, pitch, decay, noise):
         if not times[0] <= a["time"][k] <= times[-1]:
@@ -52,7 +52,7 @@ def clicks(a, times):
     # A quiet rustle follows cord load, in playback time.
     u = np.arange(len(track)) / RATE
     trace = np.interp(
-        np.interp(u * 25, np.arange(len(times)), times), a["time"], a["signal"][:, 7]
+        np.interp(u * fps, np.arange(len(times)), times), a["time"], a["signal"][:, 7]
     )
     envelope = lfilter([0.004], [1, -0.996], np.sqrt(trace.clip(min=0)))
     hiss = lfilter([1.0, -0.83], [1.0, -0.26], rng.normal(size=len(u)))

@@ -1,0 +1,40 @@
+mdl 1.6;
+
+// A thin, scattering food film. ST carries the recorded thermal state;
+// all grain is fixed in the griddle's local millimetres.
+import ::df::*;
+import ::math::*;
+import ::state::*;
+import ::tex::*;
+
+export material hot_film(
+    uniform texture_2d grain,
+    uniform bool egg = false
+) = let {
+    float3 field = state::texture_coordinate(0);
+    float heat = math::clamp((field.x - 0.28) / 0.72, 0.0, 1.0);
+    float set = math::clamp(field.y, 0.0, 1.0);
+    float dry = 0.32 * heat + 0.68 * set;
+    float3 local = state::transform_point(state::coordinate_internal, state::coordinate_object, state::position());
+    float2 uv = float2(local.x, local.y) / 0.36 + float2(0.5);
+    float3 crumb = tex::lookup_float3(grain, uv);
+    float ridge = (crumb.x - 0.5) * (0.135 + (egg ? 1.08 : 0.92) * dry);
+    float pores = math::max(0.0, 0.35 - crumb.x) * dry;
+    float3 slope = float3(crumb.y - 0.5, crumb.z - 0.5, 0.0);
+    float3 bump = state::transform_vector(state::coordinate_object, state::coordinate_internal, slope);
+    float3 n = math::normalize(state::normal() + (0.117 + (egg ? 1.03 : 0.84) * dry) * bump);
+    color raw = egg ? color(0.96, 0.415, 0.012) : color(0.87, 0.716, 0.472);
+    color cooked = egg ? color(0.929, 0.705, 0.239) : color(0.579, 0.29, 0.087);
+    color pigment = math::lerp(raw, cooked, math::clamp(dry - 0.27 * ridge, 0.0, 1.0)) *
+                    (1.0 + ridge - 0.6 * pores);
+    float gloss = (egg ? 0.14 : 0.15) + (egg ? 0.28 : 0.43) * dry + 0.10 * ridge;
+    bsdf skin = df::custom_curve_layer(
+        normal_reflectivity: 0.042,
+        grazing_reflectivity: 0.94,
+        layer: df::microfacet_ggx_smith_bsdf(roughness_u: gloss * gloss),
+        base: df::diffuse_reflection_bsdf(tint: pigment)
+    );
+} in material(
+    surface: material_surface(scattering: skin),
+    geometry: material_geometry(normal: n)
+);

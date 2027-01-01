@@ -42,8 +42,14 @@ uv run --locked --group ovrtx --python 3.12 litchisim demo render board-wipe-whi
   --out outputs/board_wipe_whiteboard/run_001
 ```
 
-The run writes `bundle/` and `render/demo.mp4`. Use `--capture-only` to
-export the solved bundle without rendering.
+The run writes `bundle/` and `render/demo.mp4`. The default film uses the
+recorded poses and board and felt maps at 24 fps. Its three static views
+follow the wet line, the central passes and the result. The render-only USD
+layer and procedural finishes are generated under `look/` in the run
+directory. They require no extra assets.
+
+Use `--recorded-camera` to keep the configured single view for comparison.
+Use `--capture-only` to export just the solved bundle.
 
 See the [shared implementation](../_board_wipe/README.md) for configuration and
 model boundaries and [SOURCE.md](../_board_wipe/SOURCE.md) for attribution.

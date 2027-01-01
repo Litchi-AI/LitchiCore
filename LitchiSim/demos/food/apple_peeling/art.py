@@ -2,66 +2,61 @@
 
 from math import pi
 
+import bpy
 import numpy as np
 
+from demos._bimanual import studio
 from demos._bimanual import visual as vv
 from demos._bimanual.studio import frame, pose_robot, setup_robot, view
-from demos._bimanual.visual import (
-    box,
-    col,
-    cyl,
-    link,
-    mat,
-    mesh,
-    metal,
-    node,
-    orange,
-    quads,
-    rubber,
-    sm,
-    texture,
-    tube,
-)
+from demos._bimanual.visual import box, cyl, mesh, quads, sm, tube
+
+from . import kitchen, surfaces
+
+# Stem direction in the chart of the blade path.
+POLE = np.array([np.cos(-0.63) * np.cos(0.48), np.sin(-0.63) * np.cos(0.48), np.sin(0.48)])
 
 
 def setup(d):
-    global red, pulp, stem, handle, chrome
-    setup_robot(d, True)
-    red = texture(
-        mat("fruit", "d72c26", 0.27, 0.03, 0.25),
-        "780512",
-        "ff9851",
-        (0.235, 0.22, 0.037),
-        0.011,
-        4,
-        "rest",
-    )
-    ramp = next(k for k in red.node_tree.nodes if k.type == "VALTORGB")
-    ramp.color_ramp.elements.new(0.54).color = col("df1d25")
-    attr = node(red, "Attribute")
-    attr.attribute_name = "rest"
-    vor = node(red, "TexVoronoi")
-    vor.inputs["Scale"].default_value = 0.41
-    link(red, attr.outputs["Vector"], vor.inputs["Vector"])
-    dots = node(red, "ValToRGB")
-    dots.color_ramp.elements[0].position = 0.043
-    dots.color_ramp.elements[1].position = 0.099
-    link(red, vor.outputs["Distance"], dots.inputs[0])
-    mx = node(red, "MixRGB")
-    mx.inputs[1].default_value = col("ffcb75")
-    link(red, dots.outputs[0], mx.inputs[0])
-    link(red, ramp.outputs[0], mx.inputs[2])
-    link(
-        red,
-        mx.outputs[0],
-        red.node_tree.nodes.get("Principled BSDF").inputs["Base Color"],
-    )
-    pulp = texture(
-        mat("ivory", "ffe7ae", 0.46), "eed090", "fff5c9", (59, 59, 66), 0.055
-    )
-    stem = mat("stem", "62401e")
-    handle = mat("acetal", "176665", 0.33, 0.09)
-    chrome = mat("steel", "d1d5da", 0.21, 0.78)
+    global red, pulp, stem, handle, chrome, ferrule, grip
+    setup_robot(d)
+    # The shared bench and studio lights give way to the fruit counter.
+    for ob in list(bpy.data.objects):
+        if ob.type == "LIGHT" or ob.data.materials[0].name == "counter":
+            bpy.data.objects.remove(ob, do_unlink=True)
+    finish_robot()
+    basis = d["skinbasis"]
+    axis = POLE @ basis
+    east = np.cross(axis, basis[2])
+    east /= np.linalg.norm(east)
+    north = np.cross(axis, east)
+    red = surfaces.apple_skin(axis, east, north)
+    pulp = surfaces.apple_flesh()
+    stem = surfaces.bark()
+    handle = surfaces.plastic("handle", "25483f", "345a4f", 0.5, 0.05)
+    chrome = surfaces.steel("blade steel", 0.32, "dcdedf", (0.14, 30, 0.14), 0.6)
+    ferrule = surfaces.steel("ferrule", 0.27, along=(0.2, 14, 14))
+    grip = surfaces.silicone("grip", "17191b", "202326")
+    kitchen.build(red, pulp, np.stack([east, north, axis]))
+
+    scene = vv.sc
+    scene.cycles.max_bounces = 8
+    scene.cycles.use_light_tree = True
+    scene.view_settings.exposure = 0.2
+    if not (vv.wide_view or vv.detail_view):
+        scene.render.resolution_y = 2 * round(scene.render.resolution_x * 9 / 32)
+
+
+def finish_robot():
+    """Resurface the shared robot meshes in place and keep their machined edges crisp."""
+    for ob, _ in studio.hands:
+        ob.data.set_sharp_from_angle(angle=0.6)
+    of = bpy.data.materials
+    surfaces.plastic("", "101214", "191c1f", 0.44, 0.02, material=of["graphite"], Metallic=0.0)
+    surfaces.plastic("", "1b1e22", "262a2f", 0.4, 0.015, material=of["base"], Metallic=0.2)
+    shell = of["ceramic shell"]
+    surfaces.plastic("", "cfd0cc", "dcdcd7", 0.36, 0.01, 0.12, material=shell, Metallic=0.0)
+    surfaces.silicone("", "3b3f42", "505457", of["pad"])
+    surfaces.steel("", 0.33, "c4c6c7", (30, 0.5, 0.5), 0.35, of["aluminium"])
 
 
 def skin(v, rest, faces, mat0=None):
@@ -86,6 +81,7 @@ def skin(v, rest, faces, mat0=None):
     cap.thickness = 1.47
     cap.material_offset_rim = 1
     cap.material_offset = 1
+    return ob
 
 
 def draw(d, i, t):
@@ -101,10 +97,7 @@ def draw(d, i, t):
             (np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), np.sin(b)), axis=-1
         )
         # Fruit stem depression and calyx, kept clear of the blade track.
-        pole = np.array(
-            [np.cos(-0.63) * np.cos(0.48), np.sin(-0.63) * np.cos(0.48), np.sin(0.48)]
-        )
-        co = uvw @ pole
+        co = uvw @ POLE
         return (uvw @ B) * (
             R
             - 5.8 * np.exp(-109.0 * np.maximum(0.0, 1 - co))
@@ -113,7 +106,7 @@ def draw(d, i, t):
 
     with frame(d, i, "apple") as fruit:
         tip = surf(-0.63, 0.48, 42.85)
-        tube(
+        stalk = tube(
             [
                 tip * 0.99,
                 tip * 1.12,
@@ -123,15 +116,16 @@ def draw(d, i, t):
             1.72,
             stem,
         )
+        stalk.data.splines[0].points.foreach_set("radius", (1.0, 0.8, 0.86, 1.2))
         N = 168
         J = 81
         aa = np.linspace(0.0, 2 * pi, 126)[:, None]
         bb = np.linspace(-pi / 2.0, pi / 2.0, 85)[None, :]
-        mesh(
-            surf(aa, bb, 41.38).reshape(-1, 3),
-            np.asarray(quads(len(aa), 85, False))[:, ::-1],
-            pulp,
-        )
+        v = surf(aa, bb, 41.38).reshape(-1, 3)
+        flesh = mesh(v, np.asarray(quads(len(aa), 85, False))[:, ::-1], pulp)
+        kitchen.tag(flesh, "rest", v)
+        mid = np.interp(aa, np.r_[ph, 2 * pi], np.r_[lat, lat[0]])
+        kitchen.tag(flesh, "track", along(aa, bb - mid))
         # A chart centred on the measured trace, joined to the uncut hemisphere.
         a = np.r_[ph, np.linspace(ph[-1], 2 * pi, N - len(ph) + 2)[1:-1]]
         mid = np.interp(a, np.r_[ph, 2 * pi], np.r_[lat, lat[0]])
@@ -147,7 +141,8 @@ def draw(d, i, t):
         keep = np.ones((N, J - 1), bool)
         keep[: max(0, f - 1), 36:44] = False
         v = surf(a[:, None], bb, 42.85)
-        skin(v, v, grid[keep][:, ::-1])
+        rind = skin(v, v, grid[keep][:, ::-1])
+        kitchen.tag(rind, "track", along(a[:, None], bb - mid[:, None]))
     if f > 1:
         stop = min(f + 1, len(ph))
         q = d["skin"][i, :stop] * 1000
@@ -165,17 +160,18 @@ def draw(d, i, t):
         if f < stop:
             v[-1] = rest[-1] @ fruit.M.T + fruit.p
         v[:, :, 2] = np.maximum(0.16, v[:, :, 2])
-        skin(v, rest, np.asarray(quads(stop, 9, False))[:, ::-1])
+        peel = skin(v, rest, np.asarray(quads(stop, 9, False))[:, ::-1])
+        kitchen.tag(peel, "track", along(ph[:stop, None], u / 42.1))
     with frame(d, i, "peeler"):
-        cyl((11, 0, 13), (65, 0, 13), 2, metal, 40, 0.35)
-        cyl((47, 0, 13), (66, 0, 13), 5.6, chrome, 46, 0.73)
+        cyl((11, 0, 13), (65, 0, 13), 2, ferrule, 40, 0.35)
+        cyl((47, 0, 13), (66, 0, 13), 5.6, ferrule, 46, 0.73)
         for sg in [-1, 1]:
             cyl((11, 0, 13), (0.6, sg * 9, 1.2), 0.95, chrome)
-            cyl((0, sg * 7.9, 0), (0, sg * 9.6, 0), 1.6, metal)
+            cyl((0, sg * 7.9, 0), (0, sg * 9.6, 0), 1.6, ferrule)
         box((88, 0, 13), (46, 18, 26), handle, 4.1, (0.15, 0, 0))
-        box((69, 0, 13), (3, 18.1, 26.1), orange, 1.2, (0.15, 0, 0))
+        box((69, 0, 13), (3, 18.1, 26.1), ferrule, 1.2, (0.15, 0, 0))
         for k in range(4):
-            box((94 + k * 2.5, 0, 13), (1, 18.13, 26.13), rubber, 0.45, (0.15, 0, 0))
+            box((94 + k * 2.5, 0, 13), (1, 18.13, 26.13), grip, 0.45, (0.15, 0, 0))
     with frame(d, i, "blade"):
         v = [
             (x, y, z)
@@ -197,19 +193,33 @@ def draw(d, i, t):
             0.11,
         )
         cyl((0, -8.8, 0), (0, 8.8, 0), 0.34, chrome)
-    zoom = sm(0.14, 1.36, t)
-    h = sm(1.13, 4.6, t)
-    down = sm(4.09, 5.21, t)
-    if vv.detail_view:
+    if vv.wide_view or vv.detail_view:
         view((18, -6, 224), (270, -502, 420), 168)
     else:
-        orbit = sm(1.04, 3.35, t)
-        view(
-            (18 + 7 * h, -6, 211 + 13 * zoom - 88 * down),
-            (
-                161 + 151 * orbit,
-                399 - 194 * orbit + 162 * down,
-                457 + 93 * orbit - 227 * down,
-            ),
-            352 - 182 * zoom + 205 * down,
-        )
+        film(d, i, t)
+
+
+def along(phase, latitude):
+    """Millimetres along and across the blade path."""
+    s, u = np.broadcast_arrays(phase * 42.1, latitude * 42.1)
+    return np.stack([s, u, 0 * s], -1).reshape(-1, 3)
+
+
+def film(d, i, t):
+    """One continuous 50 mm take: settle on the cut, follow the blade, show the strip."""
+    near, orbit, back = sm(0.1, 1.35, t), sm(0.9, 3.7, t), sm(4.0, 5.0, t)
+    target = np.array([10 + 8 * orbit + 8 * back, -6, 196 + 20 * near - 92 * back])
+    turn = np.radians(24 + 34 * orbit - 12 * back)
+    rise = np.radians(22 + 20 * near - 18 * back)
+    distance = 560 - 215 * near + 365 * back
+    toward = np.array(
+        [np.sin(turn) * np.cos(rise), np.cos(turn) * np.cos(rise), np.sin(rise)]
+    )
+    lens = vv.camera(target + distance * toward, target, 0.72 * distance, False).data
+    blade = d["pos"][i, d["names"].tolist().index("blade")] * 1000
+    focus = vv.mix(blade, target + 34 * toward, back)
+    lens.dof.use_dof = True
+    lens.dof.focus_distance = distance + (target - focus) @ toward
+    # Cycles reads the lens in metres while this scene is in millimetres.
+    lens.dof.aperture_fstop = 0.011
+    lens.dof.aperture_blades = 9

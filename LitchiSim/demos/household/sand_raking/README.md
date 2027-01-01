@@ -15,13 +15,19 @@ litchisim demo assets sand-raking --verify
 litchisim run sand-raking --record "$LITCHI_OUTPUT/rake"
 python -m demos.household.sand_raking.verify "$LITCHI_OUTPUT/rake"
 litchisim run sand-raking --num-envs 4096 --spread
-litchisim run sand-raking --view hands --out "$LITCHI_OUTPUT/rake-film"
+litchisim run sand-raking --view hands --out "$LITCHI_OUTPUT/rake-hands"
+litchisim run sand-raking --view film --width 1920 --height 1080 --samples 64 \
+  --out "$LITCHI_OUTPUT/rake-film"
 ```
 
 Set `OVRTX_PYTHON` or `--ovrtx-python` for rendering. The `hands` camera
 frames the tray from above. The `close` view shows the ridges at a low
-angle and `overview` includes the robot. The surface mesh is reconstructed
-from the measured bed at each frame. Texture grain is optical.
+angle and `overview` includes the robot. `film` keeps `hands` for the first
+pass, then cuts at 3.16 s to a low front camera that sees all five teeth
+enter the sand beside the lantern. The surface mesh is reconstructed from
+the measured bed at each frame. Texture grain is optical. The room in
+[room.py](room.py) and the finishes in [finishes.py](finishes.py) are
+render-only and generated with the film, so no texture files are stored.
 
 ## Mechanics
 

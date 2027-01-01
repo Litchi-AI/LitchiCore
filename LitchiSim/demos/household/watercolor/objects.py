@@ -1,22 +1,69 @@
 """A half-pan set, blotter, cup and one free brush. Positions in millimetres."""
 
+from pathlib import Path
+
 import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
 from pxr import Gf
 
 from demos.household.bead_sweeping.tools import panels, rounded
 from demos.household.courier_bag.export_replay import _points
 from demos.household.toothpaste.objects import finish, lathe, profile
 
-from .appearance import COLOURS, linear
+from .appearance import COLOURS, coordinates, detail, encode, linear, relief, texture
 from .scene import WELLS, M
 from .tufts import COUNT, SOCKETS, TIPS, beam
 
 CHARCOAL = linear("29272c")
-GOLD = linear("d7a456")
-BLUE = linear("153b84")
+GOLD = linear("cea771")
+BLUE = linear("123c58")
+
+
+def _paint_cakes(sc, cuts, faces):
+    """Irregular gum arabic sheen and a darker, pitted rim on each used pan."""
+    rng = np.random.default_rng(628)
+    side = 192
+    y, x = np.mgrid[:side, :side] / side * 18 - 9
+    patches = []
+    for i, value in enumerate(COLOURS):
+        grain = rng.standard_normal(x.shape)
+        blotch = gaussian_filter(grain, 7) * 23
+        fine = gaussian_filter(grain, 1.4) * 4.9
+        a, b = rng.uniform(-1.2, 1.2, 2)
+        radial = np.hypot(x, y) + 0.14 * fine + 0.22 * blotch
+        lip = np.clip((radial - 6.9) * 0.85, 0, 1)
+        wear = np.hypot(x - a, y - b) + 0.61 * blotch + 0.11 * fine
+        pool = np.clip((rng.uniform(4.0, 6.6) - wear) * 2.5, 0, 1)
+        brush = np.cos(12 * wear + 2.3 * fine)
+        tint = 0.75 + 0.11 * blotch + 0.052 * fine + 0.032 * brush - 0.29 * lip
+        pigment = tint[..., None] * linear(value)
+        rough = 0.4 - 0.27 * pool + 0.07 * lip + 0.032 * fine
+        pores = (0.14 * grain + 0.22 * fine + 0.027 * brush) * (1 - 0.85 * pool)
+        patches.append(np.dstack((pigment, relief(pores, 0.42), rough)))
+    surface = np.vstack([np.hstack(patches[i:i + 10]) for i in range(0, 50, 10)])
+    folder = Path(sc.s.GetRootLayer().realPath).parent
+    encode(folder / "cake_diffuseColor.png", surface[..., :3])
+    uv = np.vstack([
+        (part[:, :2] / 18 + 0.5 + [i % 10, i // 10]) / [10, 5]
+        for i, part in enumerate(cuts)
+    ])
+    points = np.vstack([p + w * [1, 1, 0] for p, w in zip(cuts, WELLS, strict=True)])
+    tris = np.vstack([faces + i * len(p) for i, p in enumerate(cuts)])
+    c = linear("742253")
+    mesh = sc.geo(points * M, tris, c, "cake", sc.parent, smooth=True)
+    texture(sc, mesh, uv, "cake", c, 0.24).Set("./cake_diffuseColor.png")
+    for channel, pixels in (("normal", surface[..., 3:6]), ("roughness", surface[..., 6])):
+        filename = f"cake_{channel}.png"
+        Image.fromarray(np.uint8(255 * pixels[::-1].clip(0, 1))).save(folder / filename, compress_level=1)
+        detail(sc, c, "cake", channel, filename)
 
 
 def palette(sc):
+    _palette(sc, textured=False)
+
+
+def _palette(sc, *, textured):
     sc.parent = sc.anchor(sc.m.body("tray").id)
     rounded(sc, [0, 0, -0.9], [206, 108, 9.2], 10.0, CHARCOAL, bevel=1.8)
     rounded(sc, [0, 0, 3.8], [205, 107, 2.8], 10.0, linear("18181d"), bevel=0.8)
@@ -25,6 +72,7 @@ def palette(sc):
     rng = np.random.default_rng(916)
     n = 56
     theta = 2 * np.pi * np.arange(n) / n
+    cuts = []
     for i, p in enumerate(WELLS):
         o = p * [1, 1, 0]
         # Raised moulded lip and slightly worn, concave watercolour cake.
@@ -53,11 +101,16 @@ def palette(sc):
             + 0.019 * rng.standard_normal((len(radii), n))
         )
         cut = np.stack([radii * np.cos(theta), radii * np.sin(theta), height], axis=2)
-        c = linear(COLOURS[i])
-        sc.mesh(
-            (cut.reshape(-1, 3) + o) * M, panels(len(cut), n), c, "cake", smooth=True
-        )
-        finish(sc, c, "cake", 0.36)
+        if textured:
+            cuts.append(cut.reshape(-1, 3))
+        else:
+            c = linear(COLOURS[i])
+            sc.mesh(
+                (cut.reshape(-1, 3) + o) * M, panels(len(cut), n), c, "cake", smooth=True
+            )
+            finish(sc, c, "cake", 0.36)
+    if textured:
+        _paint_cakes(sc, cuts, panels(len(cut), n))
     for x in (-76, 76):
         sc.disk([x * M, 0.053, 0.0033], 0.003, 0.032, CHARCOAL, "rubber", "x")
 
@@ -83,7 +136,9 @@ def utensils(sc, clean=False):
         white,
         2,
     )
-    sc.disk([0, 0, 0.048], 0.0297, 0.002, linear("978474"), "screen")
+    water = linear("565e53")
+    sc.disk([0, 0, 0.048], 0.0297, 0.002, water, "rinse")
+    finish(sc, water, "rinse", 0.065)
     sc.parent = sc.anchor(sc.m.body("blotter").id)
     for i in range(3):
         rounded(
@@ -161,7 +216,7 @@ def handle(sc):
             "metal",
             smooth=True,
         )
-    finish(sc, GOLD, "metal", 0.225)
+    finish(sc, GOLD, "metal", 0.185).GetInput("metallic").Set(0.9)
 
 
 def hair(sc, young, bend, amount, pan, mixture=None):
@@ -194,6 +249,18 @@ def hair(sc, young, bend, amount, pan, mixture=None):
             * radius[None, :, None, None]
             * direction[None, None, :, :]
         )
+        if mixture is not None:
+            # Anchor longitudinal grooves to the same rings as the recorded bend.
+            u = np.linspace(0, 1, len(s))[:, None] * np.ones(n)
+            uv = np.stack((u, (u * 0 + np.cos(theta)) * 0.45 + 0.5), axis=-1)
+            coordinates(sc, part, np.tile(uv.reshape(-1, 2), (len(which), 1)), "hair", c)
+            if group == 0:
+                raw = np.random.default_rng(206).normal(size=(96, 768))
+                strand = gaussian_filter(raw, (0.65, 21))
+                normal = relief(strand / strand.std(), 0.19)
+                folder = Path(sc.s.GetRootLayer().realPath).parent
+                Image.fromarray(np.uint8(255 * normal[::-1])).save(folder / "fibre_normal.png")
+            detail(sc, c, "hair", "normal", "fibre_normal.png")
         old = None
         for k, df in enumerate(bend):
             if mixture is None:
@@ -201,7 +268,8 @@ def hair(sc, young, bend, amount, pan, mixture=None):
             else:
                 wet = 0.97 * (1 - np.exp(-amount[k] / 6.0e-9))
                 color = mixture[k]
-            value = base * (1.0 - wet) + color * wet * (0.32 + group * 0.055)
+                surf.GetInput("roughness").Set(float(0.42 - 0.205 * wet), k)
+            value = base * (1.0 - wet) + color * wet * (0.25 + group * 0.098)
             surf.GetInput("diffuseColor").Set(Gf.Vec3f(*value.tolist()), k)
             if (
                 old is not None

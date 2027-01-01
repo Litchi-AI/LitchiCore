@@ -1,275 +1,156 @@
-"""Ceramic glaze, unglazed fracture surfaces, a moulded mallet and milled coins."""
+"""Photographic film of a recorded strike: the mallet, the money, the cameras and the edit.
 
-import json
+The record is replayed as it is. This file, glaze.py, room.py and textures.py decide only how it looks.
+"""
+
+import shutil
+from pathlib import Path
 
 import numpy as np
-import trimesh as tm
-from pxr import UsdGeom
-from scipy.spatial.transform import Rotation
+from PIL import Image
+from pxr import Sdf, UsdShade
+from scipy.interpolate import PchipInterpolator
 
-from demos.household.bead_sweeping.tools import panels
-from demos.household.watercolor.lighting import render_study
-from demos.industrial.measure_board.finishes import Shop, lighting
-from demos.industrial.measure_board.surfaces import BENCH
-from litchisim.render.ovrtx.workshop import matrix, verts
+from demos.industrial.insole_trimming.replay import CARBON, CERAMIC, RUBBER, STEEL, Replay
+from litchisim.render.finish import encode_frames, encoded, linear
+from litchisim.render.ovrtx.film import film_camera, omni_surface, write_mesh
+from litchisim.render.ovrtx.solids import Part, creased, merge, rounded_box, unit
+from litchisim.render.ovrtx.solids import lathe as revolve
+from litchisim.render.ovrtx.stage import render_usd
+from litchisim.render.ovrtx.usd import set_mdl_surface
+from litchisim.render.ovrtx.workshop import Workshop
 
+from . import glaze, room, textures
+from .glaze import ceramic, covers, details, shell_surface  # noqa: F401
 from .scene import HEAD, MONEY, RADIUS, M, model
 from .simulate import FPS
-from .vessel import AXES, FEATURES, MID, WALL, Piece, incidence, unit
 
-PINK = (0.895, 0.277, 0.337)
-ROSE = (0.74, 0.114, 0.172)
-BISQUE = (0.86, 0.764, 0.648)
-INK = (0.021, 0.009, 0.012)
-GOLD = (0.882, 0.512, 0.126)
-SILVER = (0.698, 0.697, 0.644)
-CORK = (0.419, 0.189, 0.071)
-GRIP = (0.014, 0.019, 0.024)
-BAND = (0.065, 0.135, 0.168)
+RATE = 25
+PASS = 32  # samples the renderer takes at once; some links coming to rest restart a second pass for ever
+LEAD = 16  # recorded moments rendered before each shot and dropped, while the renderer settles
+SOURCE = Path(__file__).resolve().with_name("finish.mdl")
 
 
-def shell_surface(sc, piece):
-    # Only the actual free edges get an unglazed rim, never the integration grid.
-    xyz = []
-    tri = []
-    for f in piece.faces:
-        j = len(xyz)
-        xyz.extend(f)
-        tri.extend([[j, j + i - 1, j + i] for i in range(2, len(f))])
-    v, f = np.asarray(xyz), np.asarray(tri)
-    for _ in range(2):
-        v, f = tm.remesh.subdivide(v, f)
-    rays = unit(v / MID)
-    for side, radius, col in ((1, AXES, PINK), (-1, AXES - WALL, BISQUE)):
-        v = (rays * radius - piece.com) * M
-        mesh = sc.geo(v, f[:, ::side], col, "", sc.parent)
-        mesh.SetNormalsInterpolation("vertex")
-        mesh.CreateNormalsAttr(verts(side * unit(rays / radius)))
-    _, outline = incidence(piece.faces)
-    edges = np.array([[a, b] for _, a, b in outline])
-    if len(edges):
-        u = np.linspace(0.0, 1.0, 5)[None, :, None]
-        points = unit((edges[:, 0, None, :] * (1 - u) + edges[:, 1, None, :] * u) / MID)
-        wall = np.concatenate((points * (AXES - WALL), points * AXES), axis=1)
-        links = np.array(
-            [[[j, j + 1, j + 6], [j, j + 6, j + 5]] for j in range(4)]
-        ).reshape(-1, 3)
-        f = (np.arange(len(edges))[:, None, None] * 10 + links).reshape(-1, 3)
-        sc.mesh(
-            (wall.reshape(-1, 3) - piece.com) * M, f, (0.825, 0.704, 0.578), "rubber"
-        )
+class Film(Replay):
+    """Recorded poses and the manufacturer's robot meshes, with photographic materials."""
+
+    def __init__(self, path, m, poses):
+        Workshop.__init__(self, path, len(poses))
+        self.m, self.poses, self.fps = m, poses, float(RATE)
+        self.s.SetDefaultPrim(self.s.GetPrimAtPath("/World"))
+        self.looks = {}
+        self.coat = "broken"  # glaze of the fragment being drawn
+
+    def map(self, name):
+        return Path("maps", name if "." in name else f"{name}.png")
+
+    def local(self, name):
+        """Anchor assets at this layer, so the film folder can move."""
+        shader = UsdShade.Shader.Get(self.s, f"/World/Looks/{name}/Surface")
+        for value in shader.GetInputs():
+            if value.GetTypeName() == Sdf.ValueTypeNames.Asset:
+                value.Set(Sdf.AssetPath("./" + value.Get().path))
+
+    def look(self, name, **inputs):
+        inputs = dict(diffuse_reflection_weight=1.0) | inputs
+        self.looks[name] = omni_surface(self.s, f"/World/Looks/{name}", **inputs)
+        self.local(name)
+
+    def finish(self, name, **inputs):
+        self.looks[name] = UsdShade.Material.Define(self.s, f"/World/Looks/{name}")
+        set_mdl_surface(self.looks[name], f"/World/Looks/{name}/Surface", "./finish.mdl", "Finish", inputs)
+
+    def put(self, path, part, look, tile=1.0):
+        return write_mesh(self.s, path, *part, self.looks[look], tile=tile)
+
+    def geo(self, v, f, color, finish, parent, smooth=False):
+        self.count += 1
+        look = {CERAMIC: "shell", CARBON: "carbon", STEEL: "steel", RUBBER: "pad"}[color]
+        return self.put(f"{parent}/mesh{self.count}", creased(v, f), look)
+
+    def robots(self):
+        self.finish("shell", base_color=(0.60, 0.61, 0.60), roughness=0.34, smudge=0.10, smudge_frequency=45.0,
+                    mottle=0.035, relief_strength=0.03, relief_frequency=2600.0)
+        self.finish("carbon", base_color=(0.022, 0.024, 0.027), roughness=0.42, smudge=0.10, mottle=0.12,
+                    relief_strength=0.06, relief_frequency=2400.0)
+        self.finish("steel", base_color=(0.56, 0.57, 0.58), roughness=0.28, metalness=1.0, smudge=0.08)
+        self.finish("pad", base_color=(0.030, 0.034, 0.040), roughness=0.62, specular=0.6, smudge=0.10)
+        super().robots()
 
 
-def ceramic(sc, data, frames):
-    for paint in (PINK, ROSE, INK):
-        sc.finishes[paint, ""] = (0.089, {"rough": 0.195, "coat": 0.39})
-    tracks = data["ceramic"][frames]
-    for i, record in enumerate(json.loads(str(data["mesh"]))):
-        q = tracks[:, i]
-        alive = np.linalg.norm(q[:, 3:], axis=1) > 0.5
-        if not alive.any():
-            continue
-        piece = Piece([np.array(f) for f in record["faces"]], record["trim"])
-        sc.parent = f"/World/Pottery{i}"
-        xform = UsdGeom.Xform.Define(sc.s, sc.parent)
-        visible = xform.CreateVisibilityAttr()
-        op = xform.AddTransformOp()
-        for j, row in enumerate(q):
-            visible.Set("inherited" if alive[j] else "invisible", j)
-            if alive[j]:
-                R = Rotation.from_quat(row[[4, 5, 6, 3]]).as_matrix()
-                op.Set(matrix(R, row[:3]), j)
-        shell_surface(sc, piece)
-        details(sc, piece)
-
-
-def covers(piece, ray):
-    # Test a painted feature against the surviving portion of the shell.
-    for polygon in piece.faces:
-        sides = np.cross(polygon, np.roll(polygon, -1, axis=0)) @ ray
-        if min(sides) >= -1.0e-9:
-            return True
-    return False
-
-
-def details(sc, piece):
-    ball = tm.creation.icosphere(subdivisions=4)
-
-    def oval(pos, size, col, *, patch=None, spin=None, taper=0):
-        v = np.array(ball.vertices)
-        v[:, :2] *= 1 - taper * v[:, 2, None]
-        v *= np.array(size)
-        if spin is not None:
-            v = v @ spin.T
-        parent = sc.parent
-        points = (v + pos - piece.com) * M
-        faces = ball.faces
-        if patch is None and col in (PINK, ROSE):
-            # Unpainted inner faces of the moulded appendages.
-            plain = np.linalg.norm(((v + pos) / AXES)[faces].mean(1), axis=1) < 0.982
-            if plain.any():
-                sc.mesh(points, faces[plain], BISQUE, "", parent, smooth=True)
-                faces = faces[~plain]
-        sc.mesh(points, faces, col, "", parent, smooth=True)
-
-    for ix in piece.trim:
-        kind, p, r, _ = FEATURES[ix]
-        if kind == "ear":
-            sign = np.sign(p[0])
-            spin = Rotation.from_euler("y", sign * 0.24).as_matrix()
-            oval(p, [11.0, 9.0, 16.7], PINK, spin=spin, taper=0.43)
-            oval(
-                np.array(p) + [0, -5.3, 1.4],
-                [8.0, 4.5, 12.8],
-                ROSE,
-                patch=True,
-                spin=spin,
-                taper=0.43,
-            )
-        elif kind == "snout":
-            oval(p, r, ROSE)
-            for a in [-1, 1]:
-                oval(
-                    [7.3 * a, -84.0, -2.8],
-                    [2.6, 1.0, 4.35],
-                    (0.15, 0.018, 0.026),
-                    patch=True,
-                )
-        else:
-            oval(p, r, PINK)
-
-    for a in [-1, 1]:
-        x, z = 22.0 * a, 12.0
-        y = -AXES[1] * np.sqrt(1 - (x / AXES[0]) ** 2 - (z / AXES[2]) ** 2)
-        p = np.array([x, y, z])
-        if not covers(piece, p):
-            continue
-        oval(p, [4.4, 4.0, 5.05], INK)
-        oval(
-            p + [-0.93, -3.46, 1.65],
-            [1.16, 0.6, 1.13],
-            (0.945, 0.957, 0.93),
-            patch=True,
-        )
+def disc(rx, ry, z, sign):
+    a = np.linspace(0, 2 * np.pi, 65)
+    v = np.vstack([[0, 0, z], np.c_[rx * np.cos(a), ry * np.sin(a), np.full(65, z)]])
+    f = np.c_[np.zeros(64, int), np.arange(64) + 1, np.arange(64) + 2][:, ::sign]
+    return Part(v * M, f, np.tile([0, 0, float(sign)], (66, 1)), v[:, :2] / 24 + 0.5)
 
 
 def lathe(sc, rows, col, finish="", axis=2, n=64):
-    a = np.arange(n) * 2 * np.pi / n
-    v = np.vstack(
-        [np.c_[x * np.cos(a), y * np.sin(a), np.full(n, z)] for z, x, y in rows]
-    )
-    if axis == 0:
-        v = v[:, [2, 0, 1]] + [0, 0, 29.5]
-    sc.mesh(v * M, panels(len(rows), n, caps=True), col, finish, smooth=True)
+    """Turn (height, half width, half depth) rows in mm, in the look ``col`` with its grain lengthwise.
+
+    ``finish`` is the look of the two flat ends; without it the part stays open. ``axis`` 0 lies along the head.
+    """
+    z, a, b = np.array(rows, float).T
+    part = revolve(np.c_[a, z], n)
+    ratio = np.interp(part.v[:, 2], z, b / a)
+    stretch = np.stack([np.ones_like(ratio), ratio, np.ones_like(ratio)], 1)
+    part = Part(part.v * stretch * M, part.f, unit(part.n / stretch), part.uv[:, ::-1] * M)
+    turn = np.array([[0.0, 0, 1], [1, 0, 0], [0, 1, 0]]) if axis == 0 else np.eye(3)
+    at = [0, 0, 29.5 * M if axis == 0 else 0.0]
+    sc.count += 1
+    path = f"{sc.parent}/turned{sc.count}"
+    sc.put(path, part.moved(at, turn), col, (0.19, 2 * np.pi * a.max() * M))
+    if finish:
+        ends = merge(disc(a[k], b[k], z[k], sign) for k, sign in ((0, -1), (-1, 1)))
+        sc.put(f"{path}ends", ends.moved(at, turn), finish)
 
 
 def hammer(sc):
     sc.parent = sc.anchor(sc.m.body("hammer").id)
-    sc.finishes[GRIP, "rubber"] = (0.069, {"maps": "mould", "rough": 0.525})
-    sc.finishes[CORK, ""] = (0.285, {"maps": "oak", "rough": 0.48})
-    lathe(
-        sc, [(x, r, r) for x, r in [(-46, 22.1), *HEAD, (48, 22.0)]], GRIP, "rubber", 0
-    )
-    for x in [-32.0, 32.0]:
-        lathe(
-            sc,
-            [(x + u, r, r) for u, r in [(-1, 25.4), (0, 25.7), (0.9, 25.4)]],
-            GRIP,
-            "rubber",
-            0,
-        )
-    lathe(
-        sc,
-        [
-            (0, 11, 9),
-            (7, 12, 9.8),
-            (52, 13, 10),
-            (65, 11.8, 9),
-            (125, 10.1, 8.7),
-            (163, 14, 13),
-            (170, 14, 13),
-        ],
-        CORK,
-    )
-    lathe(
-        sc,
-        [
-            (159, 12, 10.4),
-            (161, 16, 14.0),
-            (165, 18, 16.7),
-            (173, 17.7, 16.3),
-            (227, 17.8, 16.4),
-            (262, 17.6, 16.0),
-            (271, 19.2, 17.8),
-            (275, 18, 17),
-            (276, 16.0, 15.0),
-        ],
-        GRIP,
-        "rubber",
-    )
+    sc.finish("rubber", base_color=(0.020, 0.020, 0.021), roughness=0.50, specular=0.8, smudge=0.17,
+              smudge_frequency=110.0, mottle=0.30, mottle_frequency=70.0, relief_strength=0.22,
+              relief_frequency=1800.0)
+    sc.finish("grip", base_color=(0.017, 0.020, 0.024), roughness=0.60, specular=0.6, smudge=0.10,
+              relief_strength=0.9, relief_frequency=1300.0)
+    sc.finish("band", base_color=(0.045, 0.110, 0.140), roughness=0.45, smudge=0.08)
+    sc.look("hickory", diffuse_reflection_color_image=sc.map("oak_albedo.jpg"), diffuse_reflection_weight=0.72,
+            specular_reflection_weight=0.8, specular_reflection_roughness=0.40,
+            geometry_normal_image=sc.map("oak_normal.jpg"))
+    sc.look("end", diffuse_reflection_color_image=sc.map("end_color"), specular_reflection_weight=0.4,
+            specular_reflection_roughness=0.6)
+    lathe(sc, [(x, r, r) for x, r in [(-46, 22.1), *HEAD, (48, 22.0)]], "rubber", "rubber", 0, 96)
+    for x in (-32.0, 32.0):
+        lathe(sc, [(x - 1, 25.3, 25.3), (x, 25.7, 25.7), (x + 0.9, 25.3, 25.3)], "rubber", axis=0, n=96)
+    lathe(sc, [(0, 10.1, 8.1), (0.7, 11, 9), (7, 12, 9.8), (52, 13, 10), (65, 11.8, 9), (125, 10.1, 8.7),
+               (163, 14, 13), (170, 14, 13)], "hickory", "end", n=96)
+    lathe(sc, [(159, 12, 10.4), (161, 16, 14.0), (165, 18, 16.7), (173, 17.7, 16.3), (227, 17.8, 16.4),
+               (262, 17.6, 16.0), (271, 19.2, 17.8), (275, 18, 17), (276, 16.0, 15.0)], "grip", "grip", n=96)
     for z in (166, 169, 266):
-        lathe(
-            sc,
-            [
-                (z, 17.6, 16.1),
-                (z + 0.25, 18.22, 16.89),
-                (z + 1.5, 18.22, 16.89),
-                (z + 2.0, 17.6, 16.1),
-            ],
-            BAND,
-            "rubber",
-        )
+        lathe(sc, [(z, 17.6, 16.1), (z + 0.25, 18.22, 16.89), (z + 1.5, 18.22, 16.89), (z + 2, 17.6, 16.1)],
+              "band", n=96)
 
 
 def money(sc):
-    for colour in (GOLD, SILVER):
-        sc.finishes[colour, "metal"] = (
-            0.053,
-            {"rough": 0.27, "metal": 0.83, "maps": "mould"},
-        )
+    for name in ("brass", "worn", "nickel"):
+        sc.look(name, diffuse_reflection_color_image=sc.map(f"{name}_color"), metalness=0.96,
+                specular_reflection_roughness_image=sc.map("coin_rough"), geometry_normal_image=sc.map("coin_normal"))
+    r = RADIUS
+    low = [(0.0, -0.89), (r - 1.0, -0.89), (r - 0.72, -1.13), (r - 0.29, -1.15), (r, -0.95)]
+    blank = revolve(np.array([*low, *((x, -z) for x, z in low[::-1])]) * M, 72, crease=60)
+    reeds = merge(rounded_box([0.00014, 0.00023, 0.0015], [r * M, 0, 0], 0.00005, 1).moved(rotation=turn)
+                  for turn in (rotation(a) for a in np.arange(72) * np.pi / 36))
+    solid = merge([blank, reeds])
+    rng = np.random.default_rng(8)
     for i in range(MONEY):
-        sc.parent = sc.anchor(sc.m.body(f"coin{i}").id)
-        colour = SILVER if i % 3 == 2 else GOLD
-        # An embossed rosette, struck border and the rolled rim.
-        r = RADIUS
-        rings = [
-            (-0.89, 0.01),
-            (-0.89, r - 1.0),
-            (-1.13, r - 0.72),
-            (-1.15, r - 0.29),
-            (-0.95, r),
-            (0.95, r),
-            (1.15, r - 0.29),
-            (1.13, r - 0.72),
-            (0.89, r - 1.0),
-            (0.89, 0.01),
-        ]
-        lathe(sc, [(z, x, x) for z, x in rings], colour, "metal")
-        for sign in [-1, 1]:
-            a = np.arange(20) * np.pi / 10
-            h = np.where(np.arange(20) % 2 == 0, 5.86, 3.36)
-            v = np.vstack(
-                [
-                    np.c_[h * k * np.cos(a), h * k * np.sin(a), np.full(20, z * sign)]
-                    for k, z in [
-                        (1.0, 0.85),
-                        (0.91, 1.065),
-                        (0.6, 1.086),
-                        (0.03, 1.095),
-                    ]
-                ]
-            )
-            sc.mesh(v * M, panels(4, 20, caps=True)[:, ::sign], colour, "metal")
-        a = np.arange(72) * np.pi / 36
-        cog = tm.creation.box(extents=[0.07, 0.23, 1.5])
-        v = np.vstack(
-            [
-                Rotation.from_euler("z", theta).apply(cog.vertices + [r, 0, 0])
-                for theta in a
-            ]
-        )
-        f = np.vstack([cog.faces + j * 8 for j in range(len(a))])
-        sc.mesh(v * M, f, colour, "metal")
+        path = sc.anchor(sc.m.body(f"coin{i}").id)
+        side = np.where(solid.n[:, 2] < -0.2, -1.0, 1.0)
+        uv = (solid.v[:, :2] * np.c_[side, np.ones_like(side)]) @ rotation(rng.uniform(0, 2 * np.pi))[:2, :2].T
+        look = "nickel" if i % 3 == 2 else ("brass", "worn")[i // 3 % 2]
+        sc.put(f"{path}/coin", solid._replace(uv=uv + textures.COIN / 2), look, textures.COIN)
+
+
+def rotation(a):
+    return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
 
 
 def edit(data):
@@ -288,6 +169,7 @@ def edit(data):
 
 
 def view(t, cut):
+    """Eyes and targets of the original camera, kept for like-for-like comparison."""
     def ease(a, b):
         u = np.clip((t - a) / (b - a), 0.0, 1.0)[:, None]
         return u * u * (3.0 - 2.0 * u)
@@ -309,38 +191,103 @@ def view(t, cut):
     return (target + delta) * M, target * M
 
 
-def shoot(data, folder, python, width=1920, spp=24, selection=None):
-    folder.mkdir(parents=True, exist_ok=False)
-    path = folder / "bank.usdc"
-    poses = data["poses"]
-    frames, cut = edit(data) if selection is None else selection
-    sc = Shop(path, model(int(data["hz"]), {}), poses[frames], 25, worktop=BENCH)
+def path(rows, at):
+    """A camera move without overshoot through (film second, x, y, z) rows, in metres."""
+    rows = np.array(rows, float)
+    return PchipInterpolator(rows[:, 0], rows[:, 1:], axis=0)(np.clip(at, rows[0, 0], rows[-1, 0]))
+
+
+def compose(data, frames, cut):
+    """Eyes, aims, focus points, lenses and stops for recorded samples; the replay starts at ``cut``."""
+    frames = np.asarray(frames)
+    second = frames / FPS
+    eye = path([(0, -0.215, -0.86, 0.235), (1.12, -0.200, -0.83, 0.245), (1.95, -0.150, -0.70, 0.52),
+                (2.70, -0.135, -0.68, 0.54)], second)
+    aim = path([(0, 0.045, 0, 0.142), (1.12, 0.040, 0, 0.134), (1.95, -0.010, 0.035, 0.040),
+                (2.70, -0.012, 0.038, 0.036)], second)
+    focus = path([(0, -0.055, -0.045, 0.10), (1.15, -0.055, -0.045, 0.10), (1.8, -0.02, 0.0, 0.01)], second)
+    lens, stop = np.full(len(frames), 47.0), np.full(len(frames), 8.0)
+    if cut:
+        moments, start = edit(data)
+        k = np.interp(frames[cut:], moments[start:], np.arange(len(moments) - start)) / RATE
+        eye[cut:] = path([(0, -0.225, -0.485, 0.215), (1.0, -0.218, -0.478, 0.220), (2.6, -0.175, -0.430, 0.430),
+                          (5.4, -0.130, -0.395, 0.520)], k)
+        aim[cut:] = path([(0, -0.034, -0.004, 0.094), (1.0, -0.034, -0.004, 0.093), (2.6, -0.026, 0.010, 0.026),
+                          (5.4, -0.022, 0.041, 0.006)], k)
+        focus[cut:] = path([(0, -0.055, -0.045, 0.10), (1.1, -0.055, -0.045, 0.10), (3.2, -0.03, -0.01, 0.02)], k)
+        lens[cut:], stop[cut:] = 47.0, 16.0
+    return eye, aim, focus, lens, stop
+
+
+def bench(data, frames, cut):
+    """The original camera in the terms of ``compose``: a 32 degree lens in focus throughout."""
+    eye, aim = view(np.asarray(frames) / FPS, cut)
+    return eye, aim, aim, 20.25 / 2 / np.tan(np.radians(16)), 22.0
+
+
+def author(data, frames, shot, folder):
+    """Write the maps, the stage and its light into ``folder``, with paths relative to it."""
+    pieces = glaze.record_pieces(data)
+    textures.bake(folder / "maps", *glaze.history(pieces, glaze.coats(data)))
+    shutil.copy(SOURCE, folder / SOURCE.name)
+    m = model(int(data["hz"]), {})
+    sc = Film(folder / "bank.usdc", m, data["poses"][frames])
     sc.robots()
-    sc.parent = "/World"
-    sc.box([0, 1.22, 0.28], [6, 0.11, 2.16], (0.132, 0.198, 0.206), "rubber")
+    room.furnish(sc, m.geom("table").size[1])
     hammer(sc)
     ceramic(sc, data, frames)
     money(sc)
-    eye, target = view(np.asarray(frames) / FPS, cut)
-    sc.camera(eye, target, 32.0, aspect=16 / 9)
-    cam = UsdGeom.Camera.Get(sc.s, "/World/ReleaseCamera")
-    stop = cam.CreateFStopAttr()
-    focus = cam.CreateFocusDistanceAttr()
-    for j in range(len(eye)):
-        focus.Set(float(np.linalg.norm(target[j] - eye[j])), j)
-        stop.Set(1270.0, j)
+    film_camera(sc.s, "/World/ReleaseCamera", *shot)
     sc.save()
-    lighting(folder / "desk.usda")
-    movie = render_study(
-        path,
-        folder / "screen",
-        len(frames),
-        python,
-        size=(width, width * 9 // 16),
-        samples=spp,
-    )
+    return folder / "bank.usdc", room.light(folder / "light.usda")
+
+
+def develop(files, fine=1):
+    """Average ``fine`` x ``fine`` pixels in linear light, then mild contrast, corner falloff and grain."""
+    rng = np.random.default_rng(1)
+    light = linear(np.arange(256) / 255)
+    for file in files:
+        x = light[np.asarray(Image.open(file).convert("RGB"))]
+        h, w = x.shape[0] // fine, x.shape[1] // fine
+        x = encoded(x.reshape(h, fine, w, fine, 3).mean((1, 3)))
+        v, u = np.ogrid[-1 : 1 : h * 1j, -1 : 1 : w * 1j]
+        x = x * (1 - 0.10 * ((u * u + v * v) / 2) ** 1.5)[..., None]
+        x = x + 0.10 * (x - 0.5) * 4 * x * (1 - x)
+        x = x + rng.normal(0, 0.006, (h, w, 1)) * (1 - 0.5 * x)
+        yield np.round(255 * np.clip(x, 0, 1)).astype(np.uint8)
+
+
+def film(data, folder, python, width, spp, selection, camera):
+    """Film the record into ``folder`` through ``camera``, either ``compose`` or ``bench``."""
+    folder = Path(folder).resolve()
+    folder.mkdir(parents=True, exist_ok=False)
+    frames, cut = edit(data) if selection is None else selection
+    shots = [np.asarray(s) for s in ((frames[:cut], frames[cut:]) if cut else (frames,)) if len(s)]
+    leads = [s[min(LEAD, len(s) - 1) : 0 : -1] for s in shots]
+    timeline = np.concatenate([x for pair in zip(leads, shots, strict=True) for x in pair])
+    shot = camera(data, timeline, len(leads[0]) + cut if cut else 0)
+    stage, light = author(data, timeline, shot, folder)
+    fine = int(np.ceil(np.sqrt(spp / PASS)))  # beyond one pass, more samples come from smaller pixels
+    files, start = [], 0
+    for i, (lead, shot) in enumerate(zip(leads, shots, strict=True)):
+        first, end = start + len(lead), start + len(lead) + len(shot)
+        out = folder / f"shot{i}"
+        render_usd(
+            stage, out, start=start, end=end - 1, fps=RATE, resolution=(width * fine, width * 9 // 16 * fine),
+            samples=int(np.ceil(spp / fine**2)), max_bounces=8, denoise=True, path_tracing_caches=False,
+            texture_streaming=False, python=python, write_png=True, environment=light, studio_lights=False,
+            background_color=None,
+        )
+        files += [out / "rgb" / f"{j:06d}.png" for j in range(first, end)]
+        start = end
+    movie = encode_frames(develop(files, fine), folder / "screen.mp4", RATE)
     if selection is None and cut and str(data["mode"]) == "break":
         from .sound import mix
 
         return mix(movie, data, frames, cut)
     return movie
+
+
+def shoot(data, folder, python, width=1920, spp=24, selection=None):
+    """Film the record into ``folder``. ``selection`` picks (samples, cut) instead of the whole edit."""
+    return film(data, folder, python, width, spp, selection, compose)

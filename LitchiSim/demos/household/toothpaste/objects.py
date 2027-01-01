@@ -1,14 +1,13 @@
 """Toiletries in local millimetres. The tube flank follows the passive squeeze joint."""
 
-from pathlib import Path
-
 import numpy as np
-from pxr import Sdf, UsdGeom, UsdShade, Vt
+from pxr import UsdShade
 from scipy.interpolate import PchipInterpolator
 
 from demos.household.bead_sweeping.tools import panels, rounded
 from litchisim.render.ovrtx.workshop import tube, verts
 
+from .finishes import coordinates, normals, texture
 from .scene import HEAD, HOLE, TIP, TOP, M
 from .tufts import DIAMETER, FILAMENTS, modes, recess, sockets
 
@@ -100,64 +99,47 @@ def finish(sc, color, kind, rough):
 
 
 def print_sleeve(sc, mesh, uv, base):
+    """Two registration-aligned panels with a satin overprint on soft laminate."""
     from PIL import Image, ImageDraw, ImageFont
 
-    # Wrap an original two-colour print about the tube. A second panel covers the back.
-    tile = Image.new("RGB", (1536, 768), (248, 249, 245))
+    tile = Image.new("RGB", (4096, 2048), (243, 245, 239))
     d = ImageDraw.Draw(tile)
-    blue = "#174675"
-    green = "#09a698"
+    ink, sea = "#103854", "#078978"
 
     def label(x, y, text, size, color):
-        d.text(
-            (x, y),
-            text,
-            font=ImageFont.load_default(size=size),
-            fill=color,
-            anchor="lm",
-        )
+        d.text((x, y), text, font=ImageFont.load_default(size=size),
+               fill=color, anchor="lm")
 
-    for k, color in [(0, "#d4f3ea"), (29, "#23c3b3"), (74, green), (106, blue)]:
-        pts = [(int(1202 + 121 * np.cos(0.006 * y) + k), y) for y in range(769)]
-        d.polygon(pts + [(1536, 768), (1536, 0)], color)
-    d.rounded_rectangle((107, 128, 162, 639), radius=20, fill=green)
-    label(230, 321, "Mint", 223, blue)
-    label(253, 482, "F R E S H   G E L", 48, green)
-    label(247, 583, "TOOTHPASTE     /     50 mL", 32, blue)
-    for offset in (0, 113):
-        d.polygon(
-            [
-                (737 + offset, 372),
-                (763 + offset, 302),
-                (888 + offset, 256),
-                (848 + offset, 335),
-            ],
-            green,
-        )
-        d.line([(740 + offset, 372), (841 + offset, 296)], fill="white", width=6)
-    tex = Image.new("RGB", (1536, 1536))
-    tex.paste(tile, (0, 0))
-    tex.paste(tile, (0, 768))
-    path = Path(sc.s.GetRootLayer().realPath).with_name("tube_diffuseColor.png")
-    tex.save(path)
-    st = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar(
-        "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.faceVarying
-    )
-    st.Set(Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(uv.reshape(-1, 2), "f")))
+    def wave(y):
+        return int(2800 + 310 * np.cos(.0026 * y + .37))
+
+    for start, color in [(0, "#d1ece4"), (82, "#65d4c2"), (178, sea),
+                         (340, "#daeedd"), (361, "#126081"), (395, ink)]:
+        pts = [(wave(y) + start, y) for y in range(2049)]
+        d.polygon(pts + [(4096, 2048), (4096, 0)], color)
+    for i in range(7):
+        d.line([(wave(y) + 444 + i*35, y) for y in range(2049)],
+               fill="#2a5570", width=5)
+    d.rounded_rectangle((255, 395, 348, 1614), 42, fill=sea)
+    label(510, 863, "mint", 782, ink)
+    label(555, 1362, "F R E S H    G E L", 126, sea)
+    label(555, 1562, "TOOTHPASTE     /     50 mL", 78, ink)
+    label(3340, 1102, "COOL", 155, "white")
+    label(3368, 1270, "M I N T", 81, "#93e3cd")
+    d.line((530, 1760, 2260, 1760), fill=sea, width=6)
+    for x, y in [(1960, 1014), (2198, 1091)]:
+        d.polygon([(x, y), (x+44, y-201), (x+349, y-313), (x+265, y-92)], sea)
+        d.line((x, y, x+274, y-236), fill="white", width=13)
     mat = sc.coat(base, "sleeve")
-    read = UsdShade.Shader.Define(sc.s, mat.GetPath().AppendChild("uv"))
-    read.CreateIdAttr("UsdPrimvarReader_float2")
-    read.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
-    src = UsdShade.Shader.Define(sc.s, mat.GetPath().AppendChild("diffuseColor"))
-    src.CreateIdAttr("UsdUVTexture")
-    src.CreateInput("file", Sdf.ValueTypeNames.Asset).Set("./" + path.name)
-    src.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("sRGB")
-    src.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(
-        read.ConnectableAPI(), "result"
-    )
-    finish(sc, base, "sleeve", 0.33).GetInput("diffuseColor").ConnectToSource(
-        src.ConnectableAPI(), "rgb"
-    )
+    coordinates(mesh, uv)
+    # Move the panels towards the flanks so the text is visible off-axis.
+    pixels = np.roll(np.tile(np.asarray(tile), (2, 1, 1)), 345, axis=0)
+    texture(sc, mat, "tube", "diffuseColor", pixels)
+    rng = np.random.default_rng(631)
+    ink = pixels[::2, ::2, 0] < 160
+    grain = rng.standard_normal(ink.shape, dtype="f")
+    texture(sc, mat, "tube", "roughness", 78 - 18 * ink + 4 * grain)
+    texture(sc, mat, "tube", "normal", normals(.016 * grain + .10 * ink))
 
 
 def sample(mesh, frame, p, wrap=True):
@@ -302,10 +284,10 @@ def bristles(sc, travel, young):
     """Clamp filament roots to the handle. Interpolate measured tip motion."""
     rng = np.random.default_rng(113)
     palette = [
-        (0.897, 0.884, 0.822),
-        (0.361, 0.191, 0.715),
-        (0.151, 0.051, 0.443),
-        (0.195, 0.681, 0.66),
+        (0.88, 0.885, 0.837),
+        (0.437, 0.347, 0.79),
+        (0.204, 0.139, 0.506),
+        (0.15, 0.49, 0.615),
     ]
     lines = [[] for _ in palette]
     mode, _, _ = modes(young)
@@ -339,7 +321,22 @@ def bristles(sc, travel, young):
         f = panels(len(t), len(a), caps=True)[None] + np.arange(len(group))[
             :, None, None
         ] * len(a) * len(t)
-        mesh = sc.geo(None, f.reshape(-1, 3), color, "", sc.parent)
+        mesh = sc.geo(None, f.reshape(-1, 3), color, "nylon", sc.parent)
+        # Each filament keeps a column of colour in a nylon swatch as it flexes.
+        finish(sc, color, "nylon", 0.265)
+        u = (np.arange(len(group)) + 0.5) / len(group)
+        st = np.stack(np.broadcast_arrays(u[:, None], .035 + .93 * t), axis=-1)
+        coordinates(mesh, np.repeat(st, len(a), axis=1), "vertex")
+        fade = np.linspace(1, 0, 128, dtype="f")[:, None, None]
+        tint = rng.uniform(.81, 1.08, (1, len(group), 1)) * color
+        tint = tint * (.81 + .19 * fade) + .16 * fade**5
+        texture(sc, sc.coat(color, "nylon"), f"nylon{palette.index(color)}",
+                "diffuseColor", 255 * tint**(1 / 2.2))
+        mesh.SetNormalsInterpolation("vertex")
+        radial = np.broadcast_to(ring, base.shape).copy()
+        radial[:, -1, :, 2] = 2.5
+        radial /= np.linalg.norm(radial, axis=-1, keepdims=True)
+        mesh.CreateNormalsAttr(verts(radial.reshape(-1, 3)))
         attr = mesh.GetPointsAttr()
         owners = np.asarray(owners)
         # Keep the resting coordinates until the first load.

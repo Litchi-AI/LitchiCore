@@ -2,6 +2,7 @@
 
 import numpy as np
 import trimesh as tm
+from pxr import UsdShade
 from scipy.spatial.transform import Rotation
 
 from demos.food.lime_slicing.citrus import surface
@@ -30,9 +31,7 @@ def revolve(s, p, profile, color=STEEL, finish="metal"):
 
 
 def basin(s, p, r, h, bed):
-    revolve(
-        s,
-        p,
+    profile = np.array(
         [
             (0, 0),
             (bed - 0.002, 0),
@@ -46,18 +45,39 @@ def basin(s, p, r, h, bed):
             (bed + 0.002, 0.006),
             (bed - 0.001, 0.003),
             (0, 0.003),
-        ],
-        (0.48, 0.52, 0.53),
+        ]
     )
-    for rad, z, w in (
-        (r, h, 0.0023),
-        (bed - 0.003, 0.003, 0.0008),
-        (0.0443 if p[0] < 0 else bed - 0.009, 0.0031, 0.0007),
+    receiver = p[0] < 0
+    bowl = tm.creation.revolve(profile, sections=116)
+    # Unroll each side from its centre, so the finish keeps its scale on the wall.
+    ring = np.hypot(*bowl.vertices[:, :2].T)
+    arcs = [
+        np.r_[0, np.cumsum(np.linalg.norm(np.diff(side, axis=0), axis=1))]
+        for side in (profile[:7], profile[:5:-1])
+    ]
+    arc = np.r_[arcs[0], arcs[1][-2::-1]]
+    near = np.linalg.norm(
+        np.c_[ring, bowl.vertices[:, 2]][:, None] - profile[None], axis=2
+    ).argmin(1)
+    uv = 0.5 + bowl.vertices[:, :2] * (
+        arc[near] / np.maximum(ring, 1e-6) / (2.02 * arc.max())
+    )[:, None]
+    # The receiver is enamelled steel with a dark rim; the supply bowl is bare.
+    finish = "glaze" if receiver else "spun"
+    look = UsdShade.Material.Get(s.s, "/World/LimeMaterials/" + finish)
+    name = "/World/Receiver" if receiver else "/World/Spare"
+    surface(s.s, name, bowl.vertices + p, bowl.faces, look, uv)
+    seam = ((0.55, 0.53, 0.46), "") if receiver else (STEEL, "metal")
+    rim = ((0.012, 0.024, 0.048), "screen") if receiver else (STEEL, "metal")
+    for rad, z, w, (color, kind) in (
+        (r, h, 0.0023, rim),
+        (bed - 0.003, 0.003, 0.0008, seam),
+        (0.0443 if receiver else bed - 0.009, 0.0031, 0.0007, seam),
     ):
         obj = tm.creation.torus(
             major_radius=rad, minor_radius=w, major_sections=112, minor_sections=12
         )
-        s.mesh(obj.vertices + p + [0.0, 0.0, z], obj.faces, STEEL, "metal", smooth=True)
+        s.mesh(obj.vertices + p + [0.0, 0.0, z], obj.faces, color, kind, smooth=True)
 
 
 def scale(s):
@@ -104,9 +124,12 @@ def scale(s):
 def scene(s, wood, pork, steel):
     s.parent = ROOT
     s.box([0.0, 0.0, FLOOR - 0.025], [1.8, 1.64, 0.045], DARK)
-    s.box(
-        [0.0, 0.0, FLOOR - 0.002], [1.802, 1.643, 0.004], (0.34, 0.378, 0.397), "metal"
-    )
+    sheet = tm.creation.box(extents=[1.802, 1.643, 0.004])
+    v = sheet.vertices + [0, 0, FLOOR - 0.002]
+    worktop = UsdShade.Material.Get(s.s, "/World/LimeMaterials/worktop")
+    top = surface(s.s, "/World/Worktop", v, sheet.faces, worktop, 0.5 + v[:, :2] / 1.82)
+    top.SetNormalsInterpolation("uniform")
+    top.GetNormalsAttr().Set(sheet.face_normals.astype("f"))
     for y in [-0.82, 0.82]:
         s.box([0.0, y, FLOOR - 0.02], [1.8, 0.008, 0.049])
     for x, y, _ in BASE:
@@ -141,10 +164,14 @@ def scene(s, wood, pork, steel):
     v, f = obj.vertices, obj.faces
     u = 0.5 + v[:, :2] / (2.0 * r)
     uv = u[f].copy()
+    uv[:, :, 1] = 0.2 + 0.8 * uv[:, :, 1]
     mask = v[f, 2].min(1) < -0.004
     edge = v[f[mask]]
     uv[mask, :, 0] = np.arctan2(edge[:, :, 1], edge[:, :, 0]) / (2.0 * np.pi) + 0.5
-    uv[mask, :, 1] = 0.48 + edge[:, :, 2] / 0.28
+    azimuth = uv[mask, :, 0]
+    azimuth += (np.ptp(azimuth, axis=1) > 0.5)[:, None] & (azimuth < 0.5)
+    uv[mask, :, 0] = azimuth
+    uv[mask, :, 1] = 0.19 + edge[:, :, 2] * 1.72
     surface(s.s, "/World/Block", v + [x, y, 0.0], f, wood, uv)
     for z in (-0.084, -0.028):
         revolve(
@@ -197,7 +224,11 @@ def scene(s, wood, pork, steel):
                 xyz * [0.86, 0.86, 1.0] + [0.280, -0.056, FLOOR],
                 m.faces,
                 pork,
-                q[:, :2] * 0.28 + 0.5 + 0.14 * q[:, 2:] + rng.uniform(-0.11, 0.11, 2),
+                np.c_[
+                    0.10 * q[:, 0] + 0.045 * (q[:, 1] - q[:, 2]),
+                    0.75 + 0.055 * (q[:, 1] + q[:, 2]),
+                ]
+                + rng.uniform([0, -0.08], [1, 0.08]),
             )
     # Twine cones, blue deli paper and a lidded storage pan.
     for i in range(2):
@@ -231,18 +262,20 @@ def scene(s, wood, pork, steel):
         s.box(
             [0.206 + 0.0005 * np.sin(j), -0.381, FLOOR + 0.001 + j * 0.0014],
             [0.139, 0.207, 0.0014],
-            (0.035, 0.271 + 0.007 * j, 0.62),
+            (0.083, 0.169 + 0.003 * j, 0.236),
             "",
         )
     s.box([0.352, 0.21, FLOOR + 0.054], [0.29, 0.188, 0.107], (0.64, 0.697, 0.663), "")
     s.box([0.352, 0.21, FLOOR + 0.11], [0.303, 0.198, 0.012], TEAL, "")
-    s.box([0.352, 0.21, FLOOR + 0.117], [0.272, 0.168, 0.004], (0.09, 0.39, 0.34), "")
+    s.box([0.352, 0.21, FLOOR + 0.117], [0.272, 0.168, 0.004], (0.065, 0.139, 0.122), "")
 
 
 def cleaver(s, steel):
     v, f = wedge()
     st = np.column_stack([v[:, 1] / SPAN + 0.5, v[:, 2] / WIDTH])
-    surface(s.s, "/World/cleaver/steel", v, f, steel, st)
+    blade = surface(s.s, "/World/cleaver/steel", v, f, steel, st)
+    blade.SetNormalsInterpolation("uniform")
+    blade.GetNormalsAttr().Set(tm.Trimesh(v, f, process=False).face_normals.astype("f"))
     s.parent = "/World/cleaver"
     s.box([0.00091, 0.0, WIDTH - 0.0011], [0.00252, SPAN, 0.0024], (0.17, 0.188, 0.203))
     s.box([0.0, 0.0, 0.00023], [0.00024, SPAN, 0.00045], (0.78, 0.81, 0.84))

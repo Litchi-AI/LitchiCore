@@ -8,7 +8,7 @@ A Franka FR3 swings a hard rubber mallet at a freestanding ceramic piggy bank. A
 
 In [CORSAIR's desk clip](https://giphy.com/gifs/corsairgaming-take-my-money-corsair-piggy-bank-ZvwTFpFfLTF3o9UE25), the right hand raises a broad mallet around 3.0 s. The other hand stays at the keyboard. The pig still stands on the desk at 3.21 s. It breaks by 3.25 s and the head rises past flying debris around 3.34 s. The reference also shows folded notes. This study uses coins only and stops after the rebound. There is no tool pickup or money collection.
 
-The uncalibrated clip guides the proportions, support, swing and camera. The 122 × 148 × 112 mm body, 2.3 mm walls, 390 g mallet, 20.4 mm coins, ceramic strength, friction and initial loose fill are estimates. The arm swing stays within the robot speed envelope. The procedural glaze, stamped tokens and moulded head share the workshop bench and lighting from [Measure a board](../../industrial/measure_board/README.md). No reference footage or audio is embedded.
+The uncalibrated clip guides the proportions, support, swing and camera. The 122 × 148 × 112 mm body, 2.3 mm walls, 390 g mallet, 20.4 mm coins, ceramic strength, friction and initial loose fill are estimates. The arm swing stays within the robot speed envelope. The film stands the pig on a walnut sideboard by a window instead of the clip's desk. No reference footage or audio is embedded.
 
 ## Solver scope
 
@@ -41,4 +41,24 @@ Use `--offset-mm` to change lateral aim and `--strength` to scale material resis
 
 The recording stores poses at 300 Hz. The ceramic tracks have a nonzero quaternion only during the life of each body. The mesh records hold the geometry actually produced at each event. The impacts array records time, parent, first child, child count, load, closing work and location. The cracks array records time, branch depth, tip, direction, section length in mm, cost and budget in joules, and intersected face count.
 
-[The film](look.py) uses these tracks and surfaces with OpenUSD, trimesh, pycollada, imageio-ffmpeg and OVRTX. It shows real speed followed by a close replay slowed by up to 12×. [Synthesized impacts](sound.py) follow the recorded events.
+## Film
+
+[The film](look.py) replays the recorded tracks and surfaces with OpenUSD and OVRTX path tracing at 1920 × 1080 and 25 fps. It shows real speed followed by a close replay slowed by up to 12×. Every picture is one recorded sample; nothing is interpolated. [Synthesized impacts](sound.py) follow the recorded events.
+
+- [The ceramic](glaze.py) draws only recorded bodies. The outside and the coin slot are glazed and the inside is bare biscuit. A free edge made by a crack shows a thin glaze line over a dry, granular break.
+- [The maps](textures.py) are baked into the film folder for each run. Hairlines and lost flakes follow the recorded cracks. If fragments break again, each break adds its own set of maps, and a fragment shows only the cracks that existed when it appeared. Walnut, coins, wear and finger marks are procedural. The bench photograph, oak maps and sky panorama come from the runtime data of [Measure a board](../../industrial/measure_board/README.md).
+- [The room](room.py) adds the sideboard, wall, window and props for the picture only. They keep clear of the arms, mallet and shards, and nothing in it enters the simulation.
+- [The finish material](finish.mdl) gives robot shells, rubber, paint and other parts without texture coordinates their smudges and fine relief.
+
+`shoot` films a saved recording again without simulating. The command line uses 128 samples per pixel. The renderer takes 32 at once, and a second pass can restart without end when a robot link comes to rest, so larger counts are rendered as smaller pixels and averaged. `film` with the `bench` camera keeps the framing of the first version for like-for-like comparison.
+
+```python
+import numpy as np
+from demos.household.piggy_bank.look import bench, film, shoot
+
+data = dict(np.load("movie/record.npz"))
+shoot(data, "movie/again", None, spp=128)
+film(data, "movie/bench", None, 1920, 64, None, bench)
+```
+
+The feet barely touch the shell in the modelled geometry, so they look like loose balls among the shards. The film keeps them that way.

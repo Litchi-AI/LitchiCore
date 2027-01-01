@@ -13,8 +13,8 @@ from .liquid import DX, SIZE
 from .scene import BED, RIM
 from .skin import dynamic, unit
 
-WATER = (0.912, 0.976, 0.99)
-NAVY = (0.016, 0.078, 0.104)
+WATER = (0.931, 0.986, 0.996)
+NAVY = (0.018, 0.116, 0.171)
 IVORY = (0.806, 0.838, 0.792)
 
 
@@ -107,8 +107,8 @@ def basin(sc, h, boundary, poses):
         top = dynamic(sc, map(sample, range(len(h))), tri, WATER, "screen", sc.parent)
         top.CreateDoubleSidedAttr(False)
     for c, kind, gloss, metal in [
-        (NAVY, "", 0.207, 0.16),
-        (IVORY, "", 0.27, 0.035),
+        (NAVY, "", 0.139, 0.22),
+        (IVORY, "", 0.196, 0.025),
     ]:
         mat = UsdShade.Shader.Get(
             sc.s, sc.coat(c, kind).GetPath().AppendChild("surface")
@@ -130,7 +130,7 @@ def water_material(sc):
             "glass_ior": 1.333,
             "thin_walled": False,
             "depth": 0.0,
-            "frosting_roughness": 0.022,
+            "frosting_roughness": 0.014,
         },
     )
 

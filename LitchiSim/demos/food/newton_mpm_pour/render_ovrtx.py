@@ -1,4 +1,4 @@
-"""Capture the dynamic-cup MPM scene and replay measured state in OVRTX."""
+"""Capture the split service or a dynamic-cup experiment and replay in OVRTX."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ import yaml
 
 from litchisim.engine.frontend.base import Frontend
 from .scene import build, _quat_to_mat3
-from .ovrtx_contract import validate_glass_exterior
+from .ovrtx_contract import split_service, validate_glass_exterior
 from .water_metrics import equilibrium_options, measure_equilibrium, check_equilibrium
 
 
@@ -267,6 +267,28 @@ def main(argv=None):
         parser.error('native denoising and OIDN are mutually exclusive')
     if args.no_pch:
         wp.config.use_precompiled_headers = False
+    # The registry selects the two-receiver preset. Its verified HDF5 has
+    # a 960 Hz contact trace and uses a different exporter from state.h5.
+    if split_service(cfg):
+        from . import cradle_capture, cradle_stage
+
+        if args.every != 2 or args.surface_voxel_m is not None or args.view != 'closeup':
+            parser.error('the split service uses the recorded 30 Hz frames, audited surface and service camera')
+        if not args.render_only:
+            cradle_capture.capture(args.config, args.out, args.device)
+        if args.capture_only:
+            return
+        render = cfg.get('render', {})
+        if args.max_bounces is None and 'max_bounces' not in render:
+            max_bounces = 12
+        if args.denoise is None and 'denoise' not in render:
+            denoise = args.oidn_library is None
+        cradle_stage.export(args.out)
+        cradle_stage._render_service(
+            args.out, args.python, args.samples, device=args.device, write_png=True,
+            max_bounces=max_bounces, denoise=denoise, oidn_library=args.oidn_library,
+        )
+        return
     if args.render_only:
         validate_glass_exterior(cfg)
     report = json.loads((args.out/'capture.json').read_text()) if args.render_only else capture(

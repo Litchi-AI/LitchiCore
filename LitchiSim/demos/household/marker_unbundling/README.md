@@ -59,7 +59,7 @@ Inspect `simulation.json` and the 100 Hz states in `record.npz`.
 Compare `--control no-pinch`, `--control open-left` and `--hz 10000`.
 A 2 mm shift towards the caps can leave a folded loop on the table.
 
-Render the [OVRTX](../../../README.md#render-a-demo) views from one run.
+Render the [OVRTX](../../../README.md#render-a-demo) film from one run.
 The FR3 meshes require the Collada reader.
 
 ```bash
@@ -67,6 +67,18 @@ uv run --locked --with pycollada==0.9.3 litchisim demo render marker-unbundling 
     --out "$out/render" --renderer-python "$PWD/.venv-ovrtx/bin/python"
 ```
 
-The paired film in `$out/render/film/demo.mp4` shows the full arms on the
-left and the contact view on the right at native speed. Select either
-camera with `--view wide` or `--view contact`.
+`$out/render/film/demo.mp4` replays the recorded states on a furnished
+[working desk](desk.py) with one [moving camera](film.py). It shows every
+second state of the 100 Hz record at 50 fps, so the 5.5 s action keeps its
+native speed without interpolated frames. All props, lights and
+[procedural maps](textures.py) are visual only and stay clear of the
+moving bodies. Linear frames are kept in `film/frames/<id>`, where the id
+covers the code, record, maps and settings that made them. After an
+interruption, `visual.movie(folder, "desk", python)` fills in only the
+missing frames with the same id. Each run keeps its maps, stages and raw
+pictures in a new `film/work_*`, and a finished `demo.mp4` is never
+replaced. Nothing is deleted automatically.
+
+The plain views remain available. `--view paired` shows the full arms on
+the left and the contact view on the right. Select either camera with
+`--view wide` or `--view contact`.

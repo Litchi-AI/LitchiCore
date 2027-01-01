@@ -6,14 +6,24 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation
 
-from demos.household.bead_sweeping.visual import render
 from demos.household.courier_bag.export_replay import _points, _vertex_normals
 from demos.industrial.insole_trimming.replay import Replay, paired
 
-from .objects import accessories, finish, squeeze_tube, toothbrush
+from .finishes import pearl, plastics
+from .objects import (
+    LILAC,
+    SLATE,
+    VIOLET,
+    WHITE,
+    accessories,
+    finish,
+    squeeze_tube,
+    toothbrush,
+)
 from .scene import M, make
+from .vanity import STONE, bathroom, inspection_light, photography
 
-GEL = (0.065, 0.508, 0.48)
+GEL = (0.185, 0.722, 0.684)
 
 
 def islands(p, gap):
@@ -204,26 +214,80 @@ def stage(folder, indices=None):
                 + q[k, 58:61]
             )
     path = folder / "paste.usdc"
-    sc = Replay(path, model, poses, 50, worktop=(0.49, 0.465, 0.408))
+    sc = Replay(path, model, poses, 50, worktop=STONE)
     sc.robots()
     highlights(sc)
+    bathroom(sc)
     accessories(sc)
     toothbrush(sc, tufts, young)
     squeeze_tube(sc)
-    finish(sc, GEL, "gel", 0.18)
+    plastics(sc, WHITE, VIOLET, LILAC, SLATE)
+    finish(sc, GEL, "gel", 0.115)
+    pearl(sc, GEL)
     gel(sc, points, dv)
-    cameras(sc, np.asarray(indices) * 0.01, control)
+    times = np.asarray(indices) * 0.01
+    cameras(sc, times, control)
     sc.save()
+    photography(path.with_name("vanity.usda"), times, control, sc.fps)
     return path, len(poses)
+
+
+def _render(
+    path,
+    out,
+    count,
+    fps,
+    *,
+    view="ReleaseCamera",
+    python=None,
+    resolution=(1216, 760),
+    samples=12,
+    start=0,
+    png=False,
+):
+    """Use the room lighting for both the film and the inspection views."""
+    import os
+
+    import imageio_ffmpeg
+    from pxr import Sdf
+
+    from litchisim.render.ovrtx.stage import render_usd
+
+    lights = path.with_name("vanity.usda")
+    if view == "Wide":
+        lights = inspection_light(lights, fps)
+    video = render_usd(
+        path,
+        out,
+        start=start,
+        end=start + count - 1,
+        fps=fps,
+        camera_name=view,
+        resolution=resolution,
+        samples=samples,
+        denoise=True,
+        environment=lights,
+        studio_lights=False,
+        path_tracing_caches=False,
+        texture_streaming=False,
+        write_png=png,
+        python=python,
+        ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
+    )
+    # The shared worker expands sublayer paths during rendering.
+    layer = Sdf.Layer.FindOrOpen(str(out / "render.usda"))
+    layer.subLayerPaths = [os.path.relpath(p, out.resolve()) for p in layer.subLayerPaths]
+    layer.Save()
+    return video
 
 
 def movie(folder, view, python):
     path, count = stage(folder)
     if view == "paired":
-        contact = render(path, folder / "contact", count, 50, python=python)
-        wide = render(
+        contact = _render(path, folder / "contact", count, 50, python=python)
+        wide = _render(
             path, folder / "wide", count, 50, view="Wide", python=python, samples=7
         )
         return paired(wide, contact, folder / "film")
     name = {"contact": "ReleaseCamera", "nozzle": "Nozzle", "wide": "Wide"}[view]
-    return render(path, folder / "film", count, 50, view=name, python=python)
+    return _render(path, folder / "film", count, 50, view=name, python=python)

@@ -14,6 +14,26 @@ The renderer takes impact times, normal impulses and strike locations from the c
 
 Success requires three distinct impacts in score order and a sustained final clearance with the mallet retained. Increasing `chime.strike_clearance_m` makes the mallet pass above the keys and produces silence. `chime.instrument_shift_m` moves the whole instrument laterally in metres.
 
+## Rendering and replay
+
+The default OVRTX view shows the pickup and then looks across the bars.
+The percussion room, surface finishes and focus changes are a USD layer
+over the recorded poses. Procedural maps are written under the render output.
+Use `--source-camera` for the original evaluation framing.
+
+To reuse the solve, pass the output directory containing `bundle/` and
+`measurements.json`. Each render needs an empty destination. Use `--png`
+to keep the frames or `--stills` with zero-based indices for a silent
+selection in the requested order under `render/rgb/`.
+
+```sh
+litchisim demo render play-a-chime-phrase --record outputs/chime --out outputs/chime_hd --width 1920 --height 1080
+```
+
+The default recording samples at 25 Hz. Its nearest visible poses can
+retain a small gap even when the 1 ms solve registers a strike. The
+sound follows the measured onset between frames.
+
 ## CUDA execution
 
 `ChimeBatch` uses `backend.cuda_hand.HandSequence` to accumulate solved

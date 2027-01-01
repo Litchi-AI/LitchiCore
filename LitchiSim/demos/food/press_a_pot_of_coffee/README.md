@@ -14,6 +14,8 @@ litchisim run press-a-pot-of-coffee --headless
 litchisim demo render press-a-pot-of-coffee --out /path/to/output/press-a-pot-of-coffee
 ```
 
+Add `--record PATH/record.npz` to the render command to film a saved runner recording without stepping the solver.
+
 ## Serving and controls
 
 The wrist controller uses measured pitcher tilt to compensate for slip.

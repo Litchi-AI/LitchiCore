@@ -68,14 +68,23 @@ workflow uses the same controller for recording and OVRTX rendering.
 out=$(mktemp -d) || exit 1
 python -m litchisim.cli.main run bead-sweeping --headless --record "$out/nominal"
 python -m demos.household.bead_sweeping.verify "$out/nominal/record.npz"
-python -m litchisim.cli.main demo render bead-sweeping --out "$out/movie" --view paired --renderer-python "$PWD/.venv-ovrtx/bin/python"
+python -m litchisim.cli.main demo render bead-sweeping --out "$out/movie"
 ```
 
 Use `--seed 17` to change the scatter, `--hz 3600` to halve the default step,
 or `--young-pa 3600000000` to double the filament modulus. The negative
 controls `--control high` and `--control open-left` raise the sweep by
-15 mm or leave the left fingers open. The visual choices are `contact`,
-`edge`, `wide` and `paired`.
+15 mm or leave the left fingers open.
+
+The default `contact` film uses three views of the craft table at 1920 × 1080,
+30 fps and 32 samples per pixel. Its frames use the nearest recorded poses
+without blending. The procedural textures and lighting are written beside
+`sweep.usdc` in the selected output directory. Keep these files together.
+
+Use `--view paired` for the original wide and contact comparison, or
+`--view edge` and `--view wide` for those individual cameras. These views
+retain the 50 fps replay. If OVRTX is installed in a separate environment,
+pass its interpreter with `--renderer-python`.
 
 The [verifier](verify.py) checks opposing grip loads, loss of brush support
 during pickup, tuft contact in both passes, elastic return, ramp contact,
@@ -84,4 +93,4 @@ Each bead must stay inside through the lift, bear on the tray and move
 less than 1 mm relative to it during the final 0.25 s. The count after
 each stroke is a geometric intermediate measure. Contact loads are
 averaged over 10 ms, poses are sampled at 100 Hz and maximum penetration
-is measured at every physics step. The video plays at 50 fps in real time.
+is measured at every physics step. All views play in real time.

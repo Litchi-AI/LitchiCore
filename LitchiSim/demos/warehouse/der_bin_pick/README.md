@@ -18,9 +18,29 @@ uv run --locked litchisim demo render der-bin-pick \
 ```
 
 The closeup follows the pick from the socket to the suspended lead.
+`--views film` renders the 1920x1080 take, which has its own camera, size and
+sampling. `--record DIR` renders the finished capture in `DIR` without solving
+again:
+
+```bash
+uv run --locked litchisim demo render der-bin-pick \
+  --python .venv-ovrtx/bin/python --record outputs/cable_pickup/render_001 \
+  --views film --out outputs/cable_pickup/film_001
+```
+
 Use `--capture-only` to export the animation without rendering. The output
 directory must be empty. `--second-device` renders both views concurrently.
 `--oidn-library` selects an installed OIDN library in place of OptiX.
+
+## Assembly station
+
+The [look](look) package dresses a finished capture as a wire-harness assembly
+station. It writes `station/station.usdc` and its procedural maps into the output
+directory, and the renderer lays this layer over the capture. The station
+adds materials, finer surfaces, props and lights. It never changes a recorded
+pose or centerline. Jacket print and wear follow the arc length of each lead.
+Props stay at least 2 cm clear of everything that moves. `--plain` skips the
+station and renders the captured geometry in the neutral studio.
 
 ## What moves the cable
 

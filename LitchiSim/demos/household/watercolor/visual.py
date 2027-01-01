@@ -10,9 +10,11 @@ from demos.industrial.insole_trimming.replay import Replay
 
 from .appearance import paper
 from .garden_view import view as garden_view
-from .objects import hair, handle, palette, utensils
+from .lighting import RATE
+from .objects import GOLD, _palette, hair, handle, palette, utensils
 from .painting import blend, dyes, write_sheet
 from .scene import TRAY, WELLS, M, make
+from .studio import studio, wear
 from .wash import BLOT, PAPER
 
 FPS = 50
@@ -68,16 +70,24 @@ def stage(folder, indices=None):
         data = dict(record)
     pattern = str(data.get("pattern", "swatch"))
     garden = pattern == "garden"
-    fps = 25 if garden else FPS
+    fps = RATE if garden else FPS
     if indices is None:
-        indices = np.arange(0, len(data["qpos"]), 100 // fps)
+        # Select the nearest recorded sample for every exposure, including bend and dye.
+        frames = np.arange(round(len(data["qpos"]) * fps / 100))
+        indices = np.rint(frames * 100 / fps).astype(int)
     indices = np.asarray(indices)
     t = indices * 0.01
     model = make(1 / int(data["hz"]), pattern)
     path = folder / (pattern + ".usdc")
-    sc = Replay(path, model, data["qpos"][indices], fps, worktop=(0.714, 0.398, 0.118))
+    worktop = (0.293, 0.156, 0.084)
+    sc = Replay(path, model, data["qpos"][indices], fps, worktop=worktop)
+    if garden:
+        studio(sc, worktop)
     sc.robots()
-    palette(sc)
+    if garden:
+        _palette(sc, textured=True)
+    else:
+        palette(sc)
     utensils(sc, clean=garden)
     sample = indices * (int(data["film_hz"]) // 100)
     if garden:
@@ -94,6 +104,8 @@ def stage(folder, indices=None):
         mixture = None
     handle(sc)
     hair(sc, float(data["young_pa"]), data["bend"][indices], held, pan, mixture)
+    if garden:
+        wear(sc, GOLD)
     cameras(sc, t, pan if pan >= 0 else 6, garden)
     sc.save()
     return path, len(t)
@@ -103,9 +115,9 @@ def movie(folder, view, python):
     path, count = stage(folder)
     name = {"contact": "ReleaseCamera", "ego": "Ego", "wide": "Wide"}[view]
     if path.stem == "garden":
-        from .lighting import render_study
+        from .lighting import _render_garden
 
-        return render_study(path, folder / view, count, python, name)
+        return _render_garden(path, folder / view, count, python, name)
     return render(
         path,
         folder / view,

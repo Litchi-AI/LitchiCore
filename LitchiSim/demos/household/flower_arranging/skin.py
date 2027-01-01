@@ -60,6 +60,7 @@ def deform(sc, parent, grid, color):
     normals = unit(np.cross(across, along))
     for k, (p, n) in enumerate(zip(grid, normals, strict=True)):
         _points(mesh, p.reshape(-1, 3), n.reshape(-1, 3), k)
+    return mesh
 
 
 def veins(sc, parent, grid, color):

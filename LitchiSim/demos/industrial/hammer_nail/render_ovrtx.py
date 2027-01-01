@@ -176,8 +176,11 @@ def main(argv=None):
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--samples", type=int, default=32)
-    parser.add_argument("--view", choices=("overview", "closeup", "both"), default="both")
+    parser.add_argument("--view", choices=("overview", "closeup", "both", "film"), default="both")
     parser.add_argument("--capture-only", action="store_true")
+    parser.add_argument("--replay", type=Path, help="Existing HammerCapture episode.usdc, without a new solve")
+    parser.add_argument("--frames", nargs="+", metavar="START:STOP", help="Source ranges, stop exclusive")
+    parser.add_argument("--png", action="store_true", help="Keep lossless source frames alongside the video")
     parser.add_argument("--python", type=Path, help="Isolated OVRTX worker interpreter")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--second-device")
@@ -194,27 +197,53 @@ def main(argv=None):
     cfg = yaml.safe_load(config.read_text())
     output.mkdir(parents=True, exist_ok=True)
     (output / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
-    report = export_sequence(cfg, config, output / "bundle", args.fps, (args.width, args.height))
-    (output / "capture.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    if args.capture_only:
-        print(report["stage"])
-        return 0
+    if args.replay:
+        if args.capture_only:
+            parser.error("--capture-only and --replay cannot be combined")
+        source = args.replay.expanduser().resolve()
+    else:
+        report = export_sequence(cfg, config, output / "bundle", args.fps, (args.width, args.height))
+        (output / "capture.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+        if args.capture_only:
+            print(report["stage"])
+            return 0
+        source = Path(report["stage"])
+
     from litchisim.render.ovrtx.stage import render_usd
+    from .look import workshop
+
+    stage, lighting, count = workshop(source, output, cfg, config, args.fps)
+    ranges = []
+    for span in args.frames or [f"0:{count}"]:
+        first, stop = map(int, span.split(":"))
+        if not 0 <= first < stop <= count:
+            parser.error(f"invalid source range {span}")
+        ranges.append((first, stop))
 
     views = ["overview", "closeup"] if args.view == "both" else [args.view]
+
     def render(view):
-        return render_usd(Path(report["stage"]), output / view,
-            start=0, end=report["frames"] - 1, fps=args.fps,
-            resolution=(args.width, args.height), samples=args.samples,
-            light_scale=float(cfg["render"]["ovrtx"]["light_scale"]),
-            camera_name="camera_" + view, device=args.second_device if view == "closeup" and args.second_device else args.device,
-            python=args.python, oidn_library=args.oidn_library)
+        videos = []
+        for first, stop in ranges:
+            folder = output / view
+            if len(ranges) > 1:
+                folder /= f"{first:06d}-{stop-1:06d}"
+            videos.append(render_usd(
+                stage, folder, start=first, end=stop - 1, fps=args.fps,
+                resolution=(args.width, args.height), samples=args.samples,
+                environment=lighting, studio_lights=False, denoise=args.oidn_library is None,
+                texture_streaming=False, path_tracing_caches=False, write_png=args.png,
+                camera_name="camera_" + view,
+                device=args.second_device if view == "closeup" and args.second_device else args.device,
+                python=args.python, oidn_library=args.oidn_library))
+        return videos[0] if len(videos) == 1 else videos
+
     if args.second_device and len(views) == 2:
         with ThreadPoolExecutor(max_workers=2) as pool:
             videos = list(pool.map(render, views))
     else:
         videos = [render(view) for view in views]
-    print(json.dumps(dict(zip(views, map(str, videos))), indent=2))
+    print(json.dumps(dict(zip(views, videos)), indent=2, default=str))
     return 0
 
 

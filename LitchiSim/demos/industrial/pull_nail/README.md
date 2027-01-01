@@ -12,7 +12,15 @@ Use `python -m litchisim.cli.main run pull-nail --from-drive <taps> --headless -
 
 [House framer pulling nails out of board with hammer](https://www.pexels.com/video/house-framer-pulling-nails-out-of-board-with-hammer-20663033/) by Everett Bumstead shows the exposed timber around 14–18 s, a steel hammer entering from the right near 19 s and the claw approaching the nail as the grip rotates around 19.7–24 s. The framing obscures the end of the action. Extraction, transport and release are simulated continuations. The reference supplies no pixels or audio to the film.
 
-The offcut rests on an open bench so the camera can see the underside of the claw. The 365 × 98 × 33 mm board, roughly 276 mm hammer, 32 mm shank, 10.5 mm head diameter and initial 15 mm embedment are estimates from an uncalibrated view. Camera cuts show one 25 fps trajectory at real speed. The board, metal and rubber use the [workshop material maps and lighting](../../industrial/measure_board/README.md#materials-and-lighting). The background, bench square and mat are outside the working area and provide no contact support.
+The offcut rests on an open bench so the camera can see the underside of the claw. The 365 × 98 × 33 mm board, roughly 276 mm hammer, 32 mm shank, 10.5 mm head diameter and initial 15 mm embedment are estimates from an uncalibrated view. Camera cuts show one 25 fps trajectory at real speed. The background, bench square and mat are outside the working area and provide no contact support.
+
+## Film set and finishes
+
+`--renderer-python` renders the recorded poses in a timber work bay. [maps.py](maps.py) computes the wood, forged steel, paint and housing maps for each output folder, so the repository holds no texture files. The offcut is cut from one procedural trunk and its rings meet at every edge. Wear on the hammer follows the claw V, the tine tips and the cheek that rolls on the wood. [shop.py](shop.py) builds the planked bench, wall, cabinet and tools and writes the lights as a separate layer. The rubber maps and the reflection panorama come from the [measuring bench assets](../../industrial/measure_board/README.md#materials-and-lighting).
+
+The set is visual only. Every added prop stays more than 35 mm from the recorded robots, hammer, nail and board, and the bench planks share the plane of the simulated table top. Maps are referenced relative to `nail.usdc`, so a render folder can be moved. Frames are rendered at the recorded 25 fps in segments of 60 with at least 48 paths per pixel. Each segment first renders ten neighbouring poses and drops them, because a render brightens slightly when its scene first moves. Exposure, a highlight shoulder, slight lens falloff and fine grain are applied before encoding.
+
+The [drive-nail](../drive_nail/README.md) films that start at time zero keep their plain set.
 
 ## Solver scope
 

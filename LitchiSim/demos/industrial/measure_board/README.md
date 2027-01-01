@@ -12,18 +12,20 @@ The simulated board is 365 × 98 × 33 mm and weighs 709 g. It rests freely on t
 
 ## Materials and lighting
 
+Side light falls across a joiner's bench. A block plane, wood curls, a wax tin and a lumber rack sit outside the work area. These details exist only in the rendered scene. The close view follows the pencil beside the printed 20 cm mark. The last view rises to show the case landing behind the board.
+
 The offline renderer loads the following maps from `data/runtime/measure_board`. Albedo uses sRGB. Tangent-space OpenGL normals and roughness use linear data. The frame of each part defines its UVs. The strip indexes its printed scale by distance from the hook. End grain, label, graduations, sharpening profiles and the graphite stroke are generated locally. The shell badge depicts the nominal size of a consumer tape. Only the first 0.5 m of travel is modelled.
 
 | Surface | Source | Preparation |
 | --- | --- | --- |
-| Board and exposed pencil wood | [Oak Veneer 03](https://polyhaven.com/a/oak_veneer_03) by Jenelle van Heerden | Crop a 2048 × 960 patch from the 4K maps, tone the wood and emphasize fine pores |
-| Workbench | [Wood Table Worn](https://polyhaven.com/a/wood_table_worn) by Dimitrios Savva and Rico Cilliers | Adjust the 2K albedo, roughness and normal strength |
+| Board and exposed pencil wood | [Oak Veneer 03](https://polyhaven.com/a/oak_veneer_03) by Jenelle van Heerden | Add axial pore color and normal detail at 4096 × 1920 to the registered 2048 × 960 crop. Lighten the freshly sharpened wood |
+| Workbench | [Wood Table Worn](https://polyhaven.com/a/wood_table_worn) by Dimitrios Savva and Rico Cilliers | Keep the 2K normal and roughness maps and add glue lines, cuts and ring marks to the albedo |
 | End fitting and try square | [Metal 012](https://ambientcg.com/view?id=Metal012) by ambientCG | Reduce the 1K maps to 640 px and soften the reflections |
 | Grip | [Rubber 001](https://ambientcg.com/view?id=Rubber001) by ambientCG | Reduce the grain size, tint the 640 px tile and adjust normal strength |
 | Case, lacquer and cutting mat | [Plastic 010](https://ambientcg.com/view?id=Plastic010) by ambientCG | Use the 1K normal and roughness maps at 640 px with local base colors |
-| Environment | [Carpentry Shop 01](https://polyhaven.com/a/carpentry_shop_01) by Greg Zaal | Use the 1K radiance map with daylight and area lights |
+| Environment | [Carpentry Shop 01](https://polyhaven.com/a/carpentry_shop_01) by Greg Zaal | Use the 1K radiance map with directional daylight, a side window, task light and reflected fill |
 
-[Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) release these assets under CC0. The maps represent appearance. The simulation uses the same contact parameters regardless of the finish. The presentation renders 1920 × 1080 frames at 25 fps with depth of field. The case and pencil use the original body transforms.
+[Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/) release these assets under CC0. The maps represent appearance. The simulation uses the same contact parameters regardless of the finish. The presentation renders 1920 × 1080 frames at 25 fps with depth of field. The case and pencil use the original body transforms. Generated maps sit beside the USD file. The renderer copies the registered textures and HDR into `film/maps/`. Move the entire film directory to keep the relative texture and layer references intact. OVRTX uses spatial denoising and the scene's own lights.
 
 ## Solver scope
 
@@ -37,7 +39,7 @@ At 3.4 s the controller checks loaded contact over the previous 100 ms and suffi
 
 ## Run
 
-Use `LitchiSim/` and `LitchiSim/src/` on the Python import path. The offline reference uses Python 3.11, MuJoCo, NumPy, SciPy, Warp and PyYAML. Rendering also uses the project's OpenUSD and mesh dependencies and a separate NVIDIA OVRTX interpreter. Supply fresh output directories.
+Use `LitchiSim/` and `LitchiSim/src/` on the Python import path. The offline reference uses Python 3.11, MuJoCo, NumPy, SciPy, Warp and PyYAML. Rendering also uses the project's OpenUSD and mesh dependencies and an NVIDIA OVRTX interpreter. Supply fresh output directories. If the current interpreter includes OVRTX, pass its path with `--renderer-python`.
 
 ```sh
 python -m litchisim.cli.main demo assets measure-board --verify

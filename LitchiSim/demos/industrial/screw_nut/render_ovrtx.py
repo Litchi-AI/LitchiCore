@@ -83,17 +83,30 @@ def capture(cfg, output, resolution=(960, 720)):
 
 
 def animation(bundle, destination, view):
+    return _animation(bundle, destination, view, frames=None)
+
+
+def _animation(bundle, destination, view, frames):
     from pxr import Usd, UsdShade
     from litchisim.render.ovrtx.usd import write_animation_stage
     bundle, destination = Path(bundle).resolve(), Path(destination).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     manifest = json.loads((bundle/'manifest.json').read_text())
-    camera = next(item for item in manifest['cameras'] if item['name'] == view)
+    recorded_view = 'closeup' if view == 'film' else view
+    camera = next(item for item in manifest['cameras'] if item['name'] == recorded_view)
     with h5py.File(bundle/'trajectory.h5') as data:
         poses = data['world_from_object_xyzw'][:]
         cameras = data['world_from_camera_xyzw'][:, int(camera['index'])]
+    if frames is not None:
+        poses, cameras = poses[frames], cameras[frames]
     write_animation_stage(destination, bundle, manifest, poses, cameras, camera, None)
     stage = Usd.Stage.Open(str(destination))
+    if view == 'film':
+        from .workbench import dress
+
+        dress(stage, manifest, destination.parent, frames)
+        stage.GetRootLayer().Save()
+        return 'ReleaseCamera'
     for item in manifest['objects']:
         if item['name'] not in ('bolt', 'nut'):
             continue
@@ -106,20 +119,49 @@ def animation(bundle, destination, view):
     return camera['prim_name']
 
 
+def render_film(bundle, output, report, *, samples, device='cuda:0', python=None,
+                oidn_library=None, width=1920, frames=None, span=None):
+    """Render the native poses. An explicit frame list is for still comparisons."""
+    from litchisim.render.ovrtx.stage import render_usd
+
+    count = len(frames) if frames is not None else report['frames']
+    start, end = span if span is not None else (0, count-1)
+    if not 0 <= start <= end < count:
+        raise ValueError('invalid inclusive film frame range')
+    source = output/'animation.usdc'
+    # Ranges share one immutable stage and its local texture set.
+    if span is None or not source.exists():
+        output.mkdir(parents=True, exist_ok=False)
+        _animation(bundle, source, 'film', frames)
+    take = output/(f'frames_{start:04d}_{end:04d}' if span is not None else 'take')
+    return render_usd(source, take, start=start, end=end,
+                      environment=output/'lights.usdc', studio_lights=False, background_color=None,
+                      path_tracing_caches=False, texture_streaming=False,
+                      denoise=oidn_library is None, write_png=True,
+                      fps=report['fps'], resolution=(width, width*9//16), samples=samples,
+                      camera_name='ReleaseCamera', device=device, python=python, oidn_library=oidn_library)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=Path('configs/screw_nut.yaml'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--capture-only', action='store_true')
     parser.add_argument('--render-only', action='store_true')
-    parser.add_argument('--view', choices=('overview', 'closeup', 'both'), default='both')
-    parser.add_argument('--samples', type=int, default=32)
+    parser.add_argument('--view', choices=('film', 'overview', 'closeup', 'both'), default='film')
+    parser.add_argument('--samples', type=int)
+    parser.add_argument('--frame-range', type=int, nargs=2, metavar=('START', 'END'),
+                        help='inclusive source frames for segmented film rendering')
     parser.add_argument('--device', default='cuda:0')
     parser.add_argument('--python', type=Path)
     parser.add_argument('--oidn-library', type=Path)
     args = parser.parse_args(argv)
     if args.capture_only and args.render_only:
         parser.error('--capture-only and --render-only are mutually exclusive')
+    if args.frame_range and (args.view != 'film' or args.capture_only):
+        parser.error('--frame-range requires film rendering')
+    if args.samples is None:
+        args.samples = 64 if args.view == 'film' else 32
     if args.samples <= 0:
         parser.error('--samples must be positive')
     if args.oidn_library is not None and not args.oidn_library.is_file():
@@ -135,6 +177,12 @@ def main(argv=None):
         return
     if not report['final']['complete']:
         raise ValueError('rendering requires a passed full-task capture')
+    if args.view == 'film':
+        video = render_film(args.out/'bundle', args.out/'film', report, samples=args.samples,
+                            device=args.device, python=args.python, oidn_library=args.oidn_library,
+                            span=args.frame_range)
+        print(video)
+        return
     from litchisim.render.ovrtx.stage import render_usd
     for view in (('overview', 'closeup') if args.view == 'both' else (args.view,)):
         output = args.out/view

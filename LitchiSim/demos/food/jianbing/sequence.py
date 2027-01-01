@@ -3,16 +3,20 @@
 from pathlib import Path
 
 import numpy as np
+from pxr import UsdGeom
 from scipy.interpolate import PchipInterpolator
 
-from demos.household.watercolor.lighting import render_study
+from litchisim.render.ovrtx.stage import render_usd
+from demos.household.watercolor.lighting import render_study as render_study
 from demos.industrial.insole_trimming.replay import Replay
 
 from .herbs import ingredients
-from .kitchen import COUNTER, counter, kitchen, spreader
+from .kitchen import BRUSHED, COUNTER, counter, kitchen, spreader
 from .ladle_view import liquids, tools
 from .station import M, setup
-from .visual import layer, light
+from .visual import layer, light as light
+from .stall import lighting
+from .surfaces import hardware
 
 
 def camera(sc, t, stage):
@@ -26,34 +30,43 @@ def camera(sc, t, stage):
         ]
     elif stage == "green":
         keys = [
-            [0, 182, 438, 646, -126, 0, 122],
-            [1.91, 69, 265, 359, -83, 0, 130],
-            [2.87, 17, 182, 213, -64, 0, 109],
-            [3.62, -14, 161, 190, -17, 4, 105],
-            [4.39, -17, 169, 202, 35, 9, 107],
-            [5.15, 14, 135, 188, 32, 10, 79],
-            [5.94, -34, 99, 149, 0, 8, 71],
-            [6.52, -57, 94, 166, -10, 6, 72],
-            [7.4, -64, 135, 365, -6, 6, 71],
+            [0, 34, 508, 579, -137, 0, 134],
+            [1.5, 118, 312, 395, -127, 0, 143],
+            [2.6, 139, 151, 238, -78, 0, 119],
+            [3.3, 130, 135, 216, -41, 0, 110],
+            [4.5, 125, 153, 225, 25, 9, 106],
+            [5.3, 88, 138, 206, 27, 8, 91],
+            [6.2, 43, 117, 232, 3, 5, 72],
+            [7.4, 40, 214, 467, 0, 0, 70],
         ]
     else:
         keys = [
-            [0, 153, -629, 681, -119, 0, 123],
-            [1.14, 46, -390, 543, -258, -8, 122],
-            [2.34, 97, -475, 532, -223, -2, 142],
-            [3.81, 239, -345, 346, -15, 0, 139],
-            [5.0, 319, -232, 258, 0, 0, 129],
-            [6.53, 158, -446, 413, 1, 0, 101],
-            [8.0, 79, -298, 223, 5, -2, 83],
-            [9.9, 46, -344, 307, -7, -8, 78],
-            [11.8, 42, -295, 382, 6, 10, 83],
-            [13.18, 10, -252, 463, 0, 6, 85],
-            [15.2, -61, -150, 571, 4, 0, 82],
-            [34.0, -61, -150, 571, 4, 0, 82],
+            [0, 122, -504, 553, -65, 0, 125],
+            [1.36, 94, -454, 480, -120, -4, 115],
+            [2.28, 100, -445, 456, -127, -5, 138],
+            [3.90, 254, -278, 281, -31, 4, 123],
+            [5.17, 294, -183, 230, -18, 8, 119],
+            [5.66, 255, -228, 269, -14, 6, 116],
+            [6.55, 163, -417, 412, -5, 0, 113],
+            [8.0, 113, -374, 319, 0, 0, 99],
+            [10.55, 60, -368, 366, -8, 0, 83],
+            [13.42, -5, -264, 465, 0, 3, 76],
+            [15.25, -40, -196, 523, 0, 0, 74],
+            [19, -50, -172, 526, 0, 0, 74],
         ]
     keys = np.array(keys)
     a = PchipInterpolator(keys[:, 0], keys[:, 1:])(t) * M
     sc.camera(a[:, :3], a[:, 3:], 35, aspect=16 / 9)
+    if stage != "detail":
+        # USD lens dimensions are tenths of a scene unit. Use a 24 mm sensor.
+        lens = UsdGeom.Camera.Get(sc.s, "/World/ReleaseCamera")
+        for attr in (lens.GetVerticalApertureAttr(), lens.GetHorizontalApertureAttr(),
+                     lens.GetFocalLengthAttr()):
+            attr.Set(attr.Get() * 0.01)
+        lens.CreateFStopAttr(9.0 if stage == "green" else 8.0)
+        focus = lens.CreateFocusDistanceAttr()
+        for i, distance in enumerate(np.linalg.norm(a[:, :3] - a[:, 3:], axis=1)):
+            focus.Set(float(distance), i)
     sc.camera([0.32, -1.56, 1.16], [0, 0, 0.25], 34, aspect=16 / 9, name="Wide")
 
 
@@ -131,8 +144,10 @@ def build(root, shot, folder=None, times=None, file=None, detail=False):
             scale=1.45,
         )
     camera(sc, ids / rate, "detail" if detail else shot)
+    sc.flush()
+    hardware(sc, BRUSHED)
     sc.save()
-    light(folder)
+    lighting(folder)
     return path, len(ids)
 
 
@@ -149,9 +164,26 @@ def shoot(
     detail=False,
 ):
     path, n = build(root, shot, folder, times, file, detail)
-    return render_study(
-        path, path.parent / "screen", n, python, view, size=size, samples=samples
-    )
+    # OVRTX 0.4 can reset multi-pass accumulation on the first small spoon
+    # movements. Warm up on those two source frames with the same USD clock.
+    split = shot == "green" and times is None and not detail and samples > 32
+    return _render(path, n, python, size, samples, view, split)
+
+
+def _render(path, n, python, size, samples, view, split, write_png=False):
+    screen = path.parent / "screen"
+    bounds = [0, 11, 17, n] if split and n > 17 else [0, n]
+    clips = []
+    for start, stop in zip(bounds, bounds[1:]):
+        output = screen if len(bounds) == 2 else screen / f"part{start:03d}"
+        clips.append(render_usd(
+            path, output, start=start, end=stop - 1, fps=25,
+            camera_name=view, resolution=size, samples=samples, python=python,
+            environment=path.with_name("desk.usda"), studio_lights=False,
+            denoise=True, path_tracing_caches=False, texture_streaming=False,
+            write_png=write_png,
+        ))
+    return clips[0] if len(clips) == 1 else concatenate(clips, screen / "demo.mp4")
 
 
 def concatenate(clips, out):
@@ -192,7 +224,10 @@ def concatenate(clips, out):
 
 def movie(folder, view, python):
     clips = [
-        shoot(folder, shot, python, view="Wide" if view == "wide" else "ReleaseCamera")
+        shoot(
+            folder, shot, python, size=(1920, 1080), samples=48,
+            view="Wide" if view == "wide" else "ReleaseCamera",
+        )
         for shot in ("base", "egg", "green")
         if (folder / (shot + ".npz")).exists()
     ]

@@ -338,7 +338,8 @@ class Pool(_Fluid):
 class Stream(_Fluid):
     """Turn ordered liquid parcels into free jet sections and separated drops."""
 
-    def __init__(self, w):
+    def __init__(self, w, outlet=None):
+        self.outlet = outlet
         super().__init__(w, (0.97, 0.66, 0.30), "jet", 0.05)
         self.ball = tm.creation.icosphere(subdivisions=1)
 
@@ -374,8 +375,24 @@ class Stream(_Fluid):
                 sel = np.unique(
                     np.r_[np.arange(0, len(x), max(1, len(x) // 56)), len(x) - 1]
                 )
-                pts, faces = tube(x[sel], r[sel, None, None], 12)
-                pts = np.vstack([pts, x[sel[0]], x[sel[-1]]])
+                x, r = x[sel], r[sel]
+                # Flight has already advanced the newest section one tick.
+                # Only that slot can reach back to the fixed tap.
+                attached = self.outlet is not None and run[-1] == j[-1]
+                if attached:
+                    length = np.linalg.norm(self.outlet - x[-1])
+                    # Use centred spacing at the last sample and preserve
+                    # the section's mean area (issued volume / travel).
+                    area = q[-1] / length
+                    end_area = 2 * q[-1] / (length + spacing[-1])
+                    r[-1] = np.sqrt(end_area / np.pi)
+                    r = np.append(r, np.sqrt((2 * area - end_area) / np.pi))
+                    x = np.vstack([x, self.outlet])
+                pts, faces = tube(x, r[:, None, None], 12)
+                if attached:
+                    # Give the flat inlet cap its own normals.
+                    pts = np.vstack([pts, pts[-12:]])
+                pts = np.vstack([pts, x[0], x[-1]])
                 i = np.arange(12)
                 j2 = (i + 1) % 12
                 k = len(pts) - 14

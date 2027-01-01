@@ -22,6 +22,8 @@ python -m litchisim.cli.main run drive-nail --mode hover --headless
 python -m litchisim.cli.main run pull-nail --from-drive <taps> --mode miss --headless
 ```
 
+The full operation is rendered by [look.py](look.py) as a window-lit woodworking bench. [surfaces.py](surfaces.py) computes the timber, bench, steel, shell and nail-cap maps, and [bay.py](bay.py) places static tools, offcuts and shavings at least 2 cm clear of every moving part. The replay reads the recorded poses and changes only materials, dressing, lights and framing. Run on its own, the companion pull task keeps its own look. With `--from-drive` it goes through this package, so it shares this one.
+
 The drive ends at 5.08 s, after the seventh rebound. The same grip presents the claw at a shallower angle to slide under the lower cap. The record contains the complete MuJoCo integration state, including velocity and solver warm start, the bore friction history, physical settings and the controller clock. A successful drive enables continuation. It uses the recorded rate, initial embedment and wood coefficient. The first sample of the second task is the next physical step. Each task writes `simulation.json` and `record.npz`. To check continuity under the same build and settings, concatenate both recordings along the time dimension and compare `poses` and `trace` with the full recording. Compare the final `integration` and `bore` arrays as well.
 
 ## Solver scope

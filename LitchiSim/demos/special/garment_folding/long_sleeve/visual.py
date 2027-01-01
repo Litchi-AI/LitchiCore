@@ -14,6 +14,7 @@ from demos.food.lime_slicing.bar import Counter
 from litchisim.core.asset_store import POINTER_HEADER
 
 from ..visual import PLUM, Studio, array, matrix, normals
+from . import laundry, textiles
 from .motion import BASE, build
 
 
@@ -76,7 +77,7 @@ def export(
     path = Path(folder)
     with np.load(path / "states.npz") as record:
         q, v, x = record["q"], record["v"], record["x"]
-        faces, panels, uv = record["faces"], record["panel"], record["uv"]
+        faces, panels = record["faces"], record["panel"]
         dt = float(record["dt"])
     frames = np.arange(len(q)) if indices is None else np.asarray(indices)
     q, v, x = q[frames], v[frames], x[frames]
@@ -84,26 +85,32 @@ def export(
     file = path / f"{view}.usdc"
     scene = Studio(file, 25, len(q))
     stage = scene.s
+    if station is None:
+        texture_uv = textiles.jersey(scene.texture)
     if view == "ego":
         from litchisim.render.ovrtx.ego_camera import ego_camera
 
-        from .packing import fabric, workroom
+        from . import packing
 
-        texture_uv = fabric(scene.texture, registered=station is not None)
         if station is None:
-            ego_camera(stage, __file__, aspect, frames)
-            workroom(scene)
+            if np.isclose(aspect, 16 / 9):
+                laundry.camera(stage, frames)
+            else:
+                ego_camera(stage, __file__, aspect, frames)
+            packing._workroom(scene, laundry=True)
         else:
             from . import atelier
 
+            texture_uv = packing.fabric(scene.texture, registered=True)
             atelier.camera(stage, frames, aspect)
             atelier.room(scene, station)
     else:
-        texture_uv = uv / [0.5, 0.68] + 0.5
         scene.dex = True
         scene.insert = True
         scene.stack_y = -0.408
         scene.workroom()
+        # Keep the original hands table, mount plates, rule and receiving marks.
+        textiles.worktop(scene, UsdGeom.Mesh.Get(stage, "/World/mesh224"))
         for a, first in enumerate([231, 242]):
             for j in range(first, first + 5):
                 p = stage.GetPrimAtPath(f"/World/mesh{j}")
@@ -134,6 +141,13 @@ def export(
             "steel",
             f"/World/a{a}_panda_link8",
         )
+    if station is None:
+        mat = scene.material(PLUM, "jersey")
+        textiles.texture(mat, "normal", path / "jersey_normal.png")
+        textiles.texture(mat, "roughness", path / "jersey_rough.png")
+        textiles.handled(bar)
+        laundry.finishes(bar)
+        laundry.room(bar)
     # Retain the existing material and mesh names for the independent E222 environment overlays.
     scene.count = 667
     paper = (0.645, 0.668, 0.73) if station is not None else (0.955, 0.955, 0.925)
@@ -155,6 +169,8 @@ def export(
                 Gf.Vec3f(*color)
             )
             sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.61)
+            if station is None:
+                textiles.board(path, mat, geom)
             mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
             UsdShade.MaterialBindingAPI.Apply(geom.GetPrim()).Bind(mat)
     for i in range(len(q)):
@@ -185,27 +201,45 @@ def shoot(
     station=None,
 ):
     """Export only the recorded mesh and robot motion to a separate stage."""
-    from litchisim.render.ovrtx.stage import render_usd
-
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    source, count = export(
+        record, view=view, aspect=width / height, output=output, station=station
+    )
+    return render_range(
+        source, output / view, 0, count - 1, width=width, height=height, spp=spp,
+        python=python, device=device, station=station,
+    )
+
+
+def render_range(
+    source, output, start, end, *, width, height, spp, python=None, device="cuda:0",
+    station=None, write_png=False,
+):
+    """Render an inclusive range of an exported take at its native frame rate."""
+    from litchisim.render.ovrtx.stage import render_usd
+
+    view = source.stem
     lighting = {}
     if station is not None:
         from . import atelier
 
         if view != "ego":
             raise ValueError("Use the ego view with calibrated surfaces")
-        light_path = output / "overhead.usda"
+        light_path = source.parent / "overhead.usda"
         atelier.rig(light_path)
         lighting = {"environment": light_path, "studio_lights": False}
-    source, count = export(
-        record, view=view, aspect=width / height, output=output, station=station
-    )
+    else:
+        light_path = source.parent / "daylight.usda"
+        laundry.daylight(light_path)
+        lighting = dict(environment=light_path, studio_lights=False,
+                        texture_streaming=False, path_tracing_caches=False)
     return render_usd(
         source,
-        output / view,
-        start=0,
-        end=count - 1,
+        output,
+        start=start,
+        end=end,
+        write_png=write_png,
         fps=25,
         resolution=(width, height),
         samples=spp,

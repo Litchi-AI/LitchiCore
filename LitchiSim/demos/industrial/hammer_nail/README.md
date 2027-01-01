@@ -111,3 +111,26 @@ At least 95% of the advance must occur within the impact windows. Setting
 `task.grip_enabled` or `task.strike_enabled` to false provides negative
 controls. The positive verifier is expected to fail for these cases. Doubling
 `sim.substeps` keeps the control frequency fixed while halving the native step.
+
+## Workshop film
+
+Both configured views use the workshop finishes and lighting. The default
+`--view both` still renders the original overview and closeup cameras. Select
+`--view film` for the pickup, striking and low nail-level shots, with cuts at
+2.50 and 6.25 seconds. The cameras use the recorded poses at their native rate.
+
+```bash
+litchisim demo render hammer-nail --out "$LITCHI_OUTPUT/hammer_film" \
+  --view film --width 1920 --height 1080 --samples 64
+```
+
+To reuse a capture, add `--replay "$LITCHI_OUTPUT/hammer_capture/bundle/episode.usdc"`
+and keep the bundle and its assets together. Use the same configuration and
+`--fps` as the capture. For a short inspection add `--frames 110:120 --png`.
+Frame indices start at zero and the stop index is exclusive. Multiple ranges
+share the presentation layer and produce separate folders under each view.
+
+The renderer generates wood, metal and enamel maps in the chosen output
+directory from the demo's registered assets and fixed procedural patterns.
+The extra shop fittings have no contact geometry. The film uses spatial
+denoising and one measured pose per frame, including on impact.

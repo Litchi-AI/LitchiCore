@@ -24,8 +24,12 @@ litchisim run stamp-transfer --num-envs 64 --spread
 
 For a separate OVRTX installation, set `OVRTX_PYTHON` or supply
 `--ovrtx-python`. Use `overview` for a fixed camera. The `hands` camera
-moves between full-arm and contact views. The renderer uses recorded joint
-coordinates and the accumulated pigment field.
+cuts between four shots: pickup, ink pad, print and return. The renderer uses
+recorded joint coordinates and the accumulated pigment field. The desk, the
+room and everything on the desk besides the tray, pad, paper and stamp are
+scenery without collision. Keep `--samples` at 32 or lower for the whole film;
+with more, path tracing can fail to converge on a frame. For a cleaner
+picture, render a larger frame and scale it down.
 
 | Additional arguments | Verifier expectation | Behavior |
 | --- | --- | --- |

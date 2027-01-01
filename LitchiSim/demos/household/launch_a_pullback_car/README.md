@@ -12,6 +12,10 @@ A seven-joint Panda carries the Wuji2 right hand on a fixed flange adapter. The 
 
 The report records backward displacement, tyre contact time, opposed grasp time, winding, spring energy at release and forward travel after the last hand contact. The minimum accepted pull is 10 cm and the required unassisted travel is 18 cm. Set `car.pull_m=0` to omit the winding stroke. Set `car.spring_nm_rad=0` to retain the stroke and remove the stored energy. `car.start_offset_m` shifts the initial car sideways in metres. The report also gives the maximum arm torque and wrist tracking error. Payload forces pass through the tyres, grasp or axles.
 
+## Film
+
+`litchisim demo render` runs the simulation once and films the solved poses in a playroom set: taped track, paper ruler, low window sun. [film.py](film.py) replays the recorded triangles and poses unchanged, one per frame. The set, the procedural maps and the lights are render-only and stay clear of the car and the robot. Add `--width 1920 --height 1080` for the full-size film. `--bundle DIR` films an existing record, and `--frames FIRST LAST` limits the range; pictures already in `--out` are kept. `--original` renders the recorded camera and materials, the view to compare with footage of a real toy.
+
 ## Solver scope
 
 The [spring transmission](scene.py) is a candidate embedded in the car controller.

@@ -108,6 +108,15 @@ simulation. Runtime top-left UVs are converted to USD bottom-left coordinates
 without merging texture-seam vertices. Camera-frustum diagnostics are omitted;
 the worktop visual coincides with the configured physical ground plane.
 
+The supported press-and-pick scene is presented on a propagation bench.
+[greenhouse.py](greenhouse.py) writes a separate USD layer and its procedural
+maps to `<out>/greenhouse/` and composes them over the captured stage. The
+layer holds the finishes, lights, two film cameras, plant racks and one pruned
+leaf on the bench. These props are visual only. The captured poses, meshes,
+fruit UVs and calibrated cameras stay as recorded, and other configurations
+render without the layer. Map paths are relative to the layer. The first run
+compiles the materials and can take a few minutes before the first frame.
+
 ## Collect a synchronized episode
 
 Enable the task-owned HDF5 recorder with YAML overrides. The headless command

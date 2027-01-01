@@ -7,8 +7,8 @@ opening damages and separates the bridges, unloads the seal and leaves the
 lower running thread friction. The cap rises along the screw lead, disengages
 and is lifted clear while remaining in jaw contact.
 
-The bottle uses Innerscene's metric 500 mL PET GLB, with its original blank
-label and PBR materials, under CC0. The published 65 x 65 x 205 mm dimensions
+The bottle uses Innerscene's metric 500 mL PET GLB under CC0. The inspection
+views retain its original blank label and PBR materials. The published 65 x 65 x 205 mm dimensions
 are preserved. See [source and adaptation details](../../../data/runtime/bottle_opening/innerscene/LICENSE.md).
 
 ## Run and render
@@ -27,8 +27,40 @@ uv run --locked python -m demos.household.bottle_opening.render_ovrtx \
   --out outputs/bottle_opening/new_run --capture-only
 ```
 
-Replay the captured states through the managed
-[OVRTX environment](../../../README.md#render-a-demo):
+The native overview and closeup cameras default to 960 × 720, including when
+capturing and rendering in one invocation. Use `--width` and `--height` to
+override the dimensions for that invocation. Replaying an existing capture
+uses its recorded calibration for inspection and a separate gate for the film.
+
+### Presentation film
+
+The default render replays the complete capture at its recorded rate. It uses
+a separate USD layer for the coffee counter, local surface finishes and lenses.
+The opening macro view focuses on the loaded ties and their recorded remnants.
+The final shot keeps the lifted closure and open neck together. No shot advances
+the solver or invents intermediate states.
+
+The film uses the existing [CC0 home room maps](../../../data/runtime/sets/home_rooms/SOURCES.md).
+In a selective checkout, also materialize the 2K `oak_veneer_01` and
+`walnut_veneer` texture folders and `hdri/residential_garden_2k.hdr` from
+`data/runtime/sets/home_rooms/`. Generated textures stay in the render output.
+
+In the [OVRTX environment](../../../README.md#render-a-demo), run:
+
+```bash
+litchisim demo render bottle-opening -- --out outputs/bottle_opening/new_run --render-only
+```
+
+The default output is `film/bottle-opening.mp4` at 1920 × 1080 with 64 samples
+and spatial OptiX denoising. Use `--render-out` for a fresh root on each replay.
+For a short motion check append `--start 50 --end 61` (inclusive). For a still
+review append `--width 960 --height 540 --stills 0 55 56 519`. PNG ordinals
+in `film/rgb/` then correspond to `sampled_frames` in `film/manifest.json`.
+The still sequence is for image review only.
+
+### Original inspection views
+
+Replay the two captured cameras with their original studio setup:
 
 ```bash
 uv run --locked --group ovrtx --python 3.12 python \

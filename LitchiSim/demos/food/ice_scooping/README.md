@@ -22,12 +22,16 @@ litchisim run ice-scooping --out "$LITCHI_OUTPUT/film" --view detail --ovrtx-pyt
 ```
 
 Choose `wide` for the whole workcell, `top` to see both grasps, `rim` to
-inspect the pour, `macro` for stationary ice, `grip` for the right wrist
-or `detail` for a moving close-up. The renderer uses the
-first recorded world's poses. The optional seed keeps world zero nominal
-and randomizes other ice centres by up to 1.8 mm on each horizontal axis,
-their yaw by up to 0.085 rad and the cup and scoop positions by up to
-0.75 mm on each horizontal axis. Reset restores that batch.
+inspect the pour, `macro` for stationary ice, `grip` for the right wrist or
+`detail` for the edited drink-counter film. Add `--width 1920 --height 1080
+--samples 32` for the HD edit, which plays every recorded sample once at 25
+fps. At 64 samples a single OVRTX run stops converging at frame 204. The room,
+finishes and air pockets in the ice are render-only, with textures written
+beside each exported view. The renderer uses the first recorded world's poses.
+The optional seed keeps world zero nominal and randomizes other ice centres by
+up to 1.8 mm on each horizontal axis, their yaw by up to 0.085 rad and the cup
+and scoop positions by up to 0.75 mm on each horizontal axis. Reset restores
+that batch.
 
 Set the dry ice coefficient with `--friction`. The `--hz` rigid frequency must
 be a multiple of 25, at least 750. The default is 1000 Hz. Diagnostics

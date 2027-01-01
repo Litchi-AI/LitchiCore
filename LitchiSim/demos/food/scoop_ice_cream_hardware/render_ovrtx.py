@@ -18,21 +18,25 @@ from demos.household.courier_bag.export_replay import (
 )
 from litchisim.render.ovrtx.stage import render_usd
 
+from . import counter
 from .camera import fit_camera
 from .capture import DEFAULT_CONFIG, capture
+from .surface import TraySurface
 from .workcell import LOOKS, robot_finish, static_parts, tool_parts
-
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def studio(path):
+    """Lights of the default freezer-counter scene."""
+    counter.light(path)
+
+
+def pedestal_studio(path):
+    """Softboxes of the FR3 pedestal scene."""
     scene = Usd.Stage.CreateNew(str(path))
     sky = scene.DefinePrim("/Studio/Sky", "DomeLight")
     sky.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(480.0)
-    hdri = ROOT / "data/runtime/sets/home_rooms/hdri/residential_garden_2k.hdr"
-    if hdri.stat().st_size < 2000:
-        raise ValueError("hydrate the workcell HDRI using Git LFS")
-    sky.CreateAttribute("inputs:texture:file", Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath(str(hdri)))
+    hdri = counter.sky_texture(path)
+    sky.CreateAttribute("inputs:texture:file", Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath(hdri))
     sky.CreateAttribute("inputs:texture:format", Sdf.ValueTypeNames.Token).Set("latlong")
     UsdGeom.Xformable(sky).AddRotateZOp().Set(177.0)
     sky.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.97, 0.98, 1.0))
@@ -76,6 +80,24 @@ def author(capture, stagepath, view, only=None):
     stage.SetFramesPerSecond(fps)
     stage.SetStartTimeCode(frame_ids[0])
     stage.SetEndTimeCode(frame_ids[-1])
+    models = json.loads((capture / "robot.json").read_text())
+    _xform_samples(stage, "/World/Utensil", tools[frame_ids], frame_ids)
+    for i in range(len(models)):
+        _xform_samples(stage, "/World/Arm_" + str(i), robots[frame_ids, i], frame_ids)
+    if "fr3" in cfg:
+        pedestal_scene(stage, cfg, capture, models, particles, rest, tools, frame_ids)
+    else:
+        with np.load(capture / "robot.npz") as geom:
+            vanilla = counter.dress(stage, cfg, models, geom)
+        surface = TraySurface(rest, cfg)
+        counter.write_surface(stage, ((j, surface(particles[j], tools[j])) for j in frame_ids), vanilla)
+        counter.relative_assets(stage)
+    aim_camera(stage, cfg, stagepath, view)
+    stage.GetRootLayer().Save()
+    return fps, frame_ids[0], frame_ids[-1]
+
+
+def pedestal_scene(stage, cfg, capture, models, particles, rest, tools, frame_ids):
     materials = {
         name: _material(stage, name, color=c, roughness=r, metallic=m) for name, (c, r, m) in LOOKS.items()
     }
@@ -84,20 +106,17 @@ def author(capture, stagepath, view, only=None):
 
     def model(path, mesh, finish):
         # Preserve sharp transitions at the paper rim, panel edges and adapter.
-        sharp = "fr3" in cfg and finish in {"kraft", "wood", "wall", "rubber"}
+        sharp = finish in {"kraft", "wood", "wall", "rubber"}
         normals = None if sharp else mesh.vertex_normals
         _mesh(stage, path, mesh.faces, materials[finish], mesh.vertices, normals=normals)
 
     for name, mesh, mat in static_parts(cfg):
         model("/World/" + name, mesh, mat)
-    _xform_samples(stage, "/World/Utensil", tools[frame_ids], frame_ids)
     for name, mesh, mat in tool_parts(cfg):
         model("/World/Utensil/" + name, mesh, mat)
-    models = json.loads((capture / "robot.json").read_text())
     with np.load(capture / "robot.npz") as geom:
         for i, (name, color) in enumerate(models):
             path = "/World/Arm_" + str(i)
-            _xform_samples(stage, path, robots[frame_ids, i], frame_ids)
             v, f = geom["v" + str(i)], geom["f" + str(i)]
             _mesh(
                 stage,
@@ -110,8 +129,7 @@ def author(capture, stagepath, view, only=None):
     surface = None
     for j in frame_ids:
         # The spoonful and the bed share one surface extracted from the live particles.
-        spoon = tools[j] if "fr3" in cfg else None
-        v, f = ice_cream_surface(particles[j], rest, cfg, spoon)
+        v, f = ice_cream_surface(particles[j], rest, cfg, tools[j])
         n = _vertex_normals(v, f)
         if surface is None:
             surface = _mesh(stage, "/World/NativeMaterial", f, materials["vanilla"])
@@ -120,6 +138,12 @@ def author(capture, stagepath, view, only=None):
         surface.GetFaceVertexIndicesAttr().Set(
             Vt.IntArray.FromNumpy(np.ascontiguousarray(f, np.int32).ravel()), j
         )
+
+
+def aim_camera(stage, cfg, stagepath, view):
+    if view == "film" and "fr3" not in cfg:
+        counter.film_view(stage, "/World/HardwareView")
+        return
     camera = UsdGeom.Camera.Define(stage, "/World/HardwareView")
     if "fr3" in cfg:
         # The FR3 capture uses a rolled 16:9 camera over the shared pedestal.
@@ -150,8 +174,6 @@ def author(capture, stagepath, view, only=None):
     camera.CreateVerticalApertureAttr(vertical)
     camera.CreateFocalLengthAttr(lens)
     camera.CreateClippingRangeAttr(Gf.Vec2f(0.01, 12.0))
-    stage.GetRootLayer().Save()
-    return fps, frame_ids[0], frame_ids[-1]
 
 
 def main():
@@ -162,7 +184,7 @@ def main():
     source.add_argument("--capture", type=Path, help="Replay an existing verified episode")
     source.add_argument("--hardness", type=float, help="Simulate with relative hardness from 0.5 to 1.5")
     p.add_argument("--frame", type=int, help="Single frame index starting at zero")
-    p.add_argument("--camera", choices=("hardware", "side"), default="hardware")
+    p.add_argument("--camera", choices=("hardware", "side", "film"), default="hardware")
     p.add_argument("--width", type=int)
     p.add_argument("--height", type=int)
     p.add_argument("--spp", type=int, default=32)
@@ -175,11 +197,16 @@ def main():
         recording = a.out / "capture"
         capture(a.config, recording, a.device, a.hardness)
     cfg = yaml.safe_load((recording / "config.yaml").read_text())
-    width, height = (1920, 1080) if a.camera == "side" or "fr3" in cfg else (1812, 1152)
+    width, height = (1920, 1080) if a.camera != "hardware" or "fr3" in cfg else (1812, 1152)
     path = a.out / "episode.usdc"
     fps, start, end = author(recording.resolve(), path.resolve(), a.camera, a.frame)
     env = a.out / "softboxes.usda"
-    studio(env.resolve())
+    fr3 = "fr3" in cfg
+    if fr3:
+        pedestal_studio(env.resolve())
+    else:
+        studio(env.resolve())
+        counter.keep_grain(env.resolve(), a.spp)
     render_usd(
         path.resolve(),
         (a.out / "render").resolve(),
@@ -195,7 +222,7 @@ def main():
         write_png=True,
         environment=env.resolve(),
         studio_lights=False,
-        background_color=(0.42, 0.45, 0.47),
+        background_color=(0.42, 0.45, 0.47) if fr3 else None,
     )
 
 

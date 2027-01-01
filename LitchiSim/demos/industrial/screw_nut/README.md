@@ -41,6 +41,24 @@ uv run --locked --group ovrtx --python 3.12 python -m demos.industrial.screw_nut
   --view both --device cuda:0 --samples 32
 ```
 
+For the 1920×1080 inspection-bench film, replay the same capture with the
+default view. A fresh output directory without `--render-only` captures and
+renders in one invocation.
+
+```bash
+litchisim demo render screw-nut --out outputs/screw_nut/example/capture --render-only
+```
+
+The film uses the recorded frame rate (25 fps by default), 64 samples per
+pixel, spatial denoising and a separate USD lighting layer. The camera cuts
+between macro views of the three turns and a wider view of the unloaded return.
+The workshop, finishes and texture maps are generated beside the replay stage.
+No mesh points or recorded poses are edited. The output is
+`film/take/demo.mp4`. Use `--frame-range START END` for an inclusive range
+saved to `film/frames_SSSS_EEEE/`. Ranges reuse the first range's stage and
+textures, so use a fresh output for a new look. The original calibrated
+`--view overview`, `--view closeup` and `--view both` remain available.
+
 The bundle contains calibrated cameras and actual rigid transforms; the
 capture also saves native `qpos`/`qvel`, observations, configuration and source
 hashes. Each view exports time-sampled USD and renders MP4 independently.

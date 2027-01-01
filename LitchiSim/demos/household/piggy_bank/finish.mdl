@@ -1,0 +1,55 @@
+// Object-space finish for parts without texture coordinates: robot shells, painted walls, mouldings.
+mdl 1.7;
+
+import ::anno::*;
+import ::base::*;
+import ::math::*;
+import ::state::*;
+import ::tex::*;
+import ::OmniSurface::OmniSurfaceBase::*;
+import ::OmniSurface::OmniShared::*;
+
+// Fractal noise in [0, 1]; frequency in cycles per metre of the object's own frame.
+float noise(uniform float frequency, uniform float seed, uniform int levels)
+{
+    return ::base::perlin_noise_texture(
+        uvw: ::base::transform_coordinate(
+            transform: ::base::rotation_translation_scale(
+                rotation: float3(0.0), translation: float3(seed, 0.41 * seed, 0.73 * seed), scaling: float3(frequency)),
+            coordinate: ::base::coordinate_source(coordinate_system: ::base::texture_coordinate_object)),
+        color1: color(0.0), color2: color(1.0), noise_levels: levels).mono;
+}
+
+float3 relief(uniform float strength, uniform float frequency)
+{
+    return ::base::perlin_noise_bump_texture(
+        uvw: ::base::transform_coordinate(
+            transform: ::base::rotation_translation_scale(
+                rotation: float3(0.0), translation: float3(0.0), scaling: float3(frequency)),
+            coordinate: ::base::coordinate_source(coordinate_system: ::base::texture_coordinate_object)),
+        factor: strength, noise_levels: 2);
+}
+
+export material Finish(
+    color base_color = color(0.5),
+    float roughness = 0.35,
+    float metalness = 0.0,
+    float specular = 1.0,
+    float smudge = 0.08,
+    uniform float smudge_frequency = 60.0,
+    float mottle = 0.05,
+    uniform float mottle_frequency = 25.0,
+    uniform float relief_strength = 0.0,
+    uniform float relief_frequency = 900.0
+) = let {
+    float fine = noise(smudge_frequency, 2.3, 5);
+    float wide = noise(mottle_frequency, 6.1, 4);
+} in ::OmniSurface::OmniSurfaceBase::OmniSurfaceBase(
+    diffuse_reflection_weight: 1.0,
+    diffuse_reflection_color: base_color * (1.0 + 2.0 * mottle * (wide - 0.5)),
+    diffuse_reflection_roughness: 0.2,
+    metalness: metalness,
+    specular_reflection_weight: specular,
+    specular_reflection_roughness: math::clamp(roughness + smudge * (2.0 * fine - 1.0 + wide - 0.5), 0.04, 1.0),
+    geometry_normal: relief(relief_strength, relief_frequency)
+);

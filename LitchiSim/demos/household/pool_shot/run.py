@@ -147,7 +147,7 @@ def main(argv=None, prog=None):
             from .look import shoot
             from .sound import movie
 
-            shoot(data, a.record / "film", a.renderer_python, spp=20)
+            shoot(data, a.record / "film", a.renderer_python, spp=32)
             print(movie(data, a.record / "film/screen/demo.mp4", a.record / "pool.mp4"))
     return 0
 

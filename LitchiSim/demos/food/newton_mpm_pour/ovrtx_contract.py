@@ -4,6 +4,15 @@ from __future__ import annotations
 import math
 
 
+def split_service(cfg: dict) -> bool:
+    """Identify the two-receiver capture without importing the USD renderer."""
+    return (
+        cfg.get("motion", {}).get("hand", {}).get("grasp") == "body"
+        and "second" in cfg.get("cups", {})
+        and "thermal" not in cfg.get("sensors", {})
+    )
+
+
 def validate_glass_exterior(cfg: dict) -> None:
     """Reject numerical backing that enlarges the actual MPM cup mesh.
 

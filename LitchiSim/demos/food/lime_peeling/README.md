@@ -14,6 +14,30 @@ litchisim run lime-peeling --view ego --width 960 --height 720 --out "$LITCHI_OU
 litchisim run lime-peeling --num-envs 64
 ```
 
+Render the full episode at the native 25 fps with the default `hands` camera. Use a fresh directory. This command simulates a new episode and renders `hands/demo.mp4` inside it.
+
+```bash
+litchisim demo render lime-peeling --out "$LITCHI_OUTPUT/film" --width 1920 --height 1080
+```
+
+To replay the saved `--record` states with the same renderer, run this from the repository root. The cut surfaces, blade and fingers follow the recorded samples. The prep counter, ceramic juicer, lights and procedural maps are render-only.
+
+```bash
+python - <<'PYTHON'
+import os
+from pathlib import Path
+import numpy as np
+from demos.food.lime_peeling.visual import shoot
+
+root = Path(os.environ["LITCHI_OUTPUT"])
+with np.load(root / "peel" / "states.npz") as archive:
+    shoot(dict(archive), root / "replay", python=os.getenv("OVRTX_PYTHON"),
+          width=1920, height=1080)
+PYTHON
+```
+
+For a 64-sample replay, add `spp=64, frames=indices, segment=(first, last)` to the call above. Set `indices` to the full list of recording indices and use inclusive, zero-based positions in that list for each range. Start with a fresh output directory and reuse it with the same recording, list, view and resolution to share the stage and maps. OVRTX 0.4 can fail to converge during the nearly stationary tail. If this happens, restart the renderer at the first missing frame with a shorter range, keeping the same sampling settings.
+
 The `ego` camera uses the board rim, handle slot and centres of the two fruit as landmarks for the 4:3 view. The spare starts at the front left. The knife and wrist are angled 14 degrees in the board plane. Between draws the press target advances 9 mm to the right and 2.5 mm toward the front edge. The controller corrects the wrist targets using the observed slip relative to that path. The fruit moves under fingertip, blade and board contact. All views retain the same seven draws.
 
 The `board` camera is near overhead. Use `hands` to see the peels come off, `detail` for a low angle or `wide` for both arms. The separate [Lime Slicing](../lime_slicing/README.md) task still cuts two fruits into rounds.

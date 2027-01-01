@@ -6,13 +6,21 @@ from PIL import Image, ImageDraw, ImageFont
 from .motion import melody
 
 
+def _font(name, size):
+    try:
+        return ImageFont.truetype(name, size)
+    except OSError:
+        style = {"timesbd.ttf": "-Bold", "timesi.ttf": "-Italic"}.get(name, "")
+        return ImageFont.truetype(f"DejaVuSerif{style}.ttf", size)
+
+
 def paper():
     im = Image.new("RGB", (2376, 1536), "#fff9e8")
     d = ImageDraw.Draw(im)
     ink = "#2e2922"
 
     def text(x, y, s, f="times.ttf", pt=39):
-        d.text((x, y), s, font=ImageFont.truetype(f, pt), fill=ink, anchor="mm")
+        d.text((x, y), s, font=_font(f, pt), fill=ink, anchor="mm")
 
     for page in range(2):
         x0 = 1188 * page

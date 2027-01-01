@@ -3,22 +3,26 @@
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-from pxr import Gf, Usd, UsdGeom, UsdLux, UsdShade
-from scipy.interpolate import PchipInterpolator
+from PIL import Image, ImageDraw, ImageFont as ImageFont
+from pxr import Gf, Usd, UsdGeom, UsdLux, UsdShade as UsdShade
+from scipy.interpolate import PchipInterpolator as PchipInterpolator
 from scipy.ndimage import gaussian_filter
 
 from demos.household.bead_sweeping.tools import rounded
 from demos.household.watercolor.appearance import linear, texture
-from demos.household.watercolor.lighting import render_study
+from demos.household.watercolor.lighting import render_study as render_study
 from demos.industrial.insole_trimming.replay import Replay
+from litchisim.render.ovrtx.stage import render_usd
 
+from .finishes import BENCH, finish
+from .rack import _font
 from .scene import NOTES, PIVOT, WHITE, caps, model
+from .studio import room
 
 JET = linear("131416")
 GOLD = linear("d7ac5e")
-LACQUER = linear("261c1b")
-IVORY = linear("fcf9ed")
+LACQUER = linear("392625")
+IVORY = linear("f3f0e6")
 BLACK = linear("16171a")
 WALNUT = linear("4b2b23")
 MM = 0.001
@@ -49,7 +53,7 @@ def logo():
     img = lacquer()
     d = ImageDraw.Draw(img)
     ink = "#e6bd78"
-    f = ImageFont.truetype("timesbd.ttf", 78)
+    f = _font("timesbd.ttf", 78)
     for i, c in enumerate("LITCHI"):
         d.text((1536 + 85 * (i - 2.5), 146), c, font=f, anchor="mm", fill=ink)
     for s in [-1, 1]:
@@ -83,7 +87,7 @@ def cabinets(sc):
     shape([0, -18.05, 63], [1228, 0.5, 1.4], 0.22, GOLD, "metal")
     shape([0, 95, 65], [1228, 185, 7], 0.62, JET)
     shape([0, 163, 87], [1232, 11, 51], 0.65, JET)
-    shape([0, 157, 108], [1231, 6, 15], 0.7, linear("971931"), "rubber")
+    shape([0, 157, 108], [1231, 6, 15], 0.7, linear("721c31"), "rubber")
     shape([0, 294, 128], [1375, 251, 135], 4.5, LACQUER, "casework")
     shape([0, 163, 151.5], [1248, 11, 71], 1.3, LACQUER, "casework")
     shape([0, 158, 118], [1248, 3, 1.45], 0.55, GOLD, "metal")
@@ -161,75 +165,73 @@ def cabinets(sc):
 def lamp(folder):
     st = Usd.Stage.CreateNew(str(folder / "desk.usda"))
     sky = UsdLux.DomeLight.Define(st, "/Sky")
-    sky.CreateIntensityAttr(57.0)
-    sky.CreateColorAttr((0.81, 0.88, 1.0))
+    sky.CreateIntensityAttr(125.0)
+    sky.CreateColorAttr((0.78, 0.87, 1.0))
+    sun = UsdLux.DistantLight.Define(st, "/Afternoon")
+    sun.CreateAngleAttr(10.0)
+    sun.CreateIntensityAttr(1320)
+    sun.CreateColorAttr((1.0, 0.856, 0.684))
+    sun_view = Gf.Matrix4d().SetLookAt(
+        Gf.Vec3d(-1.77, 0.28, 1.29), Gf.Vec3d(0, 0, 0.1), Gf.Vec3d(0, 0, 1)
+    )
+    UsdGeom.Xformable(sun).AddTransformOp().Set(sun_view.GetInverse())
     for name, p, s, e, c in [
-        ("Window", [-0.63, -0.3, 1.11], [0.88, 0.58], 3210.0, [1.0, 0.925, 0.805]),
-        ("Fill", [0.67, -0.04, 0.74], [0.51, 0.89], 1480.0, [0.745, 0.879, 1.0]),
-        ("Cove", [0, 0.59, 0.87], [1.4, 0.23], 2390.0, [1.0, 0.844, 0.57]),
-        ("Front", [0.05, -0.9, 0.67], [1.26, 0.31], 880.0, [1.0, 0.89, 0.823]),
+        ("Scores", [-0.22, 0.44, 0.83], [1.55, 0.16], 1840, [1.0, 0.84, 0.66]),
+        ("Window", [-1.66, 0.085, 1.17], [1.16, 1.17], 4720, [0.82, 0.91, 1.0]),
+        ("Bounce", [1.15, -0.44, 1.03], [0.81, 1.32], 2080, [0.94, 0.975, 1.0]),
+        ("Ledge", [0.18, 0.73, 0.81], [1.14, 0.21], 3130, [1.0, 0.81, 0.59]),
     ]:
         l = UsdLux.RectLight.Define(st, "/" + name)
         l.CreateWidthAttr(s[0])
         l.CreateHeightAttr(s[1])
         l.CreateIntensityAttr(e)
         l.CreateColorAttr(tuple(c))
+        aim = (0.0, 0.86, 0.14) if name == "Scores" else (0.0, 0.0, 0.1)
         m = Gf.Matrix4d().SetLookAt(
-            Gf.Vec3d(*p), Gf.Vec3d(0.0, 0.0, 0.1), Gf.Vec3d(0.0, 0.0, 1.0)
+            Gf.Vec3d(*p), Gf.Vec3d(*aim), Gf.Vec3d(0.0, 0.0, 1.0)
         )
         UsdGeom.Xformable(l).AddTransformOp().Set(m.GetInverse())
     st.GetRootLayer().Save()
 
 
 def camera(sc, t):
-    # Each row gives time, eye, and target, in millimetres. Cuts fall between beats.
-    paths = [
-        [
-            [0, 217, -1065, 1570, -29, -82, 158],
-            [0.9, 128, -795, 1160, -55, -42, 142],
-            [1.62, 34, -420, 803, -65, 26, 144],
-        ],
-        [
-            [1.62, 96, 210, 402, -65, 23, 130],
-            [3.6, -8, 174, 381, -75, 14, 128],
-            [5.47, -172, 142, 343, -97, 14, 124],
-        ],
-        [
-            [5.47, -451, 99, 211, -121, 20, 113],
-            [6.86, -388, 82, 175, -126, 20, 111],
-            [7.28, -384, 81, 176, -128, 17, 110],
-        ],
-        [
-            [7.28, -171, -158, 620, -79, 0, 109],
-            [9.25, -147, -83, 500, -79, 0, 112],
-            [10.5, -60, -36, 416, -80, 10, 112],
-        ],
-        [
-            [10.5, 276, 124, 237, -10, 30, 111],
-            [11.78, 237, 97, 232, -38, 31, 111],
-            [13.3, 282, 75, 254, -65, 22, 119],
-        ],
-        [
-            [13.3, -155, -172, 456, -80, 26, 109],
-            [13.97, -192, -238, 584, -77, 24, 124],
-            [15, -185, -1095, 1535, -22, -90, 149],
-        ],
+    # Slow dolly moves in millimetres. Each shot lasts at least 2.5 s.
+    shots = [
+        (0, 2.8, [-526, -835, 1105], [-385, -718, 980], [-59, 151, 163]),
+        (2.8, 5.9, [16, 222, 446], [-88, 212, 425], [-76, 15, 115]),
+        (5.9, 8.6, [-474, 129, 257], [-449, 102, 224], [-132, 17, 113]),
+        (8.6, 11.8, [57, -108, 524], [114, -79, 502], [-77, 16, 123]),
+        (11.8, 15, [224, 204, 339], [314, 231, 411], [-72, 10, 134]),
     ]
-    camera = np.zeros((len(t), 6))
-    for path in paths:
-        p = np.array(path)
-        mask = (t >= p[0, 0]) & (t <= p[-1, 0])
-        camera[mask] = PchipInterpolator(p[:, 0], p[:, 1:], axis=0)(t[mask])
-    sc.camera(camera[:, :3] * MM, camera[:, 3:] * MM, 36, aspect=16 / 9, up=(0, 1, 0))
-    op = UsdGeom.Camera.Get(sc.s, "/World/ReleaseCamera").GetOrderedXformOps()[0]
-    for i, row in enumerate(camera):
-        if 1.62 <= t[i] < 7.28 or 10.5 <= t[i] < 13.3:
-            mat = Gf.Matrix4d().SetLookAt(
-                Gf.Vec3d(*(row[:3] * MM)),
-                Gf.Vec3d(*(row[3:] * MM)),
-                Gf.Vec3d(0.0, 0.0, 1.0),
-            )
-            op.Set(mat.GetInverse(), i)
+    eye = np.empty((len(t), 3))
+    target = np.empty_like(eye)
+    for start, end, first, last, aim in shots:
+        mask = (t >= start) & (t < end)
+        u = (t[mask] - start) / (end - start)
+        eye[mask] = first + u[:, None] * (np.array(last) - first)
+        target[mask] = aim
+    # Follow the release while keeping the last sounding keys in view.
+    u = np.clip((t - 13.84) / 0.95, 0, 1)
+    target += (u * u * (3 - 2 * u))[:, None] * [0, -52, 42]
+    sc.camera(eye * MM, target * MM, 33, aspect=16 / 9)
+    cam = UsdGeom.Camera.Get(sc.s, "/World/ReleaseCamera")
+    # USD lens dimensions are tenths of a stage unit. This stage uses metres.
+    cam.CreateVerticalApertureAttr(0.24)
+    cam.CreateHorizontalApertureAttr(0.24 * 16 / 9)
+    cam.CreateFocalLengthAttr(cam.GetFocalLengthAttr().Get() * 0.01)
+    aperture = cam.CreateFStopAttr()
+    op = cam.GetOrderedXformOps()[0]
+    for i in np.flatnonzero((t >= 8.6) & (t < 11.8)):
+        mat = Gf.Matrix4d().SetLookAt(
+            Gf.Vec3d(*(eye[i] * MM)), Gf.Vec3d(*(target[i] * MM)), Gf.Vec3d(0, 1, 0)
+        )
+        op.Set(mat.GetInverse(), int(i))
+    focus = cam.CreateFocusDistanceAttr()
+    plane = target.copy()
+    plane[t < 2.8] = [-76, 25, 108]
+    for i, length in enumerate(np.linalg.norm(eye - plane, axis=1)):
+        aperture.Set(4.0 if t[i] < 2.8 else 14.0, i)
+        focus.Set(float(length) * MM, i)
     sc.camera([-0.14, -0.92, 1.1], [-0.08, 0.01, 0.138], 51, aspect=16 / 9, name="Wide")
 
 
@@ -239,37 +241,35 @@ def shoot(d, folder, python, times=None, width=1440, spp=13, view="ReleaseCamera
     path = folder / "console.usdc"
     hz = int(d["hz"])
     poses = d["poses"]
-    t = np.arange(0, len(poses), hz // 25) / hz if times is None else np.asarray(times)
+    if times is None:
+        t = np.arange(round(len(poses) * 30 / hz)) / 30
+    else:
+        t = np.asarray(times)
     frames = poses[np.rint(t * hz).astype(int)]
     m = model(hz)
-    sc = Replay(path, m, frames, 25, worktop=linear("423f3c"))
-    sc.box([0.0, 1.61, 0.5], [6.0, 0.06, 3.2], linear("636565"), "rubber")
-    for side in [-1.0, 1.0]:
-        sc.box([side * 1.89, 0.0, 0.5], [0.1, 4.0, 3.2], linear("3b3532"), "rubber")
-        for j in range(50):
-            sc.box(
-                [side * 1.827, -1.6 + j * 0.067, 0.5],
-                [0.036, 0.042, 3.2],
-                linear("634938"),
-                "casework",
-            )
+    sc = Replay(path, m, frames, 30, worktop=BENCH)
+    room(sc)
     sc.robots()
     cabinets(sc)
     camera(sc, t)
+    sc.flush()
+    finish(sc, LACQUER)
     sc.save()
-    for (color, kind), mat in sc.palette.items():
-        r = {"ivory": 0.253, "ebony": 0.30, "casework": 0.234, "metal": 0.265}.get(kind)
-        if r:
-            sh = UsdShade.Shader.Get(sc.s, mat.GetPath().AppendChild("surface"))
-            sh.GetInput("roughness").Set(r)
-    sc.s.GetRootLayer().Save()
     lamp(folder)
-    return render_study(
+    return render_usd(
         path,
         folder / "screen",
-        len(t),
-        python,
-        view=view,
-        size=(width, width * 9 // 16),
+        start=0,
+        end=len(t) - 1,
+        fps=30,
+        resolution=(width, width * 9 // 16),
         samples=spp,
+        camera_name=view,
+        python=python,
+        environment=folder / "desk.usda",
+        studio_lights=False,
+        texture_streaming=False,
+        path_tracing_caches=False,
+        denoise=True,
+        write_png=True,
     )

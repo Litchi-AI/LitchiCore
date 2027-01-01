@@ -168,7 +168,7 @@ def export(file, r, indices, view):
     jets = {}
     for name in ("fill", "pour"):
         w.node("/World/" + name)
-        jets[name] = bar.Stream(w)
+        jets[name] = bar.Stream(w, SPOUT if name == "fill" else None)
     w.flush()
     w.s.RemovePrim("/World/cleaver")
     camera(w.s, view, r["time"][indices])
@@ -227,8 +227,8 @@ def photograph(files):
         yield np.rint(np.clip(image * falloff[..., None] + grain, 0, 255)).astype(np.uint8)
 
 
-def shoot(r, output, *, python, view="hands", spp=64, width=1920, height=1080, device="cuda:0"):
-    """Render every film frame of a recording and encode ``<view>.mp4``."""
+def shoot(r, output, *, python, view="hands", spp=64, width=1920, height=1080, device="cuda:0", preroll=0):
+    """Render the recording, omitting optional cache warm-up frames from the encoded view."""
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     source, frames = output / f"{view}.usdc", range(len(r["q"]))
@@ -250,7 +250,8 @@ def shoot(r, output, *, python, view="hands", spp=64, width=1920, height=1080, d
         write_png=True,
     )
     images = output / view / "rgb"
-    film = encode_frames(photograph(sorted(images.glob("*.png"))), output / f"{view}.mp4", FILM_FPS, crf=17)
+    files = sorted(images.glob("*.png"))[preroll:]
+    film = encode_frames(photograph(files), output / f"{view}.mp4", FILM_FPS, crf=17)
     shutil.rmtree(images)
     raw.unlink()
     return film

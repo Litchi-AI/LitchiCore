@@ -1,17 +1,26 @@
 """Replay the recorded hinges, vase and arms in OVRTX at native time."""
 
+from os.path import relpath
 from pathlib import Path
 
+import imageio_ffmpeg
 import numpy as np
+from pxr import Sdf
 from scipy.interpolate import PchipInterpolator
 
-from demos.household.watercolor.lighting import render_study
 from demos.industrial.insole_trimming.replay import Replay
 
+from litchisim.render.ovrtx.film import film_camera
+from litchisim.render.ovrtx.stage import render_usd
+
+from .materials import shells, worktop
+from .room import daylight, room
 from .roses import flowers, glass
 from .scene import M, make
 
 FPS = 25
+# Presentation size and samples per view, independent of the camera fits below.
+FILM = {"contact": (1920, 1080, 32), "wide": (1280, 720, 24), "ego": (900, 900, 24), "detail": (896, 800, 24)}
 
 
 def cameras(sc, ts):
@@ -66,7 +75,12 @@ def cameras(sc, ts):
     ]:
         p[mask] = PchipInterpolator(keys[:, 0], keys[:, 1:])(ts[mask]) * M
     p[(ts >= 4.8) & (ts < 5.64)] = [0.139, 0.146, 0.346, 0.153, -0.105, 0.092]
-    sc.camera(p[:, 3:] + p[:, :3], p[:, :3], 36, aspect=16 / 9)
+    eye = p[:, 3:] + p[:, :3]
+    focus = p[:, :3].copy()
+    focus[ts < 1.8] = [-0.074, -0.067, 0.21]
+    # The 36 degree vertical field of the release view on a full-frame lens.
+    lens = 10.125 / np.tan(np.pi / 10)
+    film_camera(sc.s, "/World/ReleaseCamera", eye, p[:, :3], focus, lens, 6.2)
 
 
 def stage(record, folder, indices=None):
@@ -77,16 +91,34 @@ def stage(record, folder, indices=None):
             indices = np.arange(0, len(d["qpos"]), 100 // FPS)
         q = d["qpos"][indices]
     path = folder / "roses.usdc"
-    sc = Replay(path, m, q, FPS, worktop=(0.676, 0.545, 0.384))
-    from .room import room
-
+    oak = (0.42, 0.26, 0.135)
+    sc = Replay(path, m, q, FPS, worktop=oak)
+    worktop(sc, oak)
     room(sc)
     sc.robots()
+    shells(sc)
     glass(sc)
     flowers(sc)
     cameras(sc, np.asarray(indices) / 100)
     sc.save()
     return path, len(q)
+
+
+def _render(path, out, count, python, name, size, samples, *, write_png=False):
+    env = path.with_name("window.usda")
+    daylight(env, FPS)
+    video = render_usd(
+        path, out, start=0, end=count - 1, fps=FPS, resolution=size,
+        samples=samples, max_bounces=14, camera_name=name, python=python, environment=env,
+        studio_lights=False, texture_streaming=False, path_tracing_caches=False,
+        denoise=True, write_png=write_png, ffmpeg=Path(imageio_ffmpeg.get_ffmpeg_exe()),
+    )
+    # Keep the composed review stage usable after moving the output tree.
+    layer = Sdf.Layer.FindOrOpen(str((out / "render.usda").resolve()))
+    layer.subLayerPaths = [relpath(Path(p).resolve(), out.resolve()).replace(chr(92), "/")
+                           for p in layer.subLayerPaths]
+    layer.Save()
+    return video
 
 
 def movie(folder, view, python):
@@ -99,12 +131,12 @@ def movie(folder, view, python):
         "ego": "Ego",
         "detail": "Detail",
     }[view]
-    return render_study(
+    return _render(
         path,
         folder / view,
         count,
         python,
         name,
-        size=(896, 800) if detail else (900, 900) if view == "ego" else (1280, 720),
-        samples=24,
+        size=FILM[view][:2],
+        samples=FILM[view][2],
     )

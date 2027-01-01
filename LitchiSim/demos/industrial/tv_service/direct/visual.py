@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import math
+import subprocess
 from pathlib import Path
 
 import mujoco as mj
@@ -21,16 +23,41 @@ from litchisim.render.ovrtx.workshop import (
     matrix,
 )
 
-from .model import BASE, DOCK, HANDLE, build
+from .model import BASE, DOCK, HANDLE, HOLE, build
 
 HEAD_CAMERA = EquidistantLens(focal=225, overscan=120)
+WIDE_GATE = 432
+
+
+def _tool_pitch(t):
+    """Follow the low grip in the shallower wide gate. Times are 25 Hz camera keys."""
+    def ease(u):
+        u = min(1.0, max(0.0, u))
+        return u * u * (3.0 - 2.0 * u)
+
+    if 176 <= t < 215:
+        return -9.0 * ease((215 - t) / 13)
+    if 256 < t < 325:
+        return -12.0 * ease((t - 256) / 16) * ease((325 - t) / 33)
+    return 0.0
 
 
 class Bench(Workshop):
     def cylinder(self, p, r, h, c, finish="metal"):
         self.disk(p, r, h, c, finish)
 
+    def geo(self, v, f, color, finish, parent, smooth=False):
+        mesh = super().geo(v, f, color, finish, parent, smooth)
+        if finish in self.decals:
+            from demos.food.lime_slicing.citrus import bind
+            from .finishes import coordinates
+
+            bind(mesh, self.decals[finish], coordinates(finish, v, f))
+        return mesh
+
     def geometry(self, m, art, view="service"):
+        self.decals = {}
+        ego = view == "ego"
         # This official visual helper attaches each mesh to its corresponding MuJoCo rigid body.
         self.count = 500
         self.links = visual.robots(self.s, m, self, art, bases=BASE)
@@ -74,6 +101,11 @@ class Bench(Workshop):
         grip = (0.035, 0.039, 0.047)
         red = (0.423, 0.029, 0.015)
         orange = (0.83, 0.299, 0.033)
+        if ego:
+            burnished = (0.46, 0.493, 0.52)
+            charcoal = (0.05, 0.065, 0.072)
+            grip = (0.063, 0.083, 0.091)
+            red = (0.56, 0.062, 0.015)
         for sign in (-1, 1):
             shape(self.mesh, m, m.geom("rack" + str(sign)).id, "/World", charcoal)
             self.box(
@@ -130,14 +162,10 @@ class Bench(Workshop):
             ("backstrap", grip),
             ("handle", grip),
         ]:
-            shape(
-                self.mesh,
-                m,
-                m.geom(name).id,
-                self.parent,
-                hue,
-                "rubber" if name in ("motor", "backstrap", "handle") else "metal",
-            )
+            finish = "metal"
+            if name in ("motor", "backstrap", "handle"):
+                finish = "grip" if ego else "rubber"
+            shape(self.mesh, m, m.geom(name).id, self.parent, hue, finish)
         # Body markings, two red ferrules, mould lines and a small charging indicator.
         for h in [0.061, 0.085]:
             self.disk([0.0, 0.0, h], 0.01917, 0.004, red, "")
@@ -145,7 +173,10 @@ class Bench(Workshop):
             self.disk([0.0, 0.0, 0.066 + j * 0.003], 0.0193, 0.0013, charcoal, "rubber")
         for j in (-1.0, 1.0):
             self.box([-0.009, j * 0.0471, HANDLE], [0.049, 0.0006, 0.019], charcoal)
-            self.box([-0.014, j * 0.0476, HANDLE], [0.026, 0.00033, 0.007], red)
+            self.box(
+                [-0.014, j * 0.0476, HANDLE], [0.026, 0.00033, 0.007],
+                red, "drive" if ego else "metal",
+            )
             for i in range(3):
                 self.box(
                     [0.001 + i * 0.0032, j * 0.0476, HANDLE],
@@ -155,7 +186,7 @@ class Bench(Workshop):
         self.disk([0.0, 0.0, 0.0463], 0.00815, 0.0012, red, "")
         self.group(m, "spindle")
         for name in ("bit", "shank"):
-            shape(self.mesh, m, m.geom(name).id, self.parent, STEEL)
+            shape(self.mesh, m, m.geom(name).id, self.parent, (0.93, 0.89, 0.81) if ego else STEEL)
         self.disk([0.0, 0.0, 0.024], 0.0033, 0.006, charcoal)
         self.box([0.0033, 0.0, 0.024], [0.00034, 0.0007, 0.005], orange, "")
         if view == "ego":
@@ -206,10 +237,19 @@ class Bench(Workshop):
 
     def animate(self, m, q, v, view="service", indices=None, *, overscan=False):
         d = mj.MjData(m)
+        targets = []
         for i in range(len(q)):
             d.qpos[:] = q[i]
             d.qvel[:] = v[i]
             mj.mj_kinematics(m, d)
+            if view == "ego":
+                t = indices[i] if indices is not None else i
+                body = "driver" if 120 <= t < 176 else "work"
+                point = d.body(body).xpos.copy()
+                if 176 <= t < 320:
+                    weight = min(1.0, (320 - t) / 36)
+                    point += d.body(body).xmat.reshape(3, 3) @ (weight * HOLE)
+                targets.append(point)
             for link, op in self.links.items():
                 op.Set(matrix(d.xmat[link], d.xpos[link]), i)
         if view == "ego":
@@ -220,6 +260,21 @@ class Bench(Workshop):
             )
             if overscan:
                 HEAD_CAMERA.apply(self.s)
+                camera = UsdGeom.Camera.Get(self.s, "/World/ReleaseCamera")
+                # USD lens units are tenths of a metre here. This gives f/4.1.
+                camera.CreateFStopAttr(410.0)
+                focus = camera.CreateFocusDistanceAttr()
+                transform = camera.GetPrim().GetAttribute("xformOp:transform")
+                for i, target in enumerate(targets):
+                    pose = transform.Get(i)
+                    if self.s.GetTimeCodesPerSecond() == 30:
+                        tilt = _tool_pitch(indices[i])
+                        if tilt:
+                            rotation = Gf.Rotation(Gf.Vec3d.XAxis(), float(tilt))
+                            pose = Gf.Matrix4d().SetRotate(rotation) * pose
+                            transform.Set(pose, i)
+                    pose = np.array(pose)
+                    focus.Set(float((pose[3, :3] - target) @ pose[2, :3]), i)
         else:
             self.service_camera(len(q))
         self.s.SetDefaultPrim(self.s.GetPrimAtPath("/World"))
@@ -283,14 +338,63 @@ def shot(t):
 
 
 def export(folder, view="service", *, output=None, overscan=False):
+    """Export the original 25 Hz service or calibrated comparison timeline."""
+    return _export(folder, view, output, overscan, wide=False)
+
+
+def _export(folder, view, output, overscan, *, wide, indices=None):
     output = folder if output is None else Path(output)
     ep = json.loads((folder / "episode.json").read_text())
     m, art, _, _ = build(1.0 / ep["hz"], ep["mass"], friction=ep["friction"])
-    with np.load(folder / "states.npz") as r:
-        obj = Bench(output / "television.usdc", len(r["q"]))
-        obj.geometry(m, art, view)
-        obj.animate(m, r["q"], r["v"], view, overscan=overscan)
-        return len(r["q"])
+    if wide:
+        # Read the nearest recorded tick, never interpolate a robot or tool pose.
+        count = round((ep["ticks"] - 1) * 30 / ep["hz"])
+        frames = np.arange(count) if indices is None else np.asarray(indices)
+        ticks = np.rint(frames * ep["hz"] / 30).astype(int)
+        times = ticks * 25 / ep["hz"]
+        for cut in (120, 176):
+            times[(times > cut - 1) & (times < cut)] = cut - 1
+        with np.load(folder / "ticks.npz") as r:
+            q, v = r["q"][ticks], r["v"][ticks]
+    else:
+        times = None
+        with np.load(folder / "states.npz") as r:
+            q, v = r["q"], r["v"]
+    obj = Bench(output / "television.usdc", len(q))
+    if wide:
+        obj.s.SetFramesPerSecond(30)
+        obj.s.SetTimeCodesPerSecond(30)
+    obj.geometry(m, art, view)
+    obj.animate(m, q, v, view, times, overscan=overscan)
+    if wide:
+        camera = UsdGeom.Camera.Get(obj.s, "/World/ReleaseCamera")
+        camera.GetHorizontalApertureAttr().Set(32.0 * WIDE_GATE / 400)
+        camera.GetVerticalApertureAttr().Set(18.0 * WIDE_GATE / 400)
+        obj.s.GetRootLayer().Save()
+    return len(q)
+
+
+def _develop_wide(output, width, height):
+    """Take the centred 16:9 window of the calibrated sensor from lossless rays."""
+    from imageio_ffmpeg import get_ffmpeg_exe
+
+    movie = output / "movie" / "demo.mp4"
+    movie.parent.mkdir(exist_ok=True)
+    sensor_height = WIDE_GATE * height / width
+    projection = (
+        "v360=input=flat:output=fisheye:interp=lanczos"
+        f":ih_fov={math.degrees(2 * math.atan(WIDE_GATE / (2 * HEAD_CAMERA.overscan)))}"
+        f":iv_fov={math.degrees(2 * math.atan(sensor_height / (2 * HEAD_CAMERA.overscan)))}"
+        f":h_fov={math.degrees(WIDE_GATE / HEAD_CAMERA.focal)}"
+        f":v_fov={math.degrees(sensor_height / HEAD_CAMERA.focal)}:w={width}:h={height}"
+    )
+    subprocess.run([
+        get_ffmpeg_exe(), "-loglevel", "error", "-nostdin", "-y", "-framerate", "30",
+        "-i", str(output / "overscan" / "rgb" / "%06d.png"), "-vf", projection,
+        "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-threads", "8",
+        "-crf", "16", "-g", "30", "-movflags", "+faststart", str(movie),
+    ], check=True)
+    return movie
 
 
 def shoot(
@@ -307,30 +411,40 @@ def shoot(
     """Keep generated maps, lighting and stage separate from the recording."""
     from litchisim.render.ovrtx.stage import render_usd
 
-    if width * 3 != height * 4:
-        raise ValueError("The service camera requires a 4:3 frame")
+    ego = view == "ego"
+    wide = ego and width * 9 == height * 16
+    if not wide and width * 3 != height * 4:
+        raise ValueError("Use 4:3 for native replay or 16:9 for the 30 Hz ego film")
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    ego = view == "ego"
-    frames = export(Path(record), view, output=output, overscan=ego)
-    # Keep the native service shot and export-only pinhole view unchanged.
-    # Sample the wide capture at close to the requested centre resolution.
-    capture_width = ((width * 7 // 4 + 7) // 8) * 8 if ego else width
+    if wide:
+        frames = _export(Path(record), view, output, overscan=True, wide=True)
+        capture_width = math.ceil(HEAD_CAMERA.capture_width(width) / 32) * 32
+        resolution = (capture_width, capture_width * 9 // 16)
+    else:
+        frames = export(Path(record), view, output=output, overscan=ego)
+        capture_width = ((width * 7 // 4 + 7) // 8) * 8 if ego else width
+        resolution = (capture_width, capture_width * 3 // 4)
     movie = render_usd(
         output / "television.usdc",
         output / ("overscan" if ego else "movie"),
         start=0,
         end=frames - 1,
-        fps=25,
-        resolution=(capture_width, capture_width * 3 // 4),
+        fps=30 if wide else 25,
+        resolution=resolution,
         samples=spp,
         max_bounces=8,
         denoise=True,
+        texture_streaming=not ego,
+        path_tracing_caches=not ego,
+        write_png=wide,
         device=device,
-        studio_lights=view != "ego",
-        environment=output / "lights.usda" if view == "ego" else None,
+        studio_lights=not ego,
+        environment=output / "lights.usda" if ego else None,
         python=python,
     )
+    if wide:
+        return _develop_wide(output, width, height)
     if ego:
         return HEAD_CAMERA.develop(movie, output / "movie" / "demo.mp4", width, height)
     return movie
@@ -345,21 +459,29 @@ if __name__ == "__main__":
     parser.add_argument("--width", type=int, default=1088)
     parser.add_argument("--samples", type=int, default=24)
     parser.add_argument("--ovrtx-python", type=Path)
+    parser.add_argument(
+        "--wide", action="store_true", help="16:9 ego replay from recorded ticks at 30 fps"
+    )
+    parser.add_argument("--output", type=Path, help="Output directory (defaults to the recording)")
     args = parser.parse_args()
+    if args.wide and (args.view != "ego" or args.width % 32 or not args.render):
+        parser.error("--wide needs --view ego --render and a width divisible by 32")
+    output = args.output or args.record
     if args.width < 8 or args.width % 8:
         parser.error("--width must be a positive multiple of 8 for a 4:3 video")
     if args.render:
         print(
             shoot(
                 args.record,
-                args.record,
+                output,
                 view=args.view,
                 width=args.width,
-                height=args.width * 3 // 4,
+                height=args.width * 9 // 16 if args.wide else args.width * 3 // 4,
                 spp=args.samples,
                 device=args.device,
                 python=args.ovrtx_python,
             )
         )
     else:
-        export(args.record, args.view)
+        output.mkdir(parents=True, exist_ok=True)
+        export(args.record, args.view, output=output)

@@ -55,6 +55,27 @@ The capture records blade poses, material positions and velocities,
 interface failures and solver rebuilds. OVRTX replays the solved surfaces
 and articulation in `render/noodle-shaving.mp4`.
 
+The render command builds a noodle-shop kitchen and its procedural maps in
+the output directory. The presentation camera opens on the knife and pulls
+back as the first strip falls. It keeps moving slowly so the later strokes and
+the basin stay in view. Use `--source-camera` to keep the recorded camera pose
+and intrinsics. Neither view changes the native recording.
+
+For a widescreen film, pass `--width 1920 --height 1080` at capture time.
+Use `--capture-only` for the first command below. The second command uses
+that same capture, including its frame rate and resolution.
+
+```bash
+litchisim demo render noodle-shaving --out runs/shaving --width 1920 --height 1080 --capture-only
+litchisim demo render noodle-shaving --out runs/shaving --render-only
+```
+
+The capture checks the run before it exports the animation. If a check fails,
+the command stops with an error and writes no `capture.json` or animation, so
+`--render-only` has nothing to replay. The solver record (`states.npz`,
+`observations.json`, `cut_events.json` and the bundle trajectory) is still
+saved for inspection.
+
 ## Solver scope
 
 The candidate here is the full [cut and connectivity update](volume.py). Swept face

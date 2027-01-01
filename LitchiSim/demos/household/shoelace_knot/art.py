@@ -22,23 +22,30 @@ from demos._bimanual.visual import (
     white,
 )
 
+from . import _panels, _workshop as shop
+
 
 def setup(d):
     global yarn, tips, threads, sole, foam, trim
     setup_robot(d, True)
-    yarn = [
-        texture(mat("woven cord", a, 0.57), a, b, (92, 92, 92), 0.08)
-        for a, b in [("094685", "3499ed"), ("bc291a", "ff8a4e")]
+    shop.lighting()
+    shop.dress()
+    if not (vv.wide_view or vv.detail_view):
+        vv.sc.render.resolution_y = vv.sc.render.resolution_x * 9 // 16
+    yarn, textile, trim = shop.fabric()
+    tips = [
+        texture(mat("Sleeve", dark, 0.41), dark, light, (62, 18, 18), 0.032)
+        for dark, light in [("0a3659", "1a5a94"), ("9b2c16", "d25426")]
     ]
-    tips = [mat("tip", "145793", 0.32), mat("tip", "dc472c", 0.32)]
-    threads = [mat("ply", "8ac2ea", 0.6), mat("ply", "ffba84", 0.6)]
-    trim = mat("trim", "bec5bb", 0.48)
-    textile = texture(
-        mat("knit", "678280", 0.7), "394e55", "6a827f", (65, 180, 30), 0.11
-    )
-    seam = mat("seam", "f3e6ce", 0.66)
-    sole = mat("sole", "223837")
-    foam = mat("EVA", "e4ddce", 0.51)
+    threads = [mat("ply", "6ab4d8", 0.62), mat("ply", "ffab66", 0.62)]
+    seam = mat("Linen seam", "decba9", 0.72)
+    sole = mat("Tread", "1a2731", 0.59)
+    foam = shop.footbed()
+    eyelet = metal.copy()
+    eyelet.name = "Brushed brass"
+    bsdf = eyelet.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = vv.col("b99462")
+    bsdf.inputs["Roughness"].default_value = 0.32
     # Low practice shoe, fixed lower lacing and two eyelets.
     sx = [
         -134,
@@ -61,8 +68,10 @@ def setup(d):
     ]
     sw = [1, 29, 48, 57, 60, 63, 68, 72, 72, 70, 69, 68, 70, 66, 54, 33, 1]
     sh = [9, 13, 14, 14, 14, 14, 14, 14, 14, 30, 30, 30, 30, 30, 30, 26, 16]
+    upper = _panels.finish(textile.copy(), 352, 154, sx, sw, 37.5)
+    tongue = _panels.finish(trim.copy(), 100, 112, 98, 110)
     n = 104
-    for j, m in enumerate([sole, foam, textile]):
+    for j, m in enumerate([sole, foam, upper]):
         v = []
         for x in np.linspace(-134, 209, 176):
             width = np.interp(x, sx, sw)
@@ -95,15 +104,16 @@ def setup(d):
         6,
         True,
     )
-    box((0, 0, 14), (98, 110, 4), trim, 1.6)
-    box((-30, 0, 16.35), (17, 46, 0.8), sole, 0.4)
-    lettering("WAVE", (-30, 0, 16.82), 8, white, (0, 0, pi / 2))
+    box((0, 0, 14), (98, 110, 4), tongue, 1.6)
+    box((-30, 0, 16.35), (17, 46, 0.8), shop.tab(), 0.4)
+    label = lettering("WAVE", (-30, 0, 16.82), 8, white, (0, 0, pi / 2))
+    label.hide_render = True  # Keep the original badge unbranded in the film.
     for i in [-1, 1]:
         box((0, 59 * i, 14.6), (36, 21, 4), textile, 1.8)
-        ring((0, 64 * i, 17.15), 7, 1.15, metal)
+        ring((0, 64 * i, 17.15), 7, 1.15, eyelet)
         cyl((0, 64 * i, 16.75), (0, 64 * i, 17.7), 6, sole)
         for x in range(58, 142, 24):
-            ring((x, 41 * i, 30.2), 5, 1.2, metal)
+            ring((x, 41 * i, 30.2), 5, 1.2, eyelet)
             if x < 128:
                 tube(
                     [
@@ -162,22 +172,30 @@ def draw(d, i, t):
             for x in [20, 23, 26]:
                 box((x, 0, 0), (1.4, 13.71, 15.12), threads[ix], 0.65)
     zoom = sm(0.81, 2.66, t)
-    knot = sm(6.15, 8.36, t)
-    high = sm(7.8, 9.5, t)
-    finish = sm(13.94, 15.59, t)
-    if vv.detail_view:
+    if vv.detail_view or vv.wide_view:
         view((60 - 60 * zoom, 0, 70.0), (0, 34, 920), 560 - 290 * zoom)
+        return
+
+    if t < 2.6:
+        _shot((123 - 78 * zoom, -4, 44 + 33 * zoom), (104, 500, 620), 631, 5.6)
+    elif t < 6.84:
+        _shot((-19, 0, 103), (-124, 721, 197), 477, 4.5)
+    elif t < 10.48:
+        _shot((-75, 0, 54), (91, 346, 726), 505, 7.1)
     else:
-        view(
-            (
-                145 * (1 - zoom) - 39 * knot + 38 * finish,
-                0,
-                30 + 81 * zoom - 55 * knot - 24 * finish,
-            ),
-            (
-                86 - 163 * zoom + 62 * finish,
-                414 + 344 * zoom - 439 * high - 193 * finish,
-                711 - 362 * zoom + 442 * high,
-            ),
-            610 - 218 * zoom + 161 * knot - 330 * finish,
+        settled = sm(14.16, 16.05, t)
+        _shot(
+            (-64 + 79 * settled, 0, 58 - 32 * settled),
+            (-80, 355, 685),
+            560 - 229 * settled,
+            8.0,
         )
+
+
+def _shot(target, direction, span, fstop):
+    view(target, direction, span)
+    camera = vv.sc.camera.data
+    camera.dof.use_dof = True
+    camera.dof.focus_distance = np.linalg.norm(direction)
+    # Cycles takes aperture in metres while the shared scene uses millimetres.
+    camera.dof.aperture_fstop = fstop / 1000

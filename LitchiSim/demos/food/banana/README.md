@@ -326,6 +326,13 @@ contains `verification.json` and the resolved configuration. Use a fresh output
 directory. `--capture-only` exports the solved episode without rendering;
 `--render-device` and `--python` can select a separate OVRTX GPU or interpreter.
 
+The render adds a kitchen look layer from `kitchen.py` and `finishes.py` under
+`bundle/presentation/`, with its generated maps beside it. The layer changes
+materials, lights and rear fixtures only. The recorded meshes, poses and focal
+length stay as solved. For the upright film with its own camera path, add
+`--dynamic --width 1920 --height 1080 --samples 32`. To use another look, set
+`render.ovrtx.environment` in the configuration.
+
 ## Parallel CUDA execution
 
 With `robot.dynamic: false`, set `sim.num_envs` to run independent shells on `sim.device` or the

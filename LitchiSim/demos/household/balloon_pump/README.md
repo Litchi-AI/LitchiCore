@@ -115,7 +115,23 @@ membrane resistance. Downward sag and wrinkles use a geometric shape basis
 rather than a shell/gravity or buckling solve. It does not resolve hose pressure waves,
 valve inertia, gas temperature transients, latex rupture, or plasticity.
 
-The workshop shelves, tool board and mat are visual surroundings. Pump volume still comes from the robot-driven plunger and the chamber and membrane models remain unchanged.
+### Workshop film
+
+The contact preset renders the recorded take at a craft bench. For a full-HD
+film in an environment with OVRTX and FFmpeg installed, use a new output
+directory and run
+
+```bash
+litchisim demo render balloon-pump --out outputs/balloon_pump/film --width 1920 --height 1080 --samples 128
+```
+
+The video is in `render/demo.mp4`. The adjacent `render_look/` directory
+contains the USD presentation layer, thin-walled latex shader and generated
+surface maps. Keep it with the take and render directories when moving them.
+The layer uses the existing workshop, exposes the wood under the decorative
+mat and adds stationary craft supplies. It reframes the stock contact shots
+at their original cut times. The captured camera, animated geometry and
+sampling rate remain in `balloon.usdc`. Capture-only runs skip the look.
 
 ## Solver scope
 

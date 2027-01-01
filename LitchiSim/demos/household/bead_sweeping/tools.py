@@ -4,6 +4,7 @@ import numpy as np
 
 from litchisim.render.ovrtx.workshop import tube, verts
 
+from .surfaces import filament_finish
 from .scene import (
     CREST,
     DEPTH,
@@ -249,6 +250,8 @@ def fibres(sc, young):
             faces[None] + np.arange(len(j))[:, None, None] * steps * sides
         ).reshape(-1, 3)
         mesh = sc.geo(None, faces, shade, "rubber", sc.parent)
+        if m == 0:
+            filament_finish(sc, mesh, shade, faces, steps, sides)
         idx = j.ravel().astype(int)
         shape = np.repeat(
             np.interp(t.ravel(), np.linspace(0, 1, len(mode)), mode), sides

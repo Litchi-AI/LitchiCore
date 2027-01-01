@@ -12,7 +12,7 @@ This design uses an [octave span of 165.1 mm](https://www.steingraeber.de/en/inn
 
 ## Reproduction
 
-Run from the `LitchiSim/` directory with the MuJoCo, SciPy, NumPy, Pillow, USD, trimesh, imageio-ffmpeg and PyYAML dependencies. Presentation uses the separate OVRTX interpreter. The illustrated score uses the Times font family on Windows. Choose a new destination for each command.
+Run from the `LitchiSim/` directory with the MuJoCo, SciPy, NumPy, Pillow, USD, trimesh, imageio-ffmpeg and PyYAML dependencies. Presentation uses the OVRTX interpreter. The score and nameplate use Times when available and DejaVu Serif otherwise. Choose a new destination for each command.
 
 ```sh
 python -m litchisim.cli.main demo assets piano --verify
@@ -23,7 +23,23 @@ python -m litchisim.cli.main run piano --headless --lift-mm 18 --record <clear-f
 python -m litchisim.cli.main run piano --headless --shift-mm 20 --record <offset-folder>
 ```
 
-The report in `simulation.json` contains the outcome and per-strike measurements. The state record in `record.npz` includes a force trace for every key and peak contacts for all finger and key pairs. The movie combines a stereo 48 kHz track and an OVRTX replay at 25 fps. Use `--view wide` for a fixed view. `--depth-mm` controls the intended fingertip excursion below the rest plane. The lifted hand control should miss every key and render silence. A sideways shift should produce different notes and fail the score.
+The report in `simulation.json` contains the outcome and per-strike measurements. The state record in `record.npz` includes a force trace for every key and peak contacts for all finger and key pairs. The movie combines a stereo 48 kHz track and a 1920 × 1080 OVRTX replay at 30 fps and 32 samples per pixel. Each frame uses the nearest recorded state, with at most half a solver step of timing error. The performance view cuts between the room, the finger pads, both ends of the keyboard and a view from above. Use `--view wide` for a fixed view. `--depth-mm` controls the intended fingertip excursion below the rest plane. The lifted hand control should miss every key and render silence. A sideways shift should produce different notes and fail the score.
+
+To render an existing recording, use the same film and audio functions as the public runner. Set both folders to local paths. The film folder and the output next to the WAV must be new.
+
+```python
+from pathlib import Path
+import numpy as np
+from demos.household.piano.look import shoot
+from demos.household.piano.sound import mux
+
+recording = Path("recording")
+with np.load(recording / "record.npz") as data:
+    film = shoot(data, Path("film"), None, width=1920, spp=32)
+print(mux(film, recording / "piano.wav"))
+```
+
+The window, shelf, stopped metronome and music folders are static render props. Procedural surface maps are generated alongside the USD stage. No additional artwork is required. The replay uses spatial denoising and keeps the original fingertip and key surfaces, including small compliant overlaps during strikes.
 
 ## Solver scope
 

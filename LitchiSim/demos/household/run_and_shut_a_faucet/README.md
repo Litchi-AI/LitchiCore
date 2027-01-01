@@ -17,6 +17,13 @@ CUDA_VISIBLE_DEVICES=0 uv run --locked litchisim demo render run-and-shut-a-fauc
   --out "$OUT" --device cuda:0 --python "$PWD/.venv-ovrtx/bin/python"
 ```
 
+The film shows the recorded hand, tap and water in a render-only kitchen. Its
+tiles, counter, props and texture maps are generated for each run, and the maps
+are written to `$OUT/maps`. Use `--reference` for the plain studio and framing of
+the reference comparison. For a clean 1080p master, render at `--width 3840
+--height 2160` and scale the video down. Keep the default 32 samples: at higher
+counts some water frames never finish accumulating.
+
 Use `--detail` for a close view of the basin. Use `--no-scattering` to hide
 the visible bubble packets while retaining their transport. Use `--device
 cuda:INDEX` to select the GPU and `--python` for a separate OVRTX worker
@@ -57,9 +64,12 @@ compacted at frame boundaries. Wall friction and wetting are approximations.
 Gas packets travel with the jet. After impact, each packet rises relative to
 its water carrier and vents as it loses liquid support near the surface.
 The surface renderer reconstructs the jet, shallow sheet and free droplets.
-Two small scattering proxies per visible packet approximate the appearance
-of entrained air. The model omits gas pressure feedback, coalescence and
-dissolution. The replay does not feed water forces back into the hand.
+The kitchen film splits the gas volume of each visible packet into small
+bubbles, and draws the sheet 0.3 mm above the enamel so that refraction
+resolves it. `--reference` uses two scattering proxies per packet. Both only
+approximate the appearance of entrained air. The model omits gas pressure
+feedback, coalescence and dissolution. The replay does not feed water forces
+back into the hand.
 
 ## Batch control
 

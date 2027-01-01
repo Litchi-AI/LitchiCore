@@ -4,108 +4,24 @@ from pathlib import Path
 
 import numpy as np
 import trimesh as tm
-from PIL import Image, ImageDraw
+from PIL import Image as Image, ImageDraw as ImageDraw
 from pxr import Gf, Sdf, UsdLux, UsdShade
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter as gaussian_filter
 
 from demos.food.lime_slicing.citrus import material, surface
 from litchisim.render.ovrtx.film import area_light, new_stage
 from litchisim.render.ovrtx.hand_pair import shape
 from litchisim.render.ovrtx.workshop import BLACK, DARK, STEEL, WHITE
 
-from .fixtures import kit, shop
+from .finishes import maps as maps
+from .fixtures import instruments, kit, rail, shop
 from .model import P1, ZPAD
 
-ABS = (0.043, 0.057, 0.057)
+ABS = (0.026, 0.029, 0.034)
 RIM = (0.025, 0.03, 0.036)
 VENT = (0.003, 0.004, 0.005)
 GOLD = (0.59, 0.392, 0.107)
-
-
-def maps(folder):
-    """Generate the lacquer, foam and an abstract display without source imagery."""
-    rng = np.random.default_rng(617)
-    folder.mkdir(exist_ok=True)
-
-    def noise(hw, sigma):
-        n = gaussian_filter(rng.standard_normal(hw, dtype="f"), sigma, mode="wrap")
-        return n / max(n.std(), 1e-6)
-
-    def save(name, values):
-        img = Image.fromarray(np.clip(values + 0.5, 0, 255).astype("uint8"))
-        img.save(folder / (name + ".png"))
-
-    hw = (576, 1024)
-    y, x = np.indices(hw, dtype="f") / np.array(hw)[:, None, None]
-    # Low-frequency blue light and violet folds measured on the powered LCD.
-    # The artwork is generated here, independently of the programme in the clip.
-    blue = np.exp(-((x - 0.57 - 0.14 * y) ** 2 / 0.019 + (y - 0.72) ** 2 / 0.31))
-    haze = noise(hw, 17) * 0.07 + 0.025 * noise(hw, 4)
-    image = [7, 13, 31] + (blue * (0.65 + haze))[..., None] * [12, 67, 143]
-    for cx, cy, rx, ry, slope, color in [
-        (0.26, 0.50, 0.16, 0.55, 0.22, [69, 70, 105]),
-        (0.93, 0.54, 0.12, 0.40, -0.31, [55, 43, 72]),
-        (0.71, 0.16, 0.14, 0.06, 0.88, [63, 49, 72]),
-    ]:
-        t = x - cx - (y - cy) * slope
-        radius = (t / rx) ** 2 + ((y - cy) / ry) ** 2
-        light = np.exp(-radius * (1 + haze)) * (1 + 0.20 * np.sin(21 * t + 2 * y))
-        image += light[..., None] * color
-    image += (blue * noise(hw, (2, 5)))[..., None] * [3, 5, 9]
-    save("display", image)
-
-    hw = (1024, 1024)
-    for name, rgb, relief in [
-        ("desk", [60, 64, 64], 0.083),
-        ("pad", [45, 66, 79], 0.055),
-        ("shell", [78, 88, 84], 0.026),
-    ]:
-        grain = noise(hw, 0.43) + 0.48 * noise(hw, (3, 11)) + 0.55 * noise(hw, 13)
-        save(name, rgb + grain[..., None] * relief * 68)
-        dy, dx = np.gradient(grain * relief)
-        normal = np.stack([-dx, -dy, np.ones(hw)], -1)
-        save(
-            name + "_n",
-            127.5 * (1 + normal / np.linalg.norm(normal, axis=-1, keepdims=True)),
-        )
-    # Scuffs and broken patches in the lacquer expose the lighter undercoat.
-    desk = Image.open(folder / "desk.png").convert("RGB")
-    marks = ImageDraw.Draw(desk)
-    for start in rng.integers(3, 1020, (650, 2)):
-        tone = rng.integers(63, 117)
-        dx, dy = rng.normal(0, 5, 2)
-        marks.line(
-            [tuple(start), tuple(start + [dx, dy])], fill=(tone + 6, tone, tone - 6)
-        )
-    desk.save(folder / "desk.png")
-    # Creased, stitched work cloth extends beyond the raised support under the TV.
-    y, x = np.indices(hw, dtype="f") / hw[0]
-    wear = noise(hw, 0.7) * 3 + noise(hw, 25) * 3.2
-    edge = np.minimum.reduce([x, 1 - x, y, 1 - y])
-    seam = (abs(edge - 0.014) < 0.002) | (abs(x - 0.5) < 0.0015)
-    wear += 14 * seam - 16 * (edge < 0.01) - 9 * np.exp(-abs(x - 0.493) * 120)
-    cloth = [44, 66, 80] + wear[..., None]
-    for x0 in (0.062, 0.938):
-        label = (abs(x - x0) < 0.024) & (abs(y - 0.085) < 0.012)
-        cloth[label] = [166, 101, 76] + wear[label, None] * 2
-    for n in range(21):
-        a = n * 2.4
-        cx, cy = 0.5 + np.cos(a) * n * 0.003, 0.834 + np.sin(a) * n * 0.004
-        dot = np.hypot(x - cx, (y - cy) * 0.76) < rng.uniform(0.002, 0.008)
-        cloth[dot] = [186, 150, 85] if n > 4 else [137, 69, 40]
-    save("cloth", cloth)
-
-    sticker = Image.new("RGB", (172, 80), (41, 46, 47))
-    ink = ImageDraw.Draw(sticker)
-    ink.multiline_text(
-        (5, 3),
-        "TV    LED   16 : 9\nINPUT   HDMI   USB   AV\n\nS/N   E617    24-19",
-        fill="#cdcfc5",
-    )
-    for i in rng.integers(5, 165, 63):
-        ink.line((i, 35, i, 44), fill="#cdcfc5")
-    sticker.save(folder / "plate.png")
 
 
 def surfaces(b):
@@ -115,17 +31,44 @@ def surfaces(b):
     faces = np.array([[0, 1, 2], [0, 2, 3]])
     uv = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], "f")
 
-    def finish(name, center, width, height, roughness, repeat=1.0):
+    def coated(name, roughness):
+        mat = material(
+            stage, folder, name, roughness, name not in ("display", "plate")
+        )
+        if name != "plate":
+            ty = Sdf.ValueTypeNames
+            reader = UsdShade.Shader.Get(stage, mat.GetPath().AppendChild("texcoord"))
+            tex = UsdShade.Shader.Define(stage, mat.GetPath().AppendChild("rough"))
+            tex.CreateIdAttr("UsdUVTexture")
+            tex.CreateInput("file", ty.Asset).Set(Sdf.AssetPath(f"./maps/{name}_r.png"))
+            tex.CreateInput("sourceColorSpace", ty.Token).Set("raw")
+            tex.CreateInput("st", ty.Float2).ConnectToSource(reader.ConnectableAPI(), "result")
+            tex.CreateOutput("r", ty.Float)
+            shader = UsdShade.Shader.Get(stage, mat.GetPath().AppendChild("surface"))
+            shader.GetInput("roughness").ConnectToSource(tex.ConnectableAPI(), "r")
+        if name == "seat":
+            shader.CreateInput("metallic", ty.Float).Set(0.58)
+        return mat
+
+    def finish(name, center, width, height, roughness):
         # A negative height puts the active side of the LCD on the front (-Z) face.
         corners = np.c_[(uv - 0.5) * [width, height], np.zeros(4)] + center
         parent = "/World/" if name in ("desk", "pad", "cloth") else "/World/work/"
-        mat = material(
-            stage, folder, name, roughness, name not in ("display", "plate", "cloth")
-        )
-        surface(stage, parent + name, corners, faces, mat, uv * repeat)
+        mat = coated(name, roughness)
+        surface(stage, parent + name, corners, faces, mat, uv)
         return mat
 
-    finish("desk", [0, 0, 0.00004], 1.88, 1.488, 0.245, 3)
+    b.decals = {
+        "seat": coated("seat", 0.45),
+        "grip": coated("grip", 0.54),
+        "batch": material(stage, folder, "batch", 0.61, False),
+        "seal": material(stage, folder, "seal", 0.56, False),
+        "bottle": material(stage, folder, "bottle", 0.43, False),
+        "drive": material(stage, folder, "drive", 0.37, False),
+        "stamp": material(stage, folder, "stamp", 0.59, False),
+        "socket": material(stage, folder, "socket", 0.33, False),
+    }
+    finish("desk", [0, 0, 0.00004], 1.88, 1.488, 0.43)
     finish("cloth", [0, -0.14, 0.00024], 0.696, 0.51, 0.86)
     finish("pad", [0, P1[1], ZPAD + 0.00004], 0.414, 0.314, 0.91)
     finish("shell", [0, 0.044, 0.03204], 0.5, 0.21, 0.54)
@@ -136,7 +79,7 @@ def surfaces(b):
     shader.GetInput("diffuseColor").DisconnectSource()
     shader.GetInput("diffuseColor").Set(Gf.Vec3f(0.006, 0.008, 0.014))
     tex.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(
-        Gf.Vec4f(1.14, 1.14, 1.14, 1)
+        Gf.Vec4f(1.04, 1.04, 1.04, 1)
     )
     shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(
         tex.ConnectableAPI(), "rgb"
@@ -152,7 +95,7 @@ def cabinet(b, m):
         ("cover", RIM),
         ("bracket", RIM),
     ):
-        shape(b.mesh, m, m.geom(name).id, b.parent, hue, "rubber")
+        shape(b.mesh, m, m.geom(name).id, b.parent, hue, "seat" if name == "bracket" else "rubber")
     b.box([0, 0.164, -0.0124], [0.039, 0.003, 0.0004], WHITE)
     b.box([0.254, 0.164, -0.0124], [0.006, 0.002, 0.0004], (0.93, 0.16, 0.04), "")
     for x in (-0.282, 0.282):
@@ -168,7 +111,7 @@ def cabinet(b, m):
     for s in (-1, 1):
         x = s * 0.108
         if s < 0:
-            b.box([x, -0.124, 0.015], [0.07, 0.044, 0.006], RIM)
+            b.box([x, -0.124, 0.015], [0.07, 0.044, 0.006], RIM, "seat")
         for side in (-1, 1):
             b.box([x + side * 0.0375, -0.124, 0.0142], [0.004, 0.049, 0.0043], RIM)
             b.box([x, -0.124 + side * 0.024, 0.0142], [0.071, 0.0038, 0.0043], RIM)
@@ -187,7 +130,7 @@ def cabinet(b, m):
     for x in (-0.108, 0.108):
         for sign in (-1, 1):
             b.disk([x + 0.028 * sign, -0.14, 0.0182], 0.0028, 0.0004, STEEL, n=6)
-        b.box([x - 0.022, -0.111, 0.01825], [0.012, 0.008, 0.0005], WHITE, "")
+        b.box([x - 0.022, -0.111, 0.01825], [0.012, 0.008, 0.0005], WHITE, "stamp")
     # A captive lead ends under the two moulded clips on the same rigid cover.
     cable = [
         [-0.069, 0.058],
@@ -201,25 +144,25 @@ def cabinet(b, m):
     b.wire(np.c_[xy, np.full(len(xy), 0.0341)], 0.00194, BLACK)
     for x, y in (cable[1], cable[-1]):
         b.box([x, y, 0.0347], [0.009, 0.013, 0.0053], RIM)
-    b.box([0.219, 0.064, 0.03242], [0.04, 0.024, 0.0008], (0.64, 0.62, 0.52), "")
+    b.box([0.219, 0.064, 0.03242], [0.04, 0.024, 0.0008], (0.64, 0.62, 0.52), "seal")
     for x in (0.16, 0.18, 0.20):
-        b.box([x, 0.031, 0.03363], [0.013, 0.005, 0.00026], VENT)
+        b.box([x, 0.031, 0.03363], [0.013, 0.005, 0.00026], VENT, "socket")
 
 
 def station(b, m):
     b.parent = "/World"
-    for name, hue in (("desk", RIM), ("mat", (0.029, 0.056, 0.089))):
+    for name, hue in (("desk", RIM), ("mat", (0.025, 0.043, 0.049))):
         shape(b.mesh, m, m.geom(name).id, b.parent, hue, "rubber")
     # The mirror reflects the actual arms, table and moving cabinet in the scene.
-    silver = (0.781, 0.80, 0.82)
+    silver = (0.49, 0.53, 0.55)
     glass = tm.creation.box(extents=[1.06, 0.005, 0.636])
     glass.apply_transform(tm.transformations.rotation_matrix(-0.18, [1, 0, 0]))
     b.mesh(glass.vertices + [0, 0.608, 0.333], glass.faces, silver, "mirror")
-    lamp = (0.92, 0.95, 1.0)
+    lamp = (0.54, 0.57, 0.60)
     for color, finish, key, value in [
-        (silver, "mirror", "roughness", 0.036),
+        (silver, "mirror", "roughness", 0.081),
         (silver, "mirror", "metallic", 1.0),
-        (lamp, "lamp", "emissiveColor", Gf.Vec3f(22, 26, 32)),
+        (lamp, "lamp", "emissiveColor", Gf.Vec3f(0.49, 0.54, 0.57)),
     ]:
         mat = b.coat(color, finish)
         sh = UsdShade.Shader.Get(b.s, mat.GetPath().AppendChild("surface"))
@@ -300,66 +243,30 @@ def station(b, m):
 
 def lighting(path):
     stage = new_stage(path, fps=25)
+    # A broad, warm work light across the grain and a cool strip over the mirror.
     for name, eye, aim, size, power, tint in [
-        (
-            "BenchLamp",
-            (-0.47, 0.165, 0.406),
-            (-0.495, -0.1, 0),
-            (0.19, 0.12),
-            6400,
-            (1.0, 0.901, 0.753),
-        ),
-        (
-            "ToolLamp",
-            (0.719, -0.023, 0.61),
-            (0.575, -0.118, 0),
-            (0.19, 0.26),
-            4800,
-            (0.87, 0.931, 1.0),
-        ),
-        (
-            "Lamp",
-            (-0.523, 0.17, 0.74),
-            (-0.075, -0.025, 0.104),
-            (0.35, 0.74),
-            4320,
-            (1.0, 0.901, 0.767),
-        ),
-        (
-            "Strip",
-            (-0.121, 0.495, 0.535),
-            (-0.12, 0.158, 0.17),
-            (0.719, 0.087),
-            7400,
-            (0.972, 0.982, 1.0),
-        ),
-        (
-            "Fill",
-            (0.475, -0.315, 0.688),
-            (0.02, 0.05, 0.116),
-            (0.49, 0.63),
-            1680,
-            (1.0, 0.921, 0.821),
-        ),
+        ("Task", (-0.534, -0.36, 0.78), (0.1, -0.13, 0.08),
+         (0.62, 0.46), 10800, (1.0, 0.846, 0.705)),
+        ("Strip", (-0.015, 0.513, 0.536), (-0.07, -0.12, 0.1),
+         (0.97, 0.076), 8600, (0.78, 0.90, 1.0)),
+        ("Window", (0.717, 0.115, 0.76), (0.16, -0.24, 0.1),
+         (0.35, 0.66), 4950, (0.815, 0.903, 1.0)),
+        ("BenchStrip", (-0.085, -0.49, 0.447), (0.108, -0.19, 0.116),
+         (0.32, 0.037), 9100, (0.87, 0.928, 1.0)),
+        ("Rake", (0.35, -0.63, 0.43), (0.13, -0.19, 0.1),
+         (0.12, 0.46), 4200, (1.0, 0.934, 0.812)),
     ]:
         area_light(stage, "/World/" + name, size, eye, aim, power, tint)
     bounce = UsdLux.DomeLight.Define(stage, "/World/Bounce")
-    bounce.CreateIntensityAttr(185)
-    bounce.CreateColorAttr(Gf.Vec3f(0.86, 0.922, 1))
-    for name, orientation, angle, power, tint in [
-        ("Softbox", (20, -31, 12), 32, 740, (0.904, 0.974, 1)),
-        ("Window", (-24, 38, -18), 53, 360, (1, 0.936, 0.851)),
-    ]:
-        light = UsdLux.DistantLight.Define(stage, "/World/" + name)
-        light.CreateIntensityAttr(power)
-        light.CreateColorAttr(Gf.Vec3f(*tint))
-        light.CreateAngleAttr(angle)
-        light.AddRotateXYZOp().Set(Gf.Vec3f(*orientation))
+    bounce.CreateIntensityAttr(135)
+    bounce.CreateColorAttr(Gf.Vec3f(0.84, 0.91, 1))
     stage.GetRootLayer().Save()
 
 
 def dress(bench, model):
     station(bench, model)
+    instruments(bench)
+    rail(bench)
     kit(bench)
     shop(bench)
     cabinet(bench, model)

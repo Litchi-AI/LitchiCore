@@ -7,7 +7,8 @@ from PIL import Image
 from pxr import Sdf, UsdGeom, Vt
 from scipy.ndimage import gaussian_filter, map_coordinates
 
-from .appearance import COLOURS, cold_press, linear, texture
+from .appearance import COLOURS, cold_press, detail, linear, relief, texture
+from .color import CONCENTRATION
 from .scene import SIZE, M
 from .wash import PAPER
 
@@ -30,6 +31,48 @@ def reflectance(base, grain, load, colors):
     return base + (blend(load, colors) - base) * coverage[..., None]
 
 
+# 3936 x 3360 texels on the postcard. Reuse a half-sheet pulp field across
+# the four quadrants. Only new, touched tiles need another place in the atlas.
+PPM = 16
+
+
+def fibres(shape, tissue):
+    rng = np.random.default_rng(873 if tissue else 280)
+    noise = rng.standard_normal(shape, dtype=np.float32)
+
+    def band(sigma):
+        a = gaussian_filter(noise, sigma, mode="wrap")
+        return a / a.std()
+
+    pulp = 0.64 * band((2.6, 3.1)) + 0.30 * band((0.62, 1.9)) + 0.12 * noise
+    if tissue:
+        y, x = np.indices(shape) * (2 * np.pi / (2.6 * PPM))
+        pulp += 0.7 * np.cos(x + y) * np.cos(y - x)
+    return pulp, noise
+
+
+def _coating(pulp, fibre, load, colors, tissue):
+    # The fixed wash concentration lets us recover the single water field
+    # from the sum of tracer increments. Do not count one volume per dye.
+    density = load.sum(-1)
+    depth = density / CONCENTRATION
+    wet = -np.expm1(-depth / (0.00016 if tissue else 0.0000095))
+    grain = np.clip(1.0 - 0.19 * pulp + 0.065 * fibre, 0.32, 1.8)
+    # Accentuate the meniscus only along occupied, steep film gradients.
+    dy, dx = np.gradient(depth * 1e6)
+    edge = np.minimum(1.0, np.hypot(dx, dy) / 1.25) * wet
+    cover = -np.expm1(-4600 * density * grain * (1 + 1.65 * edge))
+    stock = [0.80, 0.80, 0.73] if tissue else [0.79, 0.762, 0.697]
+    base = (1 + 0.042 * pulp + 0.023 * fibre)[..., None] * stock
+    pigment = blend(load, colors) * (1 - 0.17 * wet - 0.35 * edge + 0.055 * pulp)[..., None]
+    albedo = (base + (pigment - base) * cover[..., None]).clip(0, 1)
+    rgb = np.where(albedo > 0.0031308, 1.055 * albedo ** (1 / 2.4) - 0.055, albedo * 12.92)
+    rough = 0.75 + 0.047 * pulp - (0.27 if tissue else 0.58) * wet
+    normal = relief(pulp * (1 - 0.74 * wet) + depth * 17000, 0.67)
+    packed = np.dstack((rgb, normal, rough))
+    return np.rint(255 * packed.clip(0, 1)).astype(np.uint8)
+
+
 def delta_frames(data, times, key):
     # The renderer only consumes the sparse increments on the receiving
     # surface. No trajectory, dip count or planned drawing enters the image.
@@ -50,25 +93,56 @@ def delta_frames(data, times, key):
 
 
 def frames(data, times, key):
+    """Return linear RGB float32 tiles, their timeline, tile size and padding."""
     rng = np.random.default_rng(281 + key)
     pixels = 6
     if key == PAPER:
         sheet = cold_press(rng, pixels, blank=True)
-        sub = data["deposited"]
-        origin = data["stock_origin"]
         columns, rows = 18, 15
     else:
         n = rng.standard_normal((300, 552))
         sheet = (1.0 + 0.029 * n)[..., None] * np.array([0.905, 0.885, 0.787])
-        sub = data["blotted"]
-        origin = data["towel_origin"]
         columns, rows = 6, 3
     h, w = sheet.shape[:2]
     noise = rng.standard_normal((h, w))
     grain = np.maximum(0.32, 1.0 + 0.105 * noise + 0.53 * gaussian_filter(noise, 1.22))
+
+    def shade(v, u, load, inks):
+        base = sheet[v, u]
+        if load is not None:
+            base = reflectance(base, grain[v, u], load, inks)
+        return np.clip(base, 0.0, 1.0).astype("f")
+
+    return _tiles(data, times, key, (w, h), (columns, rows), pixels, 4, shade)
+
+
+def _coated_frames(data, times, key):
+    if key == PAPER:
+        w, h = np.array(SIZE[:2]) * PPM
+        columns, rows = 48, 40
+    else:
+        w, h = 92 * PPM, 50 * PPM
+        columns, rows = 16, 10
+    pulp, fibre = fibres((h // 2, w // 2), key != PAPER)
+
+    def shade(v, u, load, inks):
+        if load is None:
+            load = np.zeros((*u.shape, len(inks)))
+        q = v % pulp.shape[0], u % pulp.shape[1]
+        return _coating(pulp[q], fibre[q], load, inks, key != PAPER)
+
+    return _tiles(data, times, key, (w, h), (columns, rows), PPM, 6, shade, full_page=True)
+
+
+def _tiles(data, times, key, size, grid, pixels, pad, shade, *, full_page=False):
+    w, h = size
+    columns, rows = grid
+    if key == PAPER:
+        sub, origin = data["deposited"], data["stock_origin"]
+    else:
+        sub, origin = data["blotted"], data["towel_origin"]
     density = np.zeros((*sub.shape[1:], len(sub)))
     tw, th = w // columns, h // rows
-    pad = 4
     inks = dyes(data["pans"])
     dx = float(data["dx"])
     mapping = np.zeros((rows, columns), int)
@@ -94,49 +168,44 @@ def frames(data, times, key):
                     int
                 ),
             )
-        else:
+        # A selected garden shot may start on an already painted page.
+        if not len(indices) or (k == 0 and full_page):
             start, end = (0, 0), (columns, rows)
         for y in range(start[1], end[1]):
             for x in range(start[0], end[0]):
                 u = np.clip(xx + x * tw, 0, w - 1)
                 v = np.clip(yy + y * th, 0, h - 1)
-                base = sheet[v, u]
-                if len(indices):
+                if not len(indices):
+                    load = None
+                else:
                     coords = [
                         ((v + 0.5 - h / 2) * M / pixels - origin[1]) / dx - 0.5,
                         ((u + 0.5 - w / 2) * M / pixels - origin[0]) / dx - 0.5,
                     ]
                     load = np.stack(
-                        [
-                            map_coordinates(ch, coords, order=1)
-                            for ch in np.moveaxis(density, -1, 0)
-                        ],
+                        [map_coordinates(ch, coords, order=1) for ch in np.moveaxis(density, -1, 0)],
                         axis=-1,
                     )
-                    base = reflectance(base, grain[v, u], load, inks)
                 mapping[y, x] = len(tiles)
-                tiles.append(np.clip(base, 0.0, 1.0).astype("f"))
+                tiles.append(shade(v, u, load, inks))
         timeline.append((k, mapping.copy()))
     return tiles, timeline, tw, th, pad
 
 
 def write_sheet(sc, data, times, key):
     directory = Path(sc.s.GetRootLayer().realPath).parent
-    tiles, timeline, w, h, pad = frames(data, times, key)
+    tiles, timeline, w, h, pad = _coated_frames(data, times, key)
     rows, cols = timeline[0][1].shape
     a = int(np.ceil(np.sqrt(len(tiles))))
     b = (len(tiles) + a - 1) // a
     sw, sh = w + 2 * pad, h + 2 * pad
-    atlas = np.zeros((b * sh, a * sw, 3), np.uint8)
-    for i, im in enumerate(tiles):
-        y, x = divmod(i, a)
-        rgb = np.where(im > 0.0031308, 1.055 * im ** (1 / 2.4) - 0.055, im * 12.92)
-        atlas[y * sh : y * sh + sh, x * sw : x * sw + sw] = np.rint(rgb * 255).astype(
-            "uint8"
-        )
     name = "paper" if key == PAPER else "blotter"
-    file = f"{name}_diffuseColor.png"
-    Image.fromarray(atlas[::-1]).save(directory / file, compress_level=2)
+    for channel, channels in (("diffuseColor", slice(3)), ("normal", slice(3, 6)), ("roughness", slice(6, 7))):
+        atlas = np.zeros((b * sh, a * sw, 3), np.uint8)
+        for i, im in enumerate(tiles):
+            y, x = divmod(i, a)
+            atlas[y * sh : y * sh + sh, x * sw : x * sw + sw] = im[..., channels]
+        Image.fromarray(atlas[::-1]).save(directory / f"{name}_{channel}.png", compress_level=1)
     parent = sc.anchor(sc.m.body(name).id)
     c = (0.8, 0.78, 0.72)
     if key == PAPER:
@@ -146,7 +215,7 @@ def write_sheet(sc, data, times, key):
     unit = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
     j, i = np.mgrid[:rows, :cols]
     grid = np.stack([i, j], axis=-1).reshape(-1, 1, 2) + unit
-    xy = (grid - [cols / 2, rows / 2]) * [w, h] * (M / 6)
+    xy = (grid - [cols / 2, rows / 2]) * [w, h] * (M / PPM)
     vertices = np.c_[xy.reshape(-1, 2), np.full(rows * cols * 4, z)]
     faces = (
         np.array([[0, 1, 2], [0, 2, 3]]) + 4 * np.arange(rows * cols)[:, None, None]
@@ -159,7 +228,9 @@ def write_sheet(sc, data, times, key):
         uv = ((origin + pad + unit * [w, h]) / [a * sw, b * sh]).reshape(-1, 2)
         mesh = sc.geo(vertices, faces, c, kind, parent)
         if not i:
-            texture(sc, mesh, uv, kind, c, 0.68).Set("./" + file)
+            texture(sc, mesh, uv, kind, c, 0.68).Set(f"./{name}_diffuseColor.png")
+            for channel in ("normal", "roughness"):
+                detail(sc, c, kind, channel, f"{name}_{channel}.png")
         else:
             st = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar(
                 "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex

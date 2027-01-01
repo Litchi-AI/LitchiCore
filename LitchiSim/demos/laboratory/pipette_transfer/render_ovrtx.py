@@ -270,7 +270,7 @@ def main(argv=None):
         default=Path(__file__).resolve().parents[3] / "configs/pipette_transfer.yaml",
     )
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--fps", type=float, default=30)
+    parser.add_argument("--fps", type=float)
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--samples", type=int, default=32)
@@ -282,7 +282,24 @@ def main(argv=None):
     parser.add_argument("--ffmpeg", type=Path)
     parser.add_argument("--oidn-library", type=Path)
     parser.add_argument("--capture-only", action="store_true")
+    parser.add_argument("--replay", type=Path, help="Reuse a verified capture directory")
+    parser.add_argument(
+        "--frames", nargs=2, type=int, action="append", metavar=("FIRST", "LAST"),
+        help="Inclusive source range, repeatable for stills and clips",
+    )
+    parser.add_argument("--png", action="store_true", help="Keep lossless rendered frames")
+    parser.add_argument(
+        "--recorded-camera", action="store_true", help="Keep the original paired shot list"
+    )
     args = parser.parse_args(argv)
+    from .scene import effective_config
+
+    cfg = effective_config(yaml.safe_load(args.config.read_text()), args.config)
+    cfg["sim"]["device"] = args.device
+    if args.fps is None:
+        args.fps = cfg["render"]["fps"]
+    if args.capture_only and args.replay:
+        parser.error("--capture-only and --replay are mutually exclusive")
     if not math.isfinite(args.fps) or args.fps <= 0:
         parser.error("FPS must be positive and finite")
     if (
@@ -295,46 +312,66 @@ def main(argv=None):
     if output.exists() and any(output.iterdir()):
         raise FileExistsError("refusing to overwrite nonempty output: " + str(output))
     output.mkdir(parents=True, exist_ok=True)
-    from .scene import effective_config
-
-    cfg = effective_config(yaml.safe_load(args.config.read_text()), args.config)
-    cfg["sim"]["device"] = args.device
-    (output / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
-    try:
-        report = capture(
-            cfg, output / "pipette_transfer.usdc", args.fps, (args.width, args.height)
-        )
-    except Exception as error:
-        (output / "failure.json").write_text(
-            json.dumps(dict(status="failed", error=repr(error)), indent=2) + "\n"
-        )
-        raise
-    report["config_sha256"] = hashlib.sha256(args.config.read_bytes()).hexdigest()
-    (output / "capture.json").write_text(json.dumps(report, indent=2) + "\n")
+    recording = args.replay.expanduser().resolve() if args.replay else output
+    source = recording / "pipette_transfer.usdc"
+    if args.replay:
+        report = json.loads((recording / "capture.json").read_text())
+        if (
+            report["status"] != "passed"
+            or report["fps"] != args.fps
+            or yaml.safe_load((recording / "config.yaml").read_text()) != cfg
+        ):
+            parser.error("replay requires a passed capture with matching configuration and FPS")
+    else:
+        (output / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
+        try:
+            report = capture(
+                cfg, source, args.fps, (args.width, args.height)
+            )
+        except Exception as error:
+            (output / "failure.json").write_text(
+                json.dumps(dict(status="failed", error=repr(error)), indent=2) + "\n"
+            )
+            raise
+        report["config_sha256"] = hashlib.sha256(args.config.read_bytes()).hexdigest()
+        (output / "capture.json").write_text(json.dumps(report, indent=2) + "\n")
     if args.capture_only:
-        print(output / "pipette_transfer.usdc")
+        print(source)
         return
     from litchisim.render.ovrtx.stage import render_usd
 
+    look = {}
+    if cfg.get("paired"):
+        from .bench import laboratory_layer
+
+        look = dict(
+            environment=laboratory_layer(source, output, report, args.recorded_camera),
+            studio_lights=False,
+            texture_streaming=False,
+            max_bounces=12,
+        )
     views = ["overview", "closeup"] if args.view == "both" else [args.view]
     for view in views:
-        video = render_usd(
-            output / "pipette_transfer.usdc",
-            output / view,
-            start=0,
-            end=report["frames"] - 1,
-            fps=args.fps,
-            resolution=(args.width, args.height),
-            samples=args.samples,
-            camera_name="LaboratoryCamera" if view == "overview" else "DropperCloseup",
-            device=args.device,
-            python=args.python,
-            ffmpeg=args.ffmpeg,
-            oidn_library=args.oidn_library,
-            denoise=args.oidn_library is None,
-            path_tracing_caches=False,
-        )
-        print(video, flush=True)
+        for first, last in args.frames or [(0, report["frames"] - 1)]:
+            folder = output / view
+            if args.frames:
+                folder /= f"{first:06d}-{last:06d}"
+            video = render_usd(
+                source, folder, start=first, end=last,
+                fps=args.fps,
+                resolution=(args.width, args.height),
+                samples=args.samples,
+                camera_name="LaboratoryCamera" if view == "overview" else "DropperCloseup",
+                device=args.device,
+                python=args.python,
+                ffmpeg=args.ffmpeg,
+                oidn_library=args.oidn_library,
+                denoise=args.oidn_library is None,
+                path_tracing_caches=False,
+                write_png=args.png,
+                **look,
+            )
+            print(video, flush=True)
 
 
 if __name__ == "__main__":

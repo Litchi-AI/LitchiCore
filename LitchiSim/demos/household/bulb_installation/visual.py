@@ -14,9 +14,10 @@ from litchisim.engine.backend import host_mjcf as mjcf
 from demos.food.lime_slicing.bar import BLACK, LIGHT, STEEL, Counter
 from litchisim.render.ovrtx.ego_camera import ego_camera
 from litchisim.render.ovrtx.equidistant import EquidistantLens
-from litchisim.render.ovrtx.film import area_light
+from litchisim.render.ovrtx.film import area_light, film_camera
 from litchisim.render.ovrtx.stage import render_usd
 
+from .bench import Bench, scenery
 from .model import (
     BASE,
     BEAD,
@@ -262,10 +263,17 @@ def electronics_bench(bar):
 
 
 def room(bar, m, section, *, ego=False):
+    film = isinstance(bar, Bench) and not ego
     desk = (0.565, 0.572, 0.519) if ego else (0.60, 0.636, 0.64)
-    bar.box([0.0, 0.0, -0.025], [1.84, 1.24, 0.05], desk, "satin" if ego else "vinyl")
+    bar.box(
+        [0.0, 0.0, -0.025], [1.84, 1.24, 0.05],
+        (0.08, 0.16, 0.184) if film else desk,
+        "mat" if film else ("satin" if ego else "vinyl"),
+    )
     if ego:
         electronics_bench(bar)
+    elif film:
+        scenery(bar)
     else:
         bar.box([0.0, 0.72, 0.21], [3.2, 0.08, 2.45], (0.36, 0.446, 0.521), "satin")
         bar.box([0.0, 0.661, 0.61], [1.68, 0.019, 0.81], (0.93, 0.965, 1.0), "satin")
@@ -288,6 +296,7 @@ def room(bar, m, section, *, ego=False):
                 "rubber",
                 axis=1,
             )
+    plastic = "abs" if film else "satin"
     # Geometry of the slots, terminals and support surfaces comes from the MJCF.
     for i in range(m.ngeom):
         n = m.geom(i).name
@@ -312,13 +321,13 @@ def room(bar, m, section, *, ego=False):
                     [x, y, PLANE - (low + high) / 2],
                     [0.009, 0.0345, high - low],
                     LIGHT,
-                    "satin",
+                    plastic,
                 )
             bar.box(
                 SOCKET + [x - SOCKET[0], sign * 0.0285, PLANE - CAM_DEPTH],
                 [0.009, 0.027, 0.0046],
                 LIGHT,
-                "satin",
+                plastic,
             )
             bar.box(
                 SOCKET + [x - SOCKET[0], sign * 0.01485, PLANE - CAM_DEPTH],
@@ -332,35 +341,38 @@ def room(bar, m, section, *, ego=False):
                 [0.0, 0.0, 0.0],
                 2 * m.geom_size[i],
                 BRASS,
-                "polish",
+                "alloy" if film else "polish",
                 "/World/contact" + n[-1],
             )
             continue
-        bar.box(m.geom_pos[i], 2 * m.geom_size[i], LIGHT, "satin")
+        bar.box(m.geom_pos[i], 2 * m.geom_size[i], LIGHT, plastic)
     bar.box(
         SOCKET + [0, 0, 0.012], [0.0924, 0.0844, 0.005], MILK if ego else PAD, "rubber"
     )
     bar.box(SOCKET + [0, 0, 0.045], [0.0924, 0.0844, 0.0014], STEEL, "steel")
     for x in [-0.036, 0.036]:
         for y in [-0.032, 0.032]:
-            bar.cylinder(SOCKET + [x, y, PLANE + 0.00006], 0.0028, 0.00013, STEEL)
+            bar.cylinder(
+                SOCKET + [x, y, PLANE + .00006], .0028, .00013,
+                (.28, .285, .27) if film else STEEL, "satin" if film else "steel",
+            )
             bar.box(
                 SOCKET + [x, y, PLANE + 0.00015],
                 [0.004, 0.00055, 0.00006],
                 PAD,
                 "satin",
             )
-    bar.box(SOCKET + [-0.078, 0, 0.0335], [0.064, 0.084, 0.067], LIGHT, "satin")
+    bar.box(SOCKET + [-0.078, 0, 0.0335], [0.064, 0.084, 0.067], LIGHT, plastic)
     bar.box(SOCKET + [-0.078, 0, 0.012], [0.064, 0.0844, 0.005], PAD, "rubber")
     bar.box(SOCKET + [-0.078, 0, 0.045], [0.064, 0.0844, 0.0014], STEEL)
     bar.box(SOCKET + [-0.078, 0, 0.0675], [0.027, 0.043, 0.002], PAD, "rubber")
     bar.box(
         SOCKET + [-0.078, 0, 0.070],
         [0.021, 0.036, 0.004],
-        MILK if ego else AMBER,
-        "porcelain",
+        (0.55, 0.027, 0.013) if film else (MILK if ego else AMBER),
+        "rocker" if film else "porcelain",
     )
-    bar.box(SOCKET + [-0.078, 0.009, 0.0721], [0.0018, 0.009, 0.0004], LIGHT, "satin")
+    bar.box(SOCKET + [-0.078, 0.009, 0.0721], [0.0018, 0.009, 0.0004], LIGHT, plastic)
     if not ego:
         bar.cylinder(SOCKET + [-0.127, 0, 0.025], 0.008, 0.035, LIGHT, "vinyl", axis=0)
         bar.cylinder(SOCKET + [-0.35, 0, 0.025], 0.004, 0.42, PAD, "rubber", axis=0)
@@ -417,6 +429,8 @@ def coils(s, bar):
 
 
 def assembly(s, bar, *, ego=False):
+    film = isinstance(bar, Bench) and not ego
+    metal = "alloy" if film else "polish"
     a, b = "/World/adapter", "/World/bulb"
     bead = tm.creation.icosphere(subdivisions=3, radius=RADIUS)
     for sign in [-1.0, 1.0]:
@@ -425,12 +439,12 @@ def assembly(s, bar, *, ego=False):
                 bead.vertices + [sign * SPAN, side * BEAD_Y, -BEAD],
                 bead.faces,
                 BRASS,
-                "polish",
+                metal,
                 a,
                 True,
             )
         bar.box(
-            [SPAN * sign, 0, -LENGTH / 2], [0.0024, 0.006, LENGTH], BRASS, "polish", a
+            [SPAN * sign, 0, -LENGTH / 2], [0.0024, 0.006, LENGTH], BRASS, metal, a
         )
     bar.lathe(
         [0, 0, 0],
@@ -445,14 +459,14 @@ def assembly(s, bar, *, ego=False):
             (0.014, 0.079),
         ],
         LIGHT,
-        "porcelain",
+        "shell" if film else "porcelain",
         a,
     )
     for z in [0.009, 0.088]:
         bar.cylinder([0, 0, z], 0.02312, 0.005, SEA, "rubber", a, n=96)
         for dz in [-0.004, 0.004]:
             bar.cylinder([0, 0, z + dz], 0.02308, 0.00065, STEEL, "steel", a, n=96)
-    bar.cylinder([0, 0, 0.0988], 0.0231, 0.0012, BRASS, "polish", a, n=96)
+    bar.cylinder([0, 0, 0.0988], 0.0231, 0.0012, BRASS, metal, a, n=96)
     for j in range(6):
         bar.cylinder(
             [0.02305 * np.cos(j * np.pi / 3), 0.02305 * np.sin(j * np.pi / 3), 0.053],
@@ -463,7 +477,8 @@ def assembly(s, bar, *, ego=False):
             a,
             n=10,
         )
-    bar.cylinder([0, 0, -0.054], 0.012, 0.014, STEEL, "polish", b, n=96)
+    core = (0.16, 0.155, 0.125) if film else STEEL
+    bar.cylinder([0, 0, -0.054], 0.012, 0.014, core, "polish", b, n=96)
     # One continuous right-hand helix, matching the passive lead.
     t, u = np.meshgrid(
         np.linspace(0.0, 6.4 * np.pi, 256),
@@ -490,7 +505,7 @@ def assembly(s, bar, *, ego=False):
             ]
         ),
         BRASS,
-        "polish",
+        metal,
         b,
         True,
     )
@@ -512,7 +527,7 @@ def assembly(s, bar, *, ego=False):
             (0, 0.020),
         ],
         STEEL if ego else MILK,
-        "polish" if ego else "satin",
+        "shell" if film else ("polish" if ego else "satin"),
         b,
     )
     for z, h, c in [
@@ -546,19 +561,73 @@ def assembly(s, bar, *, ego=False):
         (0.0265 * np.cos(t), 0.019 + 0.0265 * np.sin(t))
         for t in np.linspace(0, np.pi / 2, 33)
     ]
+    finishes = ("porcelain", "opal") if film else ("satin", "satin")
     lenses = [
-        bar.lathe([0, 0, 0], cap, c, "satin", b).CreateVisibilityAttr()
-        for c in (MILK, WARM)
+        bar.lathe([0, 0, 0], cap, c, finish, b).CreateVisibilityAttr()
+        for c, finish in zip((MILK, WARM), finishes)
     ]
-    sh = UsdShade.Shader.Get(s, str(bar.coat(WARM, "satin").GetPath()) + "/surface")
-    sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
-        Gf.Vec3f(23.0, 10.0, 1.85) if ego else Gf.Vec3f(5.0, 2.3, 0.4)
-    )
-    light = UsdLux.SphereLight.Define(s, b + "/Glow")
+    if not film:
+        sh = UsdShade.Shader.Get(s, str(bar.coat(WARM, "satin").GetPath()) + "/surface")
+        sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
+            Gf.Vec3f(23.0, 10.0, 1.85) if ego else Gf.Vec3f(5.0, 2.3, 0.4)
+        )
+    # The film uses the lighting layer because render_usd disables source lights.
+    light = UsdLux.SphereLight.Define(bar.light_stage if film else s, b + "/Glow")
+    if film:
+        light.GetPrim().CreateAttribute(
+            "visibleInPrimaryRay", Sdf.ValueTypeNames.Bool
+        ).Set(False)
     light.CreateRadiusAttr(0.016)
     light.AddTranslateOp().Set(Gf.Vec3d(0.0, 0.0, 0.051))
     light.CreateColorAttr(Gf.Vec3f(1.0, 0.53, 0.16))
     return lenses, light.CreateIntensityAttr()
+
+
+def detail(s, ratio, indices, q):
+    """Frame the screw from the finger side and the two electrical tests from the front."""
+    axes = Rotation.from_quat(q[:, [62, 63, 64, 61]]).as_matrix()[:, :, 2]
+    lip = q[:, 58:61] + LIP * axes
+    eyes, targets, focus, lenses, stops = [], [], [], [], []
+    for k in indices:
+        target = point = np.array([.086, -.085, .185])
+        mm, stop = 52, 5.0
+        if k < 90:
+            offset = [.105, .36, .278]
+        elif k < 224:
+            offset, mm, stop = [.018, .175, .047], 59, 12
+        elif k < 372:
+            offset = [-.105, .177, .373]
+        elif k < 508:
+            offset = [.087, .390, .160]
+        elif k < 615:
+            offset, mm, stop = [.035, .205, .074], 50, 11
+        elif k < 742:
+            target = np.array([.039, -.036, .178])
+            offset, point = [.054, .533, .342], lip[k]
+        elif k < 808:
+            # Pan on a fixed head as the blades cross the work surface.
+            u = np.clip((k - 750) / 33, 0., 1.)
+            target = np.array([-.078, .055, .091])
+            target += np.array([-.050, .038, 0.]) * u*u*(3 - 2*u)
+            offset = np.array([-.154, -.240, .296]) - target
+            point, mm, stop = q[k, 58:61], 46, 10
+        elif k < 875:
+            target = SOCKET + [-.019, 0., .144]
+            offset, point = [-.121, -.77, .365], lip[k]
+        elif k < 1055:
+            target = lip[k] * .62 + np.array([.008, -.020, .148]) * .38
+            offset, point, mm = [.091, .502, .319], lip[k], 49
+        else:
+            target = SOCKET + [-.016, 0., .141]
+            offset, point = [.218, -.739, .428], lip[k]
+        eyes.append(target + offset)
+        targets.append(target)
+        focus.append(point)
+        lenses.append(mm)
+        stops.append(stop)
+    cam = film_camera(s, "/World/ReleaseCamera", eyes, targets, focus, lenses, stops)
+    cam.GetHorizontalApertureAttr().Set(20.25 * ratio)
+    return cam
 
 
 def camera(s, view, ratio, indices, q):
@@ -603,6 +672,11 @@ def camera(s, view, ratio, indices, q):
 
 
 def export(file, r, params, indices, view, aspect, *, wide_capture=False):
+    _export(file, r, params, indices, view, aspect, wide_capture=wide_capture, lights=None)
+
+
+def _export(file, r, params, indices, view, aspect, *, wide_capture, lights):
+    """Only the film renderer supplies a separate lighting stage and custom bench."""
     s = Usd.Stage.CreateNew(str(file))
     UsdGeom.SetStageUpAxis(s, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(s, 1.0)
@@ -612,10 +686,24 @@ def export(file, r, params, indices, view, aspect, *, wide_capture=False):
     s.SetEndTimeCode(len(indices) - 1)
     s.SetInterpolationType(Usd.InterpolationTypeHeld)
     UsdGeom.Xform.Define(s, "/World")
-    camera(s, view, aspect, indices, r["q"])
+    if lights is not None and view == "detail":
+        detail(s, aspect, indices, r["q"])
+    else:
+        camera(s, view, aspect, indices, r["q"])
     if wide_capture:
         HEAD_CAMERA.apply(s)
-    bar = Counter(SimpleNamespace(s=s))
+    if lights is None:
+        bar = Counter(SimpleNamespace(s=s))
+        power = 228000.0 if view == "ego" else 18000.0
+    else:
+        bar = Bench(s, Path(file).parent / "finishes")
+        bar.light_stage = lights
+        bar.film_colors = {
+            SEA: (0.025, 0.057, 0.064),
+            PAD: (0.021, 0.027, 0.032),
+            MILK: (0.625, 0.622, 0.584),
+        }
+        power = 11000.0
     m, art, _ = build(
         1.0 / params["hz"], params["travel"], params["drag"], params["detent"]
     )
@@ -648,35 +736,19 @@ def export(file, r, params, indices, view, aspect, *, wide_capture=False):
             op.Set(matrix(d.xmat[j].reshape(3, 3), d.xpos[j]), i)
         for j, attr in enumerate(lenses):
             attr.Set("inherited" if j == r["lit"][k] else "invisible", i)
-        glow.Set((228000.0 if view == "ego" else 18000.0) if r["lit"][k] else 0.0, i)
+        glow.Set(power if r["lit"][k] else 0.0, i)
     s.GetRootLayer().Save()
 
 
-def shoot(
-    folder,
-    output,
-    *,
-    python,
-    view="detail",
-    frames=None,
-    spp=12,
-    width=1152,
-    height=720,
-    device="cuda:0",
-):
-    output = Path(output).resolve()
-    output.mkdir(parents=True, exist_ok=True)
-    folder = Path(folder)
-    r = dict(np.load(folder / "states.npz"))
-    params = json.loads((folder / "episode.json").read_text())["parameters"]
-    idx = list(range(len(r["q"]))) if frames is None else frames
-    source = output / (view + ".usdc")
+def _stage(source, light_path, r, params, idx, view, aspect, wide):
     ego = view == "ego"
-    wide = ego and width * 3 == height * 4
-    export(source, r, params, idx, view, width / height, wide_capture=wide)
-    capture = HEAD_CAMERA.capture_width(width) if wide else width
-    light_path = output / (view + "_lights.usda")
     rig = Usd.Stage.CreateNew(str(light_path))
+    rig.SetTimeCodesPerSecond(FPS)
+    rig.SetFramesPerSecond(FPS)
+    _export(
+        source, r, params, idx, view, aspect, wide_capture=wide,
+        lights=None if ego else rig,
+    )
     if ego:
         area_light(
             rig,
@@ -696,29 +768,102 @@ def shoot(
             3650,
             (0.73, 0.825, 1),
         )
-    for name, power, tilt in [
-        ("Window", 1190.0, (-54.0, -19.0, 8.0)),
-        ("Bounce", 546.0, (24.0, 21.0, 12.0)),
-    ]:
-        key = rig.DefinePrim("/Lighting/" + name, "DistantLight")
-        key.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(
-            power * 0.21 if ego else power
+        for name, power, tilt in [
+            ("Window", 1190.0, (-54.0, -19.0, 8.0)),
+            ("Bounce", 546.0, (24.0, 21.0, 12.0)),
+        ]:
+            key = rig.DefinePrim("/Lighting/" + name, "DistantLight")
+            key.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(
+                power * 0.21
+            )
+            key.CreateAttribute("inputs:angle", Sdf.ValueTypeNames.Float).Set(17.0)
+            key.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(
+                Gf.Vec3f(1.0)
+            )
+            UsdGeom.Xformable(key).AddRotateXYZOp().Set(Gf.Vec3f(*tilt))
+    else:
+        area_light(
+            rig, "/Lighting/Glazing", (.38, .70), (-.46, -.29, .59),
+            (0, .01, .18), 11000, (1, .947, .875),
         )
-        key.CreateAttribute("inputs:angle", Sdf.ValueTypeNames.Float).Set(17.0)
-        key.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(
-            Gf.Vec3f(1.0)
+        area_light(
+            rig, "/Lighting/Strip", (.78, .085), (.27, .30, .53),
+            (0, 0, .14), 12800, (.77, .875, 1),
         )
-        UsdGeom.Xformable(key).AddRotateXYZOp().Set(Gf.Vec3f(*tilt))
+        area_light(
+            rig, "/Lighting/Bench", (.155, .31), (.39, -.22, .42),
+            (-.13, .105, .09), 5400, (1, .87, .72),
+        )
+        area_light(
+            rig, "/Lighting/Reflection", (.048, .26), (-.06, .27, .245),
+            (.08, -.085, .185), 6900, (1, .92, .77),
+        )
     fill = rig.DefinePrim("/Lighting/Dome", "DomeLight")
     fill.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(
-        69.0 if ego else 166.0
+        69.0 if ego else 88.0
     )
     rig.GetRootLayer().Save()
+
+
+def shoot(
+    folder,
+    output,
+    *,
+    python,
+    view="detail",
+    frames=None,
+    spp=12,
+    width=1152,
+    height=720,
+    device="cuda:0",
+):
+    return _shoot(
+        folder, output, python=python, view=view, frames=frames, spp=spp,
+        width=width, height=height, device=device,
+    )
+
+
+def _shoot(
+    folder,
+    output,
+    *,
+    python,
+    view="detail",
+    frames=None,
+    spp=12,
+    width=1152,
+    height=720,
+    device="cuda:0",
+    write_png=False,
+    span=None,
+):
+    """Replay selected poses, optionally rendering an inclusive range of a full take.
+
+    Use a fresh output per recording, view and resolution. Spans in the same
+    output share the full USD take, texture maps, camera and lighting layer.
+    """
+    if span is not None and frames is not None:
+        raise ValueError("Use a full take for segmented rendering")
+    output = Path(output).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    folder = Path(folder)
+    r = dict(np.load(folder / "states.npz"))
+    params = json.loads((folder / "episode.json").read_text())["parameters"]
+    idx = list(range(len(r["q"]))) if frames is None else frames
+    source = output / (view + ".usdc")
+    ego = view == "ego"
+    wide = ego and width * 3 == height * 4
+    capture = HEAD_CAMERA.capture_width(width) if wide else width
+    light_path = output / (view + "_lights.usda")
+    start, end = (0, len(idx) - 1) if span is None else span
+    if span is None or not light_path.exists():
+        _stage(source, light_path, r, params, idx, view, width / height, wide)
+    dest = output if span is None else output / f"{start:04d}-{end:04d}"
     movie = render_usd(
         source,
-        output / ("overscan" if wide else view),
-        start=0,
-        end=len(idx) - 1,
+        dest / ("overscan" if wide else view),
+        start=start,
+        end=end,
         fps=FPS,
         resolution=(capture, capture * 3 // 4 if wide else height),
         samples=spp,
@@ -728,8 +873,10 @@ def shoot(
         studio_lights=False,
         python=Path(python) if python else None,
         device=device,
-        write_png=False,
+        write_png=write_png,
+        path_tracing_caches=False,
+        texture_streaming=False,
     )
     if wide:
-        return HEAD_CAMERA.develop(movie, output / view / "demo.mp4", width, height)
+        return HEAD_CAMERA.develop(movie, dest / view / "demo.mp4", width, height)
     return movie

@@ -44,7 +44,31 @@ uv run --locked --group ovrtx --python 3.12 litchisim demo render board-wipe \
 ```
 
 The run writes `bundle/` and `render/demo.mp4`. Use `--capture-only` to
-export the solved bundle without rendering.
+export the solved bundle without rendering. The default film lights the
+recorded scene in a classroom. Four fixed views follow the three passes
+and the release. Use `--source-view` to keep the configured comparison camera.
+The classroom layout and cuts are designed for the default chalkboard plan.
+
+Replay a capture without simulating again in an activated OVRTX environment.
+
+```bash
+litchisim demo render board-wipe --bundle outputs/board_wipe/run_001/bundle \
+  --out outputs/board_wipe/replay
+```
+
+Use a fresh output directory for each run. `--range FIRST LAST` takes
+inclusive zero-based source frames and can be repeated. `--png` keeps
+lossless frames. For a quick still sheet, add
+`--stills 0 204 382 488 --width 960 --height 540 --samples 24` to produce
+four PNGs in `render/rgb/`. The film uses 64 samples per pixel and spatial
+OptiX denoising. At this setting each camera warms up separately and the
+native H.264 segments are joined without re-encoding.
+
+The USD environment adds only scenery, lighting, lens settings and surface
+finishes. The 2400 × 1800 writing patch and the working face of the felt
+keep the recorded albedo sequences. Slate grain, the wool edge and the
+wood finish are static in local coordinates. No wipe masks or airborne
+particles are added during rendering.
 
 See the [shared implementation](../_board_wipe/README.md) for configuration and
 model boundaries and [SOURCE.md](../_board_wipe/SOURCE.md) for attribution.

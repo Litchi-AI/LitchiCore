@@ -8,21 +8,25 @@ import mujoco as mj
 import numpy as np
 import trimesh as tm
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
-from scipy.interpolate import PchipInterpolator
 
-from demos.food.dough_shaping.visual import arm_art, hand_art, matrix, textures
+from demos.food.dough_shaping.visual import arm_art, hand_art, matrix
+from demos.food.dough_shaping.visual import textures as textures
 from demos.food.lime_slicing.bar import BLACK, STEEL, Counter, rounded
-from demos.food.lime_slicing.citrus import material
+from demos.food.lime_slicing.citrus import material as material
 from litchisim.engine.robot.sharpa_wave import pitch
 from litchisim.render.ovrtx.ego_camera import ego_camera
+from litchisim.render.ovrtx.film import area_light, film_camera
 from litchisim.render.ovrtx.stage import render_usd
 from litchisim.render.ovrtx.usd import set_mdl_surface
 
+from .finishes import label, shells, tools, walnut
 from .melt import BIN, CELLS, CUP, GRIP, PAN
 from .model import BASE, COUNT, FPS, SCOOP_GRIP, build
 
 VIOLET = (0.225, 0.045, 0.465)
+HANDLE = (0.015, 0.106, 0.097)
 SUN = (0.96, 0.565, 0.018)
+CLEAR = (0.819, 0.933, 0.965)
 GRAY = (0.386, 0.445, 0.466)
 PEARL = (0.664, 0.715, 0.705)
 PINE = (0.023, 0.105, 0.089)
@@ -69,87 +73,102 @@ def block(bar, root, p, size, radius, col, kind="porcelain"):
     return bar.mesh(*bevel(p, size, radius), col, kind, root, True)
 
 
+def _syrups(bar, root):
+    # Service mat on the rear ledge. Pump collars sit on the bottle necks.
+    block(bar, root, [-0.397, 0.523, -0.015], [0.34, 0.172, 0.006], 0.002, BLACK, "rubber")
+    for i, (x, y, h, body, ink) in enumerate([
+        (-0.501, 0.501, 0.243, (0.092, 0.024, 0.007), (136, 39, 17)),
+        (-0.395, 0.536, 0.274, (0.199, 0.069, 0.012), (194, 95, 13)),
+        (-0.298, 0.494, 0.23, (0.042, 0.065, 0.018), (53, 89, 42)),
+    ]):
+        bar.lathe(
+            [x, y, -0.012],
+            [
+                (0, 0), (0.035, 0), (0.039, 0.004), (0.04, 0.01),
+                (0.04, h - 0.075), (0.038, h - 0.064), (0.031, h - 0.056),
+                (0.018, h - 0.047), (0.015, h - 0.04), (0.015, h), (0, h),
+            ],
+            body, "porcelain",
+        )
+        wrap = bar.lathe(
+            [x, y, 0.04],
+            [(0.0403, 0.0), (0.0403, 0.074)], PEARL, "vinyl",
+        )
+        label(bar, wrap, x, y, ink, i)
+        bar.cylinder([x, y, h - 0.001], 0.017, 0.022, BLACK, "satin")
+        bar.cylinder([x, y, h + 0.022], 0.005, 0.024, STEEL)
+        block(bar, root, [x + 0.014, y, h + 0.04], [0.053, 0.014, 0.012], 0.004, BLACK)
+        bar.cylinder([x + 0.034, y, h + 0.03], 0.004, 0.008, BLACK, "satin")
+
+
+def _station(bar):
+    # Open steel tins and a double measure, all on the same ledge.
+    for x, y, h in [(0.343, 0.56, 0.146), (0.46, 0.575, 0.183)]:
+        bar.lathe(
+            [x, y, -0.018],
+            [(0, 0), (0.029, 0), (0.032, 0.002), (0.032, 0.01),
+             (0.031, 0.012), (0.045, h - 0.003), (0.0455, h - 0.001),
+             (0.044, h), (0.043, h - 0.002), (0.03, 0.013), (0, 0.013)],
+            STEEL, "polish",
+        )
+    bar.lathe(
+        [0.401, 0.47, -0.018],
+        [(0, 0.033), (0.022, 0), (0.0235, 0), (0.008, 0.039),
+         (0.011, 0.04), (0.011, 0.043), (0.009, 0.044), (0.025, 0.103),
+         (0.0235, 0.103), (0.007, 0.047), (0, 0.047)],
+        (0.52, 0.262, 0.125), "polish",
+    )
+    # Side glazing provides bright, broken reflections on vertical glass and steel.
+    pane = (0.806, 0.888, 0.971)
+    bar.box([-1.28, -0.22, 0.30], [0.04, 1.99, 2.33], BLACK, "vinyl")
+    for i in range(4):
+        bar.box([-1.256, -0.97 + i * 0.494, 0.761], [0.008, 0.412, 1.39], pane, "satin")
+    bar.box([1.24, -0.22, 0.30], [0.04, 1.99, 2.33], PINE, "vinyl")
+    for i in range(2):
+        bar.box([1.216, -0.59 + i * 0.153, 0.695], [0.008, 0.115, 1.29], pane, "satin")
+    path = bar.coat(pane, "satin").GetPath().AppendChild("surface")
+    window = UsdShade.Shader.Get(bar.s, path)
+    window.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
+        Gf.Vec3f(2.1, 2.36, 2.62)
+    )
+
+
 def room(bar, folder):
     root = "/World/Bar"
-    bar.box([0, 0, -0.46], [1.88, 1.56, 0.80], PINE, "vinyl")
-    bar.box([0, 0, -0.042], [1.88, 1.56, 0.048], (0.106, 0.156, 0.15), "satin")
-    bar.box([0.0, 0.0, -0.88], [6, 6, 0.03], (0.201, 0.203, 0.19), "satin")
-    bar.box([0, 0.82, 0.28], [4, 0.06, 2.5], (0.266, 0.30, 0.28), "vinyl")
+    bar.box([0, 0, -0.4655], [1.88, 1.56, 0.799], PINE, "vinyl")
+    bar.box([0, 0, -0.042], [1.88, 1.56, 0.048], (0.218, 0.247, 0.24), "steel")
+    bar.box([0, 0, -0.88], [6, 6, 0.03], (0.201, 0.203, 0.19), "satin")
+    bar.box([0, 0.818, 0.385], [4, 0.06, 2.50], (0.161, 0.184, 0.164), "vinyl")
+    rng = np.random.default_rng(333)
     for j in range(12):
-        for k in range(-10, 11):
-            bar.box(
-                [0.21 * (k + 0.5 * (j % 2)), 0.782, 0.052 + j * 0.108],
-                [0.206, 0.012, 0.104],
-                (0.55, 0.66, 0.637),
-                "porcelain",
+        for k in range(-9, 10):
+            glaze = np.array([0.062, 0.143, 0.135]) * rng.uniform(0.79, 1.16)
+            block(
+                bar, root, [0.158 * (k + 0.5 * (j % 2)), 0.782, 0.041 + j * 0.079],
+                [0.155, 0.012, 0.076], 0.002, glaze, "porcelain",
             )
-    bar.box([0, 0.671, 0.51], [2.15, 0.216, 0.036], (0.251, 0.122, 0.068), "satin")
-    for x in (-0.47, -0.26, 0.25, 0.46):
-        for j in range(3):
-            bar.cylinder([x, 0.666, 0.565 + j * 0.071], 0.063, 0.07, PEARL, "porcelain")
-            bar.cylinder([x, 0.666, 0.589 + j * 0.071], 0.0635, 0.006, PINE, "satin")
-    for x, h, col in [
-        (-0.32, 0.24, (0.363, 0.1, 0.027)),
-        (-0.216, 0.275, (0.48, 0.235, 0.029)),
-        (-0.112, 0.236, (0.106, 0.148, 0.044)),
-    ]:
+    bar.box([0, 0.774, -0.008], [1.88, 0.012, 0.02], STEEL)
+    bar.box([0, 0.708, 0.425], [1.76, 0.136, 0.032], (0.165, 0.071, 0.027), "satin")
+    for x in (-0.692, 0.013, 0.692):
+        bar.box([x, 0.766, 0.339], [0.031, 0.02, 0.14], BLACK, "steel")
+        bar.box([x, 0.700, 0.402], [0.031, 0.112, 0.014], BLACK, "steel")
+    for x in (-0.44, -0.332, -0.225, 0.29, 0.393, 0.513):
         bar.lathe(
-            [x, 0.46, -0.018],
-            [
-                (0, 0),
-                (0.036, 0),
-                (0.04, 0.008),
-                (0.04, h - 0.066),
-                (0.036, h - 0.052),
-                (0.017, h - 0.035),
-                (0.015, h),
-                (0, h),
-            ],
-            col,
-            "porcelain",
+            [x, 0.708, 0.441],
+            [(0, 0), (0.028, 0), (0.035, 0.006), (0.045, 0.082),
+             (0.044, 0.084), (0.041, 0.083), (0.031, 0.009), (0, 0.007)],
+            PEARL, "porcelain",
         )
-        bar.cylinder([x, 0.46, 0.093], 0.0403, 0.068, PEARL, "vinyl")
-        bar.cylinder([x, 0.46, 0.104], 0.0406, 0.007, col, "satin")
-        bar.cylinder([x, 0.46, h - 0.015], 0.016, 0.024, BLACK, "satin")
-        bar.cylinder([x, 0.46, h + 0.008], 0.005, 0.037, STEEL)
-        block(
-            bar, root, [x + 0.014, 0.46, h + 0.029], [0.053, 0.014, 0.011], 0.004, BLACK
-        )
-    for i in range(5):
-        bar.lathe(
-            [0.17, 0.47, -0.017 + 0.013 * i],
-            [
-                (0, 0),
-                (0.06, 0),
-                (0.084, 0.009),
-                (0.089, 0.017),
-                (0.087, 0.019),
-                (0.060, 0.008),
-                (0, 0.007),
-            ],
-            PEARL,
-            "porcelain",
-        )
-    bar.cylinder([0.345, 0.477, 0.058], 0.064, 0.151, STEEL, "steel")
-    bar.cylinder([0.345, 0.477, 0.135], 0.065, 0.011, PINE, "satin")
+    _syrups(bar, root)
+    _station(bar)
     v, f = bevel([0.0, 0.0, -0.009], [0.95, 0.68, 0.018], 0.006)
     tile = bar.mesh(v, f, (0.640, 0.41, 0.173), "satin", root, True)
-    uv = UsdGeom.PrimvarsAPI(tile.GetPrim()).CreatePrimvar(
-        "st", Sdf.ValueTypeNames.TexCoord2fArray, "vertex"
-    )
-    uv.Set(
-        Vt.Vec2fArray.FromNumpy(
-            np.ascontiguousarray(v[:, :2] / [0.95, 0.68] + 0.5, "f")
-        )
-    )
-    UsdShade.MaterialBindingAPI.Apply(tile.GetPrim()).Bind(
-        material(bar.s, folder, "maple", 0.48)
-    )
+    walnut(bar, tile, v)
 
 
 def props(bar, roots):
     tray, cup, scoop = roots
-    block(bar, scoop, SCOOP_GRIP, [0.134, 0.028, 0.024], 0.006, VIOLET)
+    block(bar, scoop, SCOOP_GRIP, [0.134, 0.028, 0.024], 0.006, HANDLE, "rubber")
     # A single open shell with a rolled outside edge.
     loops = [
         (0.15, 0.099, 0.011, 0),
@@ -175,8 +194,8 @@ def props(bar, roots):
     begin = len(v) - n
     for i in range(1, n - 1):
         f += [[0, i + 1, i], [begin, begin + i, begin + i + 1]]
-    bar.mesh(v, np.array(f), GRAY, "satin", tray)
-    bar.lathe(
+    bin_mesh = bar.mesh(v, np.array(f), GRAY, "satin", tray)
+    tumbler = bar.lathe(
         [0, 0, 0],
         [
             (0, 0),
@@ -194,12 +213,27 @@ def props(bar, roots):
             (0.03666, 0.012),
             (0, 0.012),
         ],
-        SUN,
+        CLEAR,
         "porcelain",
         cup,
     )
-    block(bar, scoop, [0.0755, 0, 0.00125], [0.115, 0.084, 0.0025], 0.0011, VIOLET)
-    block(bar, scoop, [0.1315, 0, 0.023], [0.003, 0.084, 0.042], 0.0013, VIOLET)
+    tumbler.CreateDoubleSidedAttr(False)
+    glass = bar.coat(CLEAR, "porcelain")
+    set_mdl_surface(
+        glass, str(glass.GetPath()) + "/soda_lime", "OmniGlass.mdl", "OmniGlass",
+        {
+            "glass_color": [0.946, 0.995, 0.986],
+            "reflection_color": [1.0, 1.0, 1.0],
+            "thin_walled": False,
+            "glass_ior": 1.51,
+            "depth": 0.05,
+            "frosting_roughness": 0.023,
+        },
+    )
+    blades = [
+        block(bar, scoop, [0.0755, 0, 0.00125], [0.115, 0.084, 0.0025], 0.0011, STEEL, "steel"),
+        block(bar, scoop, [0.1315, 0, 0.023], [0.003, 0.084, 0.042], 0.0013, STEEL, "steel"),
+    ]
     for side in (-1, 1):
         profile = np.array(
             [
@@ -218,12 +252,13 @@ def props(bar, roots):
             ]
         )
         shell = tm.convex.convex_hull(v)
-        bar.mesh(shell.vertices, shell.faces, VIOLET, "porcelain", scoop)
-    block(bar, scoop, [0.134, 0, 0.055], [0.011, 0.024, 0.064], 0.004, VIOLET)
+        blades.append(bar.mesh(shell.vertices, shell.faces, STEEL, "steel", scoop))
+    blades.append(block(bar, scoop, [0.134, 0, 0.055], [0.011, 0.024, 0.064], 0.004, STEEL, "steel"))
     v, f = bevel([0, 0, 0], [0.018, 0.084, 0.00092], 0.00031)
-    bar.mesh(
-        v @ pitch(-5.2).T + [0.009, 0, 0.00127], f, VIOLET, "porcelain", scoop, True
-    )
+    blades.append(bar.mesh(
+        v @ pitch(-5.2).T + [0.009, 0, 0.00127], f, STEEL, "steel", scoop, True
+    ))
+    tools(bar, bin_mesh, blades)
     for i in range(3):
         block(
             bar,
@@ -231,7 +266,7 @@ def props(bar, roots):
             [0.239 + i * 0.008, 0, 0.0901],
             [0.0028, 0.014, 0.001],
             0.00045,
-            (0.148, 0.034, 0.274),
+            (0.007, 0.029, 0.026),
             "rubber",
         )
 
@@ -254,28 +289,32 @@ def crystal(bar, root, i):
                 "thin_walled": False,
                 "depth": 0.0,
                 "glass_ior": 1.31,
-                "frosting_roughness": 0.17,
+                "frosting_roughness": 0.155,
             },
         )
     shape.CreateDoubleSidedAttr(False)
-    flecks = []
-    for j in range(54):
-        bubble = tm.creation.icosphere(
-            subdivisions=1, radius=rng.uniform(0.00020, 0.00108)
-        )
-        bubble.vertices *= np.array([1.0, 1.0, 1.55])
-        bubble.vertices += np.clip(rng.normal(0.0, 0.0036, 3), -0.0069, 0.0069)
-        flecks.append(bubble)
-    merged = tm.util.concatenate(flecks)
-    frost = (0.76, 0.892, 0.95)
-    bar.mesh(merged.vertices, merged.faces, frost, "porcelain", root, True)
+    # The last water to freeze traps fine air pockets that point outward.
+    # They cloud the middle and leave clear refracting edges.
+    ball = tm.creation.icosphere(subdivisions=1)
+    n = 560
+    centres = np.clip(rng.normal(0.0, 0.0025, (n, 3)), -0.0064, 0.0064)
+    out = centres / np.linalg.norm(centres, axis=1, keepdims=True)
+    radius = np.clip(rng.lognormal(np.log(0.00014), 0.45, n), 0.00006, 0.00042)
+    pockets = ball.vertices * radius[:, None, None]
+    along = np.einsum("nvk,nk->nv", pockets, out) * rng.uniform(0.0, 2.1, (n, 1))
+    pockets = pockets + along[..., None] * out[:, None] + centres[:, None]
+    faces = ball.faces + len(ball.vertices) * np.arange(n)[:, None, None]
+    frost = (0.853, 0.905, 0.928)
+    bar.mesh(
+        pockets.reshape(-1, 3), faces.reshape(-1, 3), frost, "porcelain", root, True
+    )
     if i == 0:
         # Subsurface scattering in the tiny opaque pockets is approximated
         # by a uniform skylight contribution on their internal facets.
         path = bar.coat(frost, "porcelain").GetPath().AppendChild("surface")
         sh = UsdShade.Shader.Get(bar.s, path)
         sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
-            Gf.Vec3f(0.128, 0.195, 0.224)
+            Gf.Vec3f(0.152, 0.172, 0.181)
         )
 
 
@@ -371,9 +410,34 @@ def droplets(bar, roots, water):
         add(GRIP + 2, roots[2], centres, [2] * 20, 0.27, 0.34)
 
 
+# First recorded frame of each shot, eye, action centre, lens (mm) and aperture.
+_SHOTS = [
+    (0, (0.167, -0.922, 0.562), (0.026, 0.043, 0.116), 43, 3.4),
+    (75, (-0.067, -0.378, 0.512), (0.024, 0.033, 0.104), 41.5, 7.1),
+    (156, (0.12, -0.77, 0.49), (-0.071, 0.013, 0.134), 41, 7.1),
+    (279, (0.17, -0.487, 0.625), (0.002, -0.022, 0.252), 38.5, 7.1),
+    (349, (0.05, -0.93, 0.66), (0.02, 0.04, 0.147), 44, 6.3),
+    (412, (-0.115, -0.354, 0.261), (-0.244, -0.047, 0.057), 46, 9.5),
+]
+
+
+def _detail(stage, ratio, indices):
+    eyes, centres, lenses, stops = [], [], [], []
+    for k in indices:
+        start, eye, centre, lens, stop = next(row for row in reversed(_SHOTS) if k >= row[0])
+        eyes.append(np.asarray(eye) + [0.0, (k - start) * 0.00028, 0.0])
+        centres.append(centre)
+        lenses.append(lens)
+        stops.append(stop)
+    cam = film_camera(stage, "/World/ReleaseCamera", eyes, centres, centres, lenses, stops)
+    cam.CreateVerticalApertureAttr(36 / ratio)
+
+
 def camera(s, view, ratio, indices):
     if view == "ego":
         return ego_camera(s, __file__, ratio, indices)
+    if view == "detail":
+        return _detail(s, ratio, indices)
     cam = UsdGeom.Camera.Define(s, "/World/ReleaseCamera")
     cam.CreateClippingRangeAttr(Gf.Vec2f(0.001, 50.0))
     cam.CreateHorizontalApertureAttr(24.0 * ratio)
@@ -388,44 +452,12 @@ def camera(s, view, ratio, indices):
     if view == "grip":
         cam.CreateFocalLengthAttr(46.0)
         return op
-    if view == "detail":
-        path = np.array(
-            [
-                [0, 0, -0.75, 0.858, 0.0, -0.02, 0.066],
-                [1.48, 0, -0.743, 0.846, 0.0, -0.02, 0.066],
-                [3.28, -0.045, -0.434, 0.478, -0.006, 0.024, 0.065],
-                [4.92, -0.055, -0.234, 0.421, -0.049, 0.036, 0.067],
-                [5.75, -0.044, -0.247, 0.513, -0.042, 0.034, 0.104],
-                [7.16, -0.031, -0.481, 0.903, -0.04, -0.03, 0.119],
-                [9.32, -0.013, -0.446, 0.904, -0.044, -0.034, 0.132],
-                [10.95, -0.136, -0.4, 0.544, -0.05, 0.012, 0.193],
-                [12.30, -0.119, -0.279, 0.529, -0.064, 0.012, 0.215],
-                [12.97, -0.119, -0.279, 0.529, -0.064, 0.012, 0.215],
-                [15.58, 0, -0.753, 0.859, 0.0, -0.03, 0.076],
-                [18, 0, -0.741, 0.865, 0.0, -0.03, 0.071],
-            ]
-        )
-        at = PchipInterpolator(path[:, 0], path[:, 1:])
-        fov = 33.0
-    else:
-        eye, focus, fov = setup[view]
+    eye, focus, fov = setup[view]
     cam.CreateFocalLengthAttr(12.0 / np.tan(np.deg2rad(fov * 0.5)))
-    for j, k in enumerate(indices):
-        if view == "detail":
-            p = at((int(k) + 1) / FPS)
-            eye, focus = p[:3], p[3:]
-        op.Set(
-            Gf.Matrix4d()
-            .SetLookAt(
-                Gf.Vec3d(*eye),
-                Gf.Vec3d(*focus),
-                Gf.Vec3d(0.0, 1.0, 0.0) if view == "top" else Gf.Vec3d(0.0, 0.0, 1.0),
-            )
-            .GetInverse(),
-            j,
-        )
-        if view != "detail":
-            break
+    up = Gf.Vec3d(0.0, 1.0, 0.0) if view == "top" else Gf.Vec3d(0.0, 0.0, 1.0)
+    op.Set(
+        Gf.Matrix4d().SetLookAt(Gf.Vec3d(*eye), Gf.Vec3d(*focus), up).GetInverse(), 0
+    )
 
 
 def export(file, q, params, idx, view, aspect, thermal=None, water=None):
@@ -443,7 +475,6 @@ def export(file, q, params, idx, view, aspect, thermal=None, water=None):
     )
     folder = file.with_name(file.stem + "_textures")
     folder.mkdir(exist_ok=True)
-    textures(folder)
     bar = Counter(SimpleNamespace(s=s, folder=folder))
     room(bar, folder)
     m, (model, art), _ = build(1.0 / params["hz"], params["friction"])
@@ -451,6 +482,7 @@ def export(file, q, params, idx, view, aspect, thermal=None, water=None):
     hand_art(s, m, links, bar, art)
     for i in range(2):
         arm_art(s, m, links, bar, model, BASE, i)
+    shells(bar, links)
     names = ["tray", "cup", "scoop"] + ["ice" + str(i) for i in range(COUNT)]
     roots = ["/World/" + name for name in names]
     for name, root in zip(names, roots):
@@ -485,6 +517,57 @@ def export(file, q, params, idx, view, aspect, thermal=None, water=None):
     s.GetRootLayer().Save()
 
 
+def _prepare(record, output, view, frames, aspect):
+    """Cache one pose layer and its matching light layer for a replay."""
+    folder = Path(record)
+    params = json.loads((folder / "episode.json").read_text())["parameters"]
+    with np.load(folder / "states.npz") as states:
+        q, thermal, water = states["q"], states.get("thermal"), states.get("water")
+    output = Path(output).resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    idx = list(range(len(q))) if frames is None else list(frames)
+    source = output / (view + ".usdc")
+    export(source, q, params, idx, view, aspect, thermal, water)
+    lights = output / (view + "_lights.usda")
+    rig = Usd.Stage.CreateNew(str(lights))
+    target = (0.0, 0.0, 0.08)
+    area_light(rig, "/Lighting/Window", (0.57, 0.76), (-0.83, 0.35, 0.73),
+               target, 6800, (1.0, 0.915, 0.795))
+    area_light(rig, "/Lighting/Counter", (1.06, 0.16), (0.33, 0.465, 0.65),
+               target, 5790, (0.87, 0.955, 1.0))
+    area_light(rig, "/Lighting/Return", (0.67, 0.85), (0.53, -0.64, 0.72),
+               target, 900, (1.0, 0.93, 0.84))
+    area_light(rig, "/Lighting/Side", (0.15, 0.85), (-0.66, -0.32, 0.31),
+               target, 1840, (0.93, 0.98, 1.0))
+    area_light(rig, "/Lighting/Edge", (0.075, 0.75), (0.59, 0.12, 0.303),
+               target, 3180, (1.0, 0.89, 0.74))
+    fill = rig.DefinePrim("/Lighting/Dome", "DomeLight")
+    fill.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(152.0)
+    rig.GetRootLayer().Save()
+    return source, lights, len(idx)
+
+
+def _render(source, lights, output, start, end, resolution, spp, python, device, write_png=False):
+    return render_usd(
+        source,
+        output,
+        start=start,
+        end=end,
+        fps=FPS,
+        resolution=resolution,
+        samples=spp,
+        denoise=True,
+        max_bounces=12,
+        path_tracing_caches=False,
+        texture_streaming=False,
+        environment=lights,
+        studio_lights=False,
+        python=Path(python) if python else None,
+        device=device,
+        write_png=write_png,
+    )
+
+
 def shoot(
     record,
     output,
@@ -497,44 +580,8 @@ def shoot(
     height=720,
     device="cuda:0",
 ):
-    folder = Path(record)
-    params = json.loads((folder / "episode.json").read_text())["parameters"]
-    with np.load(folder / "states.npz") as states:
-        q, thermal, water = states["q"], states.get("thermal"), states.get("water")
-    output = Path(output).resolve()
-    output.mkdir(parents=True, exist_ok=True)
-    idx = list(range(len(q))) if frames is None else list(frames)
-    source = output / (view + ".usdc")
-    export(source, q, params, idx, view, width / height, thermal, water)
-    lights = output / (view + "_lights.usda")
-    rig = Usd.Stage.CreateNew(str(lights))
-    for name, power, tilt in [
-        ("Window", 1450.0, (-47.0, -26.0, 12.0)),
-        ("Fill", 620.0, (22.0, 29.0, -12.0)),
-    ]:
-        key = rig.DefinePrim("/Lighting/" + name, "DistantLight")
-        key.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(power)
-        key.CreateAttribute("inputs:angle", Sdf.ValueTypeNames.Float).Set(16.0)
-        key.CreateAttribute("inputs:color", Sdf.ValueTypeNames.Color3f).Set(
-            Gf.Vec3f(1.0)
-        )
-        UsdGeom.Xformable(key).AddRotateXYZOp().Set(Gf.Vec3f(*tilt))
-    fill = rig.DefinePrim("/Lighting/Dome", "DomeLight")
-    fill.CreateAttribute("inputs:intensity", Sdf.ValueTypeNames.Float).Set(220.0)
-    rig.GetRootLayer().Save()
-    return render_usd(
-        source,
-        output / view,
-        start=0,
-        end=len(idx) - 1,
-        fps=FPS,
-        resolution=(width, height),
-        samples=spp,
-        denoise=True,
-        max_bounces=7,
-        environment=lights,
-        studio_lights=False,
-        python=Path(python) if python else None,
-        device=device,
-        write_png=False,
+    source, lights, count = _prepare(record, output, view, frames, width / height)
+    return _render(
+        source, lights, source.parent / view, 0, count - 1, (width, height),
+        spp, python, device,
     )

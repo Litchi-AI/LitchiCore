@@ -66,6 +66,28 @@ the requested width. The result is `movie/demo.mp4` at 25 fps. Use
 `--ovrtx-python` to select the renderer interpreter and `--device` to
 select its GPU. The original `--view service` keeps its own optics.
 
+For a widescreen film, keep the full `ticks.npz` from the direct run. Choose
+a fresh output directory so the USD, procedural maps, work lights and lossless
+overscan frames stay separate from the recording.
+
+```bash
+python -m demos.industrial.tv_service.direct.visual "$LITCHI_OUTPUT/panel" \
+  --view ego --render --wide --width 1920 --samples 32 \
+  --output "$LITCHI_OUTPUT/tv-film"
+```
+
+The 16:9 gate covers 432 × 243 reference pixels around the original optical
+axis. It keeps the focal length, camera positions and both cuts. The wide
+version pitches down by up to 9 degrees on the tool approach and 12 degrees
+on return so the shallower gate includes the grip. The 4:3 view keeps the
+original orientation throughout. At 30 fps the exporter takes the closest
+recorded physics tick to each exposure. The default
+25 fps comparison still uses the 4:3 gate and `states.npz`. Both ego formats
+use the same bench materials and focus on the cabinet, driver and screw in
+turn. The unplugged meter and its probes are set dressing. They do not run
+the board task or report a measurement. The film is `movie/demo.mp4` under
+the selected output directory.
+
 ## Mechanics
 
 - Each wrist carries a 20-axis hand. A shallow palm rest has an open underside. Opposed fingers support a transverse handle through friction and contact. Six free-body velocities remain on each tool. The solver uses capsule finger pads, rounded stops and simplified tool colliders. Joint frames, mass properties and motor limits come from the robot assets with additional reflected inertia and damping for the drive. The nominal grasp starts preloaded.

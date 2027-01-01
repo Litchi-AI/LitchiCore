@@ -16,45 +16,72 @@ ZINC = (0.415, 0.446, 0.47)
 BLACK = (0.014, 0.019, 0.021)
 BAND = (0.026, 0.069, 0.076)
 BRASS = (0.805, 0.38, 0.032)
+RECESS = (0.127, 0.151, 0.162)
+CORNERS = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]])
+RING = 32
+
+
+def opening():
+    """Lip and bore of the nail hole in board coordinates, one row per angle."""
+    # Four flat contact walls approximate the round hole. Flare the end
+    # fibres slightly where the nail passes through the surface.
+    center = np.array([NAIL, 0])
+    theta = np.arange(RING) * (2 * np.pi / RING) - 0.75 * np.pi
+    ray = np.c_[np.cos(theta), np.sin(theta)]
+    mouth = center + BORE * ray
+    grain = 1 + 0.045 * np.sin(9 * theta) + 0.051 * np.sin(15 * theta)
+    return center + ray * grain[:, None] * [2.08, 1.89], mouth
+
+
+def pierce(p, f, sign, lip):
+    """Replace the centre quad of the upper or lower board face with a ring around the lip."""
+    far = np.amax(abs(p[:, :2]), axis=0) - 0.55
+    corners = [np.argmin(np.linalg.norm(p[:, :2] - r * far, axis=1)) for r in CORNERS]
+    keep = f[~np.all(np.isin(f, corners), axis=1)]
+    assert len(keep) == len(f) - 2
+    inner = np.arange(len(p), len(p) + RING)
+    surround = []
+    for i, c in enumerate(corners):
+        start = 8 * i - 4
+        surround.append([c, corners[(i + 1) % 4], inner[start + 8]])
+        for j in range(start, start + 8):
+            surround.append([c, inner[j + 1], inner[j]])
+    faces = np.vstack((keep, np.asarray(surround)[:, :: int(sign)]))
+    return np.vstack((p, np.c_[lip, np.full(RING, sign * T / 2)])), faces
+
+
+def lining(sc, stock, lip, mouth):
+    wall = np.vstack(
+        [np.c_[mouth, np.full(RING, z)] for z in (T / 2 - 0.43, -T / 2 + 0.43)]
+    )
+    sc.mesh(wall * M, panels(2, RING), (0.085, 0.034, 0.012), "", stock)
+    for side in (-1, 1):
+        flare = np.vstack(
+            (
+                np.c_[lip, np.full(RING, side * T / 2)],
+                np.c_[mouth, np.full(RING, side * (T / 2 - 0.43))],
+            )
+        )
+        sc.mesh(
+            flare * M, panels(2, RING)[:, ::side], (0.334, 0.172, 0.066), "", stock
+        )
 
 
 def plank(sc):
     # Reuse the rounded edges, end grain, and continuous board-space UVs.
     stage(sc)
     stock = sc.anchor(sc.m.body("stock").id)
-    ring = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]])
-    center = np.array([NAIL, 0])
-    # Four flat contact walls approximate the round hole. Flare the end
-    # fibres slightly where the nail passes through the surface.
-    n = 32
-    theta = np.arange(n) * (2 * np.pi / n) - 0.75 * np.pi
-    ray = np.c_[np.cos(theta), np.sin(theta)]
-    mouth = center + BORE * ray
-    grain = 1 + 0.045 * np.sin(9 * theta) + 0.051 * np.sin(15 * theta)
-    lip = center + ray * grain[:, None] * [2.08, 1.89]
-    # Replace only the centre quad on the upper and lower face with a ring.
+    lip, mouth = opening()
     for child in sc.s.GetPrimAtPath(stock).GetChildren():
         mesh = UsdGeom.Mesh(child)
         p = np.asarray(mesh.GetPointsAttr().Get()) / M
         if np.ptp(p[:, 2]) > 1.0:
             continue
         sign = np.sign(p[0, 2])
-        far = np.amax(abs(p[:, :2]), axis=0) - 0.55
-        corners = [np.argmin(np.linalg.norm(p[:, :2] - r * far, axis=1)) for r in ring]
         f = np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
-        keep = f[~np.all(np.isin(f, corners), axis=1)]
-        assert len(keep) == len(f) - 2
-        inner = np.arange(len(p), len(p) + n)
-        surround = []
-        for i, c in enumerate(corners):
-            start = 8 * i - 4
-            surround.append([c, corners[(i + 1) % 4], inner[start + 8]])
-            for j in range(start, start + 8):
-                surround.append([c, inner[j + 1], inner[j]])
-        faces = np.vstack((keep, np.asarray(surround)[:, :: int(sign)]))
-        points = np.vstack((p, np.c_[lip, np.full(n, sign * T / 2)]))
+        points, faces = pierce(p, f, sign, lip)
         normals = np.vstack(
-            (mesh.GetNormalsAttr().Get(), np.tile([0, 0, sign], (n, 1)))
+            (mesh.GetNormalsAttr().Get(), np.tile([0, 0, sign], (RING, 1)))
         )
         mesh.GetPointsAttr().Set(verts(points * M))
         mesh.GetNormalsAttr().Set(verts(normals))
@@ -65,18 +92,7 @@ def plank(sc):
             Vt.IntArray.FromNumpy(np.asarray(faces, "i").ravel())
         )
         coords(mesh, points[:, :2] / [366, 172] + 0.5)
-    wall = np.vstack(
-        [np.c_[mouth, np.full(n, z)] for z in (T / 2 - 0.43, -T / 2 + 0.43)]
-    )
-    sc.mesh(wall * M, panels(2, n), (0.085, 0.034, 0.012), "", stock)
-    for side in (-1, 1):
-        flare = np.vstack(
-            (
-                np.c_[lip, np.full(n, side * T / 2)],
-                np.c_[mouth, np.full(n, side * (T / 2 - 0.43))],
-            )
-        )
-        sc.mesh(flare * M, panels(2, n)[:, ::side], (0.334, 0.172, 0.066), "", stock)
+    lining(sc, stock, lip, mouth)
 
 
 def turned(sc, sections, colour, axis="z", n=64):
@@ -252,7 +268,7 @@ def hammer(sc):
             [0, sign * 7.04, 96.7],
             [8.6, 0.55, 82.0],
             0.23,
-            (0.127, 0.151, 0.162),
+            RECESS,
             "metal",
         )
     rounded(sc, [0, 0, GRAB], [35.6, 2 * WIDTH, 114], 8.4, BLACK, "rubber", bevel=4.8)

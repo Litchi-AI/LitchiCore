@@ -78,6 +78,22 @@ The carried rose has a 69 mm leaflet facing the pink flower. Its length
 and orientation put its tip in the path of an outer petal during the
 existing insertion motion. Neither blade receives prescribed motion.
 
+## Room and materials
+
+[The room](room.py) is a florist's workbench with a painted drawer run, buckets,
+a kraft paper cutter and trimmings. These pieces exist only in the replay and
+stay at least 13 cm from every body that moves in the default record.
+[Materials](materials.py) draws the colour, normal and roughness maps into each
+output directory and refers to them by relative path. Petals and leaves use
+thin-wall diffuse transmission. Their texture coordinates follow root to edge
+on each blade, so veins move with the bending surface. None of this feeds back
+into the solver, and the vase remains empty.
+
+`FILM` in [visual.py](visual.py) sets the frame size and samples for each view.
+The contact view is 1920 × 1080 at 32 samples and 25 fps. The record has 100
+poses per second, which 25 fps divides evenly. Keep the count at 32 or below,
+the limit of one renderer submission for deforming meshes.
+
 ## Run and check
 
 Use a new output directory for each run. The default camera is

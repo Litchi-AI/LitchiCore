@@ -3,8 +3,8 @@
 Two torque-controlled Franka Panda arms share a chopping block. One Wuji Hand 2
 holds a free cleaver. The other steadies the strips and gathers the pieces as the
 blade turns flat. The controller makes three cuts through two strips, slides the
-blade underneath the portions, carries them across the gap and tips them into a
-steel basin. Eight loose trimmings sit around the two strips. After the cuts,
+blade underneath the portions, carries them across the gap and tips them into an
+enamelled basin. Eight loose trimmings sit around the two strips. After the cuts,
 the cleaver carries the eight newly cut portions and all eight trimmings.
 
 ## Run
@@ -29,10 +29,21 @@ world and save successful checks to `verification.json`. You can repeat the
 audit with `python -m demos.food.meat_transfer.verify "$LITCHI_OUTPUT/episode"`.
 
 Use `--ovrtx-python` for a separate renderer interpreter. The default `hands`
-camera interleaves the cell and close views. Use `board` for a continuous view
-of both the block and basin, `wide` for both arms or `detail` for the contact
-region. The renderer reconstructs recorded material surfaces and free-body
-poses. It does not advance the simulation.
+film holds a close view through the three strokes, shows both arms while the
+blade turns flat, then follows the scoop, the carry and the settled basin. Add
+`--width 1920 --height 1080 --samples 32` for a full HD master. Higher counts
+need several submissions per frame, which OVRTX does not always finish. Use
+`board` for a continuous view of both the block and basin, `wide` for both arms
+or `detail` for the contact region. The renderer reconstructs recorded material
+surfaces and free-body poses. It does not advance the simulation.
+
+[`prep_room.py`](prep_room.py) dresses the shot with a tiled wall, a shelf, a
+window and small counter items. They exist only in the render and stay clear of
+the arms. Its lights go to a second USD layer next to the stage.
+[`materials.py`](materials.py) bakes the meat, block, blade, enamel and worktop
+maps into the same output directory. Meat texture coordinates come from the
+uncut shape, so the grain stays attached to each piece and both sides of a cut
+share the same section pattern.
 
 ## Mechanics
 

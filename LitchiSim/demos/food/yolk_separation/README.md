@@ -41,4 +41,12 @@ The film uses Blender 4.5 with Cycles, an NVIDIA OptiX device and FFmpeg. Set `B
 uv run --locked litchisim demo render yolk-separation --out "$out/film"
 ```
 
-The renderer runs a fresh simulation. Use `--frame 50` to render one frame or `--view wide` to include both arms.
+The renderer runs a fresh simulation. The default close view follows pickup,
+transfer and release in three 16:9 shots at the recorded 25 fps. The kitchen
+and surface finishes are procedural and require no additional assets. Use
+`--frame 50` for one frame or `--view wide` for the original fixed 5:4 view of
+both arms. For the full-resolution close film, use another fresh directory.
+
+```sh
+litchisim demo render yolk-separation --out "$out/film-hd" --width 1920 --samples 96
+```

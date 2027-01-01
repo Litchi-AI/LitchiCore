@@ -7,6 +7,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 from litchisim.render.ovrtx.workshop import verts
 
+from .finishes import texture
 from .foam import REST_CAPACITY
 from .scene import SPACING, N, R
 
@@ -62,12 +63,12 @@ def pores(size=1024):
     large = cells(635)
     small = cells(7800)
     noise = rng.normal(0, 1, large.shape)
-    depth = 0.76 * large + 0.43 * small + 0.065 * noise
-    v = np.maximum(0.074, 1.0 - 0.59 * depth)
-    rgb = v[:, :, None] ** np.array([1.0, 1.28, 1.37]) * [0.993, 0.779, 0.361] + 0.028
-    rgb += noise[:, :, None] * 0.043
+    depth = 0.66 * large + 0.31 * small + 0.04 * noise
+    v = np.maximum(0.074, 1.0 - 0.47 * depth)
+    rgb = v[:, :, None] ** np.array([0.94, 1.17, 1.31]) * [0.983, 0.804, 0.363] + 0.028
+    rgb += noise[:, :, None] * 0.028
     a, b = np.gradient(gaussian_filter(depth, 1.1, mode="wrap"))
-    normal = unit(np.stack((4.7 * b, -4.7 * a, np.ones_like(a)), axis=-1))
+    normal = unit(np.stack((3.7 * b, -3.7 * a, np.ones_like(a)), axis=-1))
     return rgb, 0.5 + 0.5 * normal, large
 
 
@@ -76,40 +77,31 @@ def dye(sc, mesh, mat, uv, rgb, normal, grade):
         "st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex
     )
     tex.Set(Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(uv, "f")))
-    surface = UsdShade.Shader.Get(sc.s, mat.GetPath().AppendChild("surface"))
-    st = UsdShade.Shader.Define(sc.s, mat.GetPath().AppendChild("UV"))
-    st.CreateIdAttr("UsdPrimvarReader_float2")
-    st.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
-    from pathlib import Path
+    texture(sc, mat, "diffuseColor", "cells_diffuseColor" + str(grade), rgb)
+    texture(sc, mat, "normal", "cells_normal", normal)
 
-    for name, v in (("diffuseColor", rgb), ("normal", normal)):
-        suffix = str(grade) if name == "diffuseColor" else ""
-        out = Path(sc.s.GetRootLayer().realPath).with_name(
-            "cells_" + name + suffix + ".png"
-        )
-        if not out.exists():
-            Image.fromarray((255 * v.clip(0, 1)).astype("uint8")).save(
-                out, compress_level=1
-            )
-        tex = UsdShade.Shader.Define(sc.s, mat.GetPath().AppendChild(name))
-        tex.CreateIdAttr("UsdUVTexture")
-        ty = Sdf.ValueTypeNames
-        tex.CreateInput("file", ty.Asset).Set("./" + out.name)
-        tex.CreateInput("sourceColorSpace", ty.Token).Set(
-            "sRGB" if name == "diffuseColor" else "raw"
-        )
-        for axis in "ST":
-            tex.CreateInput("wrap" + axis, ty.Token).Set("repeat")
-        tex.CreateInput("st", ty.Float2).ConnectToSource(st.ConnectableAPI(), "result")
-        if name == "normal":
-            tex.CreateInput("scale", ty.Float4).Set((2, 2, 2, 1))
-            tex.CreateInput("bias", ty.Float4).Set((-1, -1, -1, 0))
-            surface.CreateInput(name, ty.Normal3f)
-        surface.GetInput(name).ConnectToSource(tex.ConnectableAPI(), "rgb")
+
+def _micro_cells(normal):
+    # 25.6 texels/mm (about 4K along the long edge). Add the finer web
+    # to the shading normal only. Geometry still samples the original pits.
+    rng = np.random.default_rng(451)
+    size = 2560
+    field = rng.standard_normal((size, size), dtype="f")
+    walls = abs(gaussian_filter(field, 1.65, mode="wrap"))
+    relief = np.exp(-((walls / 0.112) ** 2))
+    dy, dx = np.gradient(relief)
+    n = np.stack(
+        [np.asarray(Image.fromarray(c.astype("f")).resize((size, size)))
+         for c in (normal * 2 - 1).transpose(2, 0, 1)], axis=-1
+    )
+    n[..., 0] -= 0.51 * dx
+    n[..., 1] += 0.51 * dy
+    return 0.5 + 0.5 * unit(n)
 
 
 def sponge(sc, xyz, load, waterline):
     rgb, normal, rough = pores()
+    normal = _micro_cells(normal)
     half = (np.array(N) - 1) * SPACING * 0.5
     w = half + R
     ver = []
@@ -162,8 +154,8 @@ def sponge(sc, xyz, load, waterline):
     tri = np.asarray(tri, dtype="i")
     grades = 11
     grain = np.random.default_rng(3891).uniform(-0.46, 0.46, len(tri))
-    dry = 0.89 * rgb + [0.151, 0.194, 0.143]
-    soaked = rgb * [0.964, 0.905, 0.71]
+    dry = 0.86 * rgb + [0.186, 0.187, 0.156]
+    soaked = rgb * [0.968, 0.757, 0.332]
     layers = {}
     boundaries = []
     for i, (x, volume) in enumerate(zip(xyz, load, strict=True)):
@@ -185,7 +177,7 @@ def sponge(sc, xyz, load, waterline):
                 mesh.CreateVisibilityAttr().Set("invisible", -1)
                 mat = sc.coat(c, "rubber")
                 shader = UsdShade.Shader.Get(sc.s, mat.GetPath().AppendChild("surface"))
-                shader.GetInput("roughness").Set(0.76 - 0.592 * w)
+                shader.GetInput("roughness").Set(0.71 - 0.61 * w**0.68)
                 dye(sc, mesh, mat, uv, dry + w * (soaked - dry), normal, j)
                 layers[j] = mesh
             mesh = layers[j]

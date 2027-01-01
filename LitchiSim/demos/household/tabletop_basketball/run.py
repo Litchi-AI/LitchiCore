@@ -65,9 +65,9 @@ def main(argv=None, prog=None):
         payload = json.dumps(reports, indent=2, allow_nan=False)
         (args.record / "simulation.json").write_text(payload + "\n", encoding="utf8")
         if args.renderer_python and not args.headless:
-            from .film import film
+            from .film import RELEASE, film
 
-            print(film(takes, args.record / "film", args.renderer_python))
+            print(film(takes, args.record / "film", args.renderer_python, **RELEASE))
     return 0 if all(r["valid"] for r in reports) else 1
 
 

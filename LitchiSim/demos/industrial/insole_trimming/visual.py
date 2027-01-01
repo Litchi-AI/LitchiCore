@@ -13,18 +13,18 @@ from .geometry import build
 from .replay import CARBON, STEEL, Replay, paired, render, shape, surface
 from .station import CENTER, END, RADIUS
 
-FELT = (0.69, 0.59, 0.395)
-FOAM = (0.49, 0.405, 0.26)
-PRINT = (0.363, 0.297, 0.197)
-CHALK = (0.17, 0.127, 0.074)
+FELT = (0.677, 0.351, 0.131)
+FOAM = (0.155, 0.131, 0.098)
+PRINT = (0.205, 0.078, 0.022)
+CHALK = (0.078, 0.032, 0.011)
 
 
 def foam(scene, v, parent, decorate=True):
     hull = ConvexHull(v)
     n = hull.equations[:, :3]
     top = n[:, 2] > 0.8
-    scene.mesh(v, hull.simplices[~top], FOAM, "rubber", parent)
-    scene.mesh(v, hull.simplices[top], FELT, "rubber", parent)
+    scene.mesh(v, hull.simplices[~top], FOAM, "foam", parent)
+    scene.mesh(v, hull.simplices[top], FELT, "knit", parent)
     if not decorate:
         return
     # Print the perforation pattern and size arcs directly in material coordinates.
@@ -61,7 +61,7 @@ def foam(scene, v, parent, decorate=True):
                 if len(ids) > 2:
                     scene.mesh(
                         *tube(curve[ids], 0.00046 if r == RADIUS else 0.00023),
-                        (0.133, 0.206, 0.192) if r == RADIUS else CHALK,
+                        (0.014, 0.039, 0.044) if r == RADIUS else CHALK,
                         "",
                         parent,
                     )
@@ -99,7 +99,7 @@ def handle(scene, m, gid, parent):
     # Radiused overmould. The dimensions follow the collision box and the
     # central contact flats retain its full width.
     for size, offset, radius, color in (
-        (2 * g.size, [0, 0, 0], 0.0039, (0.039, 0.045, 0.050)),
+        (2 * g.size, [0, 0, 0], 0.0039, (0.451, 0.052, 0.018)),
         ([0.0107, 0.061, 0.02205], [0, -0.003, 0], 0.003, (0.012, 0.014, 0.019)),
     ):
         v = rounded_grip(size, radius)
@@ -128,7 +128,7 @@ def tools(scene):
             if name.startswith("grip_"):
                 handle(scene, m, i, parent)
             elif name.startswith("blade_"):
-                scene.mesh(*surface(m, i), (0.73, 0.76, 0.77), "metal", parent)
+                scene.mesh(*surface(m, i), (0.66, 0.70, 0.74), "steel", parent)
             else:
                 shape(scene.mesh, m, i, parent, STEEL)
     scene.parent = scene.anchor(m.body("snips").id)
@@ -147,10 +147,10 @@ def tools(scene):
 
 
 def stage(path, m, qpos, times, breaks, stock, *, fps=25):
-    scene = Replay(path, m, qpos, fps, worktop=(0.26, 0.174, 0.112))
+    scene = Replay(path, m, qpos, fps, worktop=(0.356, 0.191, 0.089))
     # The blue cutting surface and its seam are flush with the worktop.
     scene.box(
-        [-0.025, 0.027, -0.0004], [0.48, 0.346, 0.001], (0.071, 0.181, 0.227), "rubber"
+        [-0.025, 0.027, -0.0004], [0.48, 0.346, 0.001], (0.037, 0.165, 0.187), "mat"
     )
     for y in (-0.139, 0.193):
         scene.box(
@@ -202,13 +202,18 @@ def stage(path, m, qpos, times, breaks, stock, *, fps=25):
             frames[i] if i < len(frames) else None,
         )
     for i, j in enumerate(frames):
+        # Vertices lost from the stock plus the fresh section give the original
+        # chip points. Undo body centring for texturing only.
+        parent = scene.anchor(m.body(f"offcut_{i}").id)
+        points, counts = np.unique(np.vstack(stock[i : i + 2]), axis=0, return_counts=True)
+        scene.uv_origins[f"{parent}/Chip{i}"] = points[counts == 1].mean(axis=0)
         segment(
             f"Chip{i}",
-            scene.anchor(m.body(f"offcut_{i}").id),
+            parent,
             surface(m, m.geom(f"foam_{5 + i}").id)[0],
             j,
         )
-    scene.camera([1.14, 1.56, 1.37], [0.12, -0.12, 0.30], 31, name="Overview")
+    scene.camera([-1.06, 1.60, 1.12], [0.13, -0.14, 0.265], 30, name="Overview")
     scene.camera(
         [-0.03231, -0.29270, 0.50694],
         [-0.01433, 0.01418, 0.10],
@@ -217,21 +222,34 @@ def stage(path, m, qpos, times, breaks, stock, *, fps=25):
         up=(0.22738, 0.77266, 0.59271),
         name="Ego",
     )
-    t = np.clip(np.minimum((times - 1.2) / 1.86, (END + 3.04 - times) / 1.92), 0, 1)
-    t = (t * t * (3 - 2 * t))[:, None]
-    focus = (1 - t) * np.array([0.01, 0.009, 0.05]) + t * np.array([0.027, 0.05, 0.24])
-    angle = (1 - t) * np.array([0.106, 0.333, 0.687]) + t * np.array(
-        [-0.286, 0.233, 0.327]
-    )
-    scene.camera(focus + angle, focus, 32)
+    # Hold each lens still while the blank turns through the shear plane.
+    shots = np.searchsorted([2.55, 5.69, END + 1.20], times)
+    focus = np.array([
+        [0, -0.012, 0.126],
+        [0.011, 0.031, 0.219],
+        [0.026, 0.066, 0.278],
+        [0.008, 0.005, 0.107],
+    ])[shots]
+    offset = np.array([
+        [0.119, 0.628, 0.375],
+        [-0.201, 0.289, 0.433],
+        [-0.054, 0.112, 0.172],
+        [-0.156, 0.378, 0.515],
+    ])[shots]
+    scene.camera(focus + offset, focus, 31, aspect=16 / 9)
     scene.save()
 
 
 def write_stage(folder):
     folder = Path(folder)
+    return _export(folder, folder / "scene.usdc", slice(None, None, 2), 25)
+
+
+def _export(folder, out, indices, fps):
+    """Select recorded poses before authoring, so USD never blends free bodies."""
     with np.load(folder / "record.npz") as data:
-        times = data["times"][::2]
-        states = data["qpos"][::2].copy()
+        times = data["times"][indices]
+        states = data["qpos"][indices].copy()
         cfg = json.loads((folder / "simulation.json").read_text(encoding="utf8"))
         breaks = data["events"][:, 0]
         stock = [data["initial"]] + [data[f"stock_{i}"] for i in range(len(breaks))]
@@ -241,9 +259,8 @@ def write_stage(folder):
             # An unborn fragment has no pose in the pre-fracture model.
             addr = m.joint(f"discard_{i}").qposadr[0]
             states[times < when, addr + 3] = 1.0
-    out = folder / "scene.usdc"
-    stage(out, m, states, times, breaks, stock)
-    return out, len(states), 25
+    stage(out, m, states, times, breaks, stock, fps=fps)
+    return out, len(states), fps
 
 
 def movie(folder, python=None, view="paired"):

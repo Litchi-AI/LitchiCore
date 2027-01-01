@@ -21,8 +21,8 @@ Over the last five samples, the sheet must stay at least 5% thinner and
 5% longer along the rolling direction than its initial dimensions.
 Omit `--roll-only` for the full cut and crimp task.
 
-Use `--view ego` with `--roll-only --out` for the calibrated first-person view. The camera
-follows simulation time. The gallery film has its own edit and lighting.
+With `--roll-only --out`, both `--view ego` and the default `detail` use the calibrated
+first-person camera, which follows simulation time.
 
 Use the project's CUDA environment with PyTorch, Warp, MuJoCo Warp and the
 Panda and Sharpa Wave assets. Choose a fresh directory for each recording.
@@ -70,6 +70,27 @@ the relaxation rate in inverse seconds. The softer preset uses 12 N/m,
 material on the same controller, run with
 `--shear 22 --yield-strain 0.045 --flow 18`. The roller clearance, volume
 penalty and fracture energy are identical for both presets.
+
+## Rolling film
+
+[look](look) dresses the `--roll-only` replay as a pastry station: a floured
+beech board, a maple pin, a parked cleaver and the usual clutter of a counter,
+lit by a window and a weak lamp. It reads recorded poses and never feeds the solver.
+
+```bash
+litchisim run dough-shaping --hands --roll-only --out "$LITCHI_OUTPUT/film" \
+    --width 1920 --height 1080 --samples 128
+```
+
+[textures.py](look/textures.py) draws every map on the CPU in a minute or two
+before rendering starts. The stage `<view>.usdc` refers to
+`<view>_maps` by relative path, so move them together with
+`<view>_lights.usda`. [robots.py](look/robots.py) uses the meshes of the
+simulated model. It rounds the coarse wrist covers by at most 2 mm and breaks
+the edges of the tool boxes inside their collision shapes. The props in
+[kitchen.py](look/kitchen.py) have no colliders and stay more than 2 cm from
+everything that moves. [film.py](look/film.py) renders four extra recorded
+frames before the first one, drops them, and adds a slight vignette and grain.
 
 ## Dynamics and control
 

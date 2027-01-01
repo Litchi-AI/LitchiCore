@@ -14,6 +14,12 @@ litchisim run roll-lint-off-a-sleeve --headless
 litchisim demo render roll-lint-off-a-sleeve --out /path/to/output/roll-lint-off-a-sleeve
 ```
 
+The render command records one solve and films it in a laundry room. [`laundry.py`](laundry.py) writes the room, lights, finishes and film camera as one render-only layer over the captured poses, and [`maps.py`](maps.py) draws the knit, paper, linen, tile and plastic maps. The lint keeps its recorded colors. `--replay BUNDLE` films an existing capture without a new solve, and `--view config` keeps the camera of the configuration.
+
+```bash
+litchisim demo render roll-lint-off-a-sleeve --replay /path/to/bundle --out /path/to/film --width 1920 --height 1080
+```
+
 ## Solver scope
 
 The [GPU update](gpu.py) evaluates the shared bilinear opening law

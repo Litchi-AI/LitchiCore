@@ -115,6 +115,10 @@ def write_stage(folder):
 
 
 def movie(folder, view, python):
+    if view == "desk":
+        from .film import film
+
+        return film(Path(folder), python)
     path, count = write_stage(folder)
     if view == "paired":
         wide = render(path, folder / "wide", count, 50, view="Wide", python=python)

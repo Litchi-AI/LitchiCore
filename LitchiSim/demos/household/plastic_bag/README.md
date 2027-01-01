@@ -1,10 +1,10 @@
 # Plastic bag
 
 Two overhead grippers gather the integral handles of a translucent produce bag,
-lift three loose mandarins, carry them across a maple counter and lower the
-bag. At the end the grippers spread apart and keep holding the handles.
-The six-second shot starts with the fruit already inside. The load settles
-under gravity during an unrecorded preroll.
+lift three loose mandarins, carry them across the maple counter of a produce
+shop and lower the bag. At the end the grippers spread apart and keep holding
+the handles. The six-second shot starts with the fruit already inside. The load
+settles under gravity during an unrecorded preroll.
 
 ## Run
 
@@ -28,7 +28,9 @@ warmup, steps and checks as the runner.
   running Newton again. Keep the record for identical playback because GPU
   contact ordering can change folds and the final distribution of fruit.
 * `--frames 24` runs the first second. A complete run uses 144 frames at 24 fps.
-* The renderer writes `carry.usdc`, three texture maps, `lights.usda`,
+* `--width 1920 --samples 128` gives the presentation film. The defaults stay
+  at 1440 and 64.
+* The renderer writes `carry.usdc`, a `maps` folder, `lights.usda`,
   `surface_checks.json` and `render/demo.mp4`. Keep the maps beside the USD.
   The camera follows part of the gripper displacement.
 * Edit [the configuration](../../../configs/plastic_bag.yaml) for the film,
@@ -59,7 +61,18 @@ and extra handle length let the film buckle under compression.
   strain percentile and load displacement. [checks.py](checks.py) tests
   edges against triangles in both directions using the trash bag's
   `metrics.crossings` kernel. [replay.py](replay.py) repeats this test
-  after one Loop subdivision using the same demo's mesh and USD helpers.
+  after two Loop subdivisions using the same demo's mesh and USD helpers.
+
+## Look
+
+* [finish.py](finish.py) draws every colour, gloss and relief map from code.
+  The film print follows the unfolded panels, so it moves with the material.
+* [market.py](market.py) builds the static shop: counter, crate, loose
+  mandarin, scale, produce stand, tiled wall and window light. Every prop
+  stays more than 10 cm away from the moving bag, fruit and grippers.
+* [replay.py](replay.py) binds the materials and the camera. Film normals are
+  averaged over neighbouring particles to keep highlights continuous. The
+  rendered positions remain the subdivided solved positions.
 
 ## Solver scope
 
@@ -80,9 +93,10 @@ traction from the membrane, crossing springs and patch weight. Overload
 or opening releases the material at its last jaw velocity. This approximation
 omits bending and damping contributions to the holding force, sliding before
 loss, recapture, tearing, permanent yield and trapped air. Fruit is modeled as a
-homogeneous elastic solid. The visible crate and wall are static scenery.
-Intersection checks cover fruit against film at the sampled frames and do
-not certify continuous collision freedom or load capacity.
+homogeneous elastic solid. The shop is static scenery. The stepped corners of
+the handle opening come from the cut pattern of the solver mesh. Intersection
+checks cover fruit against film at the sampled frames and do not certify
+continuous collision freedom or load capacity.
 
 ### GPU batches and validation
 

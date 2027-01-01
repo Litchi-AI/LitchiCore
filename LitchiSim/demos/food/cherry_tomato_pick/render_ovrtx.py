@@ -291,6 +291,16 @@ def export_sequence(cfg, config_path, output, fps, resolution, *, allow_incomple
     }
 
 
+def _presentation(report, cfg, output):
+    """Compose the propagation bench only for the supported single-pick scene."""
+    if not (cfg["scene"].get("interactive_cluster") and cfg.get("indoor_environment", {}).get("enabled")):
+        return {}
+    from .greenhouse import build_environment
+
+    layer = build_environment(Path(report["stage"]), output, cfg)
+    return dict(environment=layer, studio_lights=False, path_tracing_caches=False, texture_streaming=False)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -343,6 +353,8 @@ def main(argv=None):
 
     views = ("overview", "closeup") if args.view == "both" else (args.view,)
 
+    look = _presentation(report, cfg, output)
+
     def render(view):
         device = (
             args.second_device
@@ -363,6 +375,7 @@ def main(argv=None):
             python=args.python,
             denoise=args.oidn_library is None,
             oidn_library=args.oidn_library,
+            **look,
         )
 
     if args.second_device and len(views) == 2:

@@ -41,4 +41,6 @@ The film uses Blender 4.5 with Cycles, an NVIDIA OptiX device and FFmpeg. Set `B
 uv run --locked litchisim demo render juice-box-straw --out "$out/film"
 ```
 
+The default close view follows the complete 25 Hz recording in four 16:9 shots at a breakfast counter. The kitchen, printed panels and foil finishes are generated in Blender without external textures. For a 1920×1080 film, append `--width 1920 --samples 64`. The wide and detail views retain their original framing and aspect ratio.
+
 The renderer runs a fresh simulation. Use `--frame 50` to render one frame or `--view wide` to include both arms. Use `--view detail` for a second close-up.

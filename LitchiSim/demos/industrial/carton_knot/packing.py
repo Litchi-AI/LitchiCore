@@ -6,7 +6,7 @@ from litchisim.render.ovrtx.workshop import BLACK, DARK, ROOT, STEEL
 
 PAPER = (0.537, 0.314, 0.147)
 LINER = (0.605, 0.386, 0.205)
-CREASING = (0.334, 0.170, 0.073)
+CREASING = (0.47, 0.26, 0.126)
 
 
 def cardboard_stack(s):
@@ -64,7 +64,7 @@ def cardboard_stack(s):
         v[:, :, 0] = [-0.300, 0.300]
         v[:, :, 1] = (width / 2 - 0.001) * u[:, None]
         v[:, :, 2] = wave[:, None]
-        s.mesh(v.reshape(-1, 3) @ axes + [x, 0, z], faces, CREASING, "rubber")
+        s.mesh(v.reshape(-1, 3) @ axes + [x, 0, z], faces, CREASING, "liner")
 
         half_gap = (pitch - skin) / 2
         lower = LINER if j % 2 == 0 else PAPER
@@ -78,14 +78,19 @@ def cardboard_stack(s):
             ([0, y, 0], edge, lower),
         ):
             local = unit.vertices * size + center
-            s.mesh(local @ axes + [x, 0, z], unit.faces, color, "rubber")
+            s.mesh(
+                local @ axes + [x, 0, z],
+                unit.faces,
+                color,
+                "liner" if size is edge else "rubber",
+            )
     s.parent = body
 
 
 def bench(s):
     s.parent = ROOT
     s.bevel(
-        [0.0, 0.0, -0.023], [1.84, 1.20, 0.046], 0.009, (0.412, 0.471, 0.493), "metal"
+        [0.0, 0.0, -0.023], [1.84, 1.20, 0.046], 0.009, (0.37, 0.423, 0.427), "deck"
     )
     s.box([0.0, 0.0, -0.069], [1.82, 1.175, 0.054], DARK, "rubber")
     for x in (-0.84, 0.84):
@@ -118,9 +123,9 @@ def bench(s):
             [
                 LINER,
                 CREASING,
-                (0.94, 0.67, 0.21),
-                (0.81, 0.48, 0.126),
-                (0.689, 0.378, 0.073),
+                (0.74, 0.415, 0.101),
+                (0.62, 0.323, 0.081),
+                (0.403, 0.189, 0.042),
                 PAPER,
                 CREASING,
             ],
@@ -136,5 +141,5 @@ def bench(s):
                 np.vstack(sides),
                 np.vstack([np.c_[i, i + 1, j + 1], np.c_[i, j + 1, j]]),
                 c,
-                "",
+                "roll",
             )

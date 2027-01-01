@@ -66,7 +66,9 @@ spoon and cup contact surfaces unchanged.
 
 Prepare the [OVRTX environment](../../../README.md#render-a-demo) and use
 a new output directory for each recording. The default camera looks down
-at the tray. Use `--camera side` for a closer view of the lift.
+at the tray and matches the hardware crop. Use `--camera side` for a closer
+view of the lift, or `--camera film` for a photographic view across the
+counter with depth of field.
 
 ```bash
 out=../LitchiHarness/output/scoop-ice-cream-hardware
@@ -76,6 +78,17 @@ uv run --locked litchisim demo render scoop-ice-cream-hardware \
   --capture "$out/firm/capture" --camera side --out "$out/firm-side" \
   --python .venv-ovrtx/bin/python
 ```
+
+The default scene renders on an ice-cream freezer counter. [counter.py](counter.py)
+adds the worktop, display tubs, wall, lamps and arm plinths, and
+[textures.py](textures.py) writes their maps into `textures/` beside the exported
+stage. These are visual only and stay clear of the moving parts. The stage and
+its light layer use paths relative to that folder, so move the folder as a whole.
+The FR3 preset keeps its pedestal scene, and the `render.ice_cream` values in the
+config now style only that preset.
+
+Use `--spp 1024` for a final film. At low sample counts the denoiser smears the
+fine grain of the ice cream; the default of 32 is enough for a quick look.
 
 The first command records the simulation and renders `render/demo.mp4`.
 The second reuses those exact states. Changing hardness requires a fresh
@@ -127,8 +140,15 @@ and the final bowl-only measurement as `final_in_bowl_g`.
 - The scene prepares the spoon transforms and velocities with
   `scoop_ice_cream.physics.CupAndSpoon` at setup. The boundary samples and
   MPM state live on CUDA during stepping. The scene reads back observations
-  for display, recording and verification. OVRTX uses the paper cup demo's
-  surface reconstruction on the same particles for the bed and the spoonful.
+  for display, recording and verification.
+- [surface.py](surface.py) reconstructs the displayed ice cream from the recorded
+  particles on a 0.6 mm grid. It smooths the 2.4 mm particle layers, draws single
+  loose particles as grains and closes gaps up to 6 mm wide, under two solver cells.
+  While the spoon lifts out, this hides its tip for about 0.2 s longer than the bare
+  particles would. Crystals, pores and fine grain are texture and small relief, not
+  simulated detail.
+  The FR3 preset uses the paper cup demo's reconstruction. Neither affects the
+  simulation or its checks.
 
 ## Solver scope
 

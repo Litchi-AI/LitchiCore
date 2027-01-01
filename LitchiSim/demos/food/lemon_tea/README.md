@@ -44,6 +44,16 @@ tools, vessels, lemon materials and liquids. `maps.py` paints the textures.
 Its only scan is the oak floor of `data/runtime/sets/home_rooms`, recut into
 board staves.
 
+The fill jet stores each section after one flight step. For an active tap
+stream the renderer reconstructs the newest section back to the outlet
+using its recorded volume and travel distance. Detached sections and the
+pour from the moving glass use their recorded positions directly.
+
+To replay a saved film, pass the arrays from `film.npz` to
+`visual.shoot`. For a partial shot, include preceding frames from the
+same recording and pass their count as `preroll` to warm the lighting
+cache. The encoded clip starts at the first frame after that prefix.
+
 The picture differs from the simulation in two ways:
 
 - The spare lemon is recorded but not drawn. It never moves and has no contact
